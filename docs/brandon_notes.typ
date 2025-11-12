@@ -1,0 +1,91 @@
+#import "@preview/codelst:2.0.2": sourcecode
+#let title = "Brandon's Notes"
+#let author ="Brandon Tang"
+#set document(title: title, author: author)
+#set par(justify: true)
+#set page(numbering: "1/1", number-align: right,)
+#let tut(x) = [#block(x, stroke: blue, radius: 1em, inset: 1.5em, width: 100%)]
+#let pblock(x) = [#block(x, stroke: rgb("#e6c5fc") + 0.03em, fill: rgb("#fbf5ff"), radius: 0.3em, inset: 1.5em, width: 100%)]
+#let gblock(x) = [#block(x, stroke: rgb("#5eb575") + 0.03em, fill: rgb("#e3fae9"), radius: 0.3em, inset: 1.5em, width: 100%)]
+#pdf.attach("brandon_notes.typ")
+#align(center)[
+  #text(weight: "bold", 1.75em, title)
+  #v(1em, weak: true)
+  #text(weight: "medium", 1.1em, author)
+]
+
+#let Act = "Act"
+#let ent = $tack.double$
+
+
+== BDD Variable Ordering
+We also apply the same principle to MTBDD variable ordering for the transition relation. An example of a decent variable ordering policy is as follows:
+- For all actions that affect a certain set of modules, we put the variables for that action above the varibles for the modules, as close to the first module it affects as possible.
+- Within each such set, we enumerate them and use a binary encoding. 
+- For each module, we enumerate the states that the module can take and use encoding $x_1,x_2, ..., x_n$ such that reading $bold(x)$ as a binary number gives the state index of the module.
+- We interleave the state variables for each module. For example, if we have modules A and B, and each module has 3 state variables $a_1,a_2,a_3$ and $b_1,b_2,b_3$, then the ordering would be $a_1,b_1,a_2,b_2,a_3,b_3$.
+
+
+== Observations
+A command is valid with respect to a state if its guard is satisfied by that state. A command is active with respect to a state and action tuple if it is valid with respect to that state and its action(s) are a subset of the action tuple.
+
+Generally:
+- Within a single command, the probabilities of all outcomes must sum to 1
+- A player can make an action happen iff there is at least one valid command with that action in one of their modules. Crucially this doesn't allow for "no-op" actions if there are no active commands, the player needs to perform an active command to make progress.
+
+For player controlled modules
+- Each command must have at least 1 action
+  - The first action must be an action controlled by this player
+  - For any state, consider all the available commands (i.e. those whose guards are satisfied). If there are any commands that have action $a$ as the first action in the action list, then these commands must form a partition over the other actions that can be taken by the other players.
+- There can only be either 0 or 1 active commands for any given state and action tuple combination. If there are 0 active commands, and we are able to take that action (which means that there is another active command in another module controlled by the same player that uses that action), then the module simply remains in the same state.
+
+For non-player controlled modules
+- Multiple actions per command, but all from different players
+- There can only be either 0 or 1 active commands for any given state and action tuple combination. If there are 0 active commands, the module simply remains in the same state.
+
+In all cases, it should be unambiguous which command is executed in each module.
+
+== MTBDD Construction of Transition Relation
+=== Restrictions
+// The behavior of the construction below is that a player cannot perform an action unless all their modules can perform that action. We thus focus on situations where for each state and player action, either all of the player's modules allow for that action or none of them do. This prevents any "lost" actions. This can be resolved in the future by adding "dummy" identity commands for each player controlled module that are active for states and actions where some other module controlled by that player has an active command for this state and action, but the current module does not. 
+
+We assume not to have (non-const) global variables since they don't have any "owner" module that is in-charge of updating them on every step, making the construction more complex. In general global variables are not great for CSGs because it is possible for 2 modules to update the same global variable in one move, and it is ambiguous which update will take precedence.#footnote([Personally I think it is a bug to have this situation but currently prism allows for this])
+
+=== Construction
+We need to construct an MTBDD that represents the following function:
+$ delta: product_(i=1)^n Act_i times S times S -> [0, 1] $
+
+Building the MTBDD is actually easier than it seems. We don't need to explictly worry about the dependency graph, we can just construct each command somewhat independently and then combine them together.
+
+For the command $i$th command of module $M$, $ kappa_i^M := [alpha^M_(i,1), alpha^M_(i,2), ..., alpha^M_(i,n)]" " gamma^M_i -> lambda^M_(i,1): mu^M_(i,1) + ... + lambda^M_(i,m): mu^M_(i,m) $
+
+#let old = "old"
+#let new = "new"
+#let tru = "true"
+#let fal = "false"
+
+We drop the $M$ superscript when only talking about a single module.
+
+We observe that $mu_(i, j)$ is just some relation over the old and new state variables. We thus simply construct an regular BDD $Mu_(i,j)$ such that $Mu_(i,j) (s_old, s_new) = 1$ iff $Mu_i (s_old, s_new)$ holds. Note that we potentially need to modify $mu_(i,j)$ from what is seen in the program to include some terms of the form $v' = v$ for all variables $v$ that are not changed by the command, otherwise there will be additional degrees of freedom that allow unintended transitions.
+
+We also construct a BDD $Alpha$ such that 
+$ Alpha_i (a_1, ..., a_n) = cases(1 "if" a_j = alpha_j forall j " " in [1..n], 0 " otherwise") $
+
+And a BDD $Gamma_i$ such that $Gamma_i (s_old) = 1$ iff $gamma_i (s_old)$ holds.
+
+We then construct a MTBDD for the whole command as
+$ Kappa_i = Alpha_i times Gamma_i times (lambda_(i, 1) times Mu_(i,1) + ... + lambda_(i,m) times Mu_(i,m)) $
+
+We then combine the effects of MTBDDs within the same module by adding them together since they happen in mutual exclusion. 
+
+For non-player modules $M$, we need to additionally create an MTBDD repesenting the identity transition for the case where no command is active, this will be 
+$ Kappa^M_id = (not (Alpha^M_1 times Gamma^M_1 + ... + Alpha^M_k times Gamma^M_k)) times Mu^M_id =  not Zeta_"active"^M times Mu^M_id $
+where $Mu^M_id$ is the identity relation over the state variables of module $M$ and $Zeta_
+"active"^M$ is the BDD representing whether any command in module $M$ is active with respect to the current state and action tuple.
+
+For player-controlled modules, we need identity commands of the form:
+$ Kappa^M_(id) = (not Zeta_"active"^M and (Zeta_"active"^(M_q_1) or ... or Zeta_"active"^(M_q_p))) times Mu^M_id $
+
+Where $M_q_1, ..., M_q_p$ are all the other modules controlled by the same player as module $M$. This identity command ensures that if at least some other module is able to perform an action, this module will take an identity step. However, if no other module controlled by this play has a valid command for a specific action, then this module will not provide that too. This prevents a player from doing "no-op" actions.
+
+We combine the MTBDDs from different modules together by multiplying them together since they happen synchronously.
