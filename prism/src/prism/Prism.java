@@ -250,57 +250,60 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 
 	public enum ModelSource {
 		PRISM_MODEL, MODEL_GENERATOR, EXPLICIT_FILES, BUILT_MODEL;
+
 		public String description()
 		{
 			switch (this) {
-				case PRISM_MODEL:
-					return "PRISM model";
-				case MODEL_GENERATOR:
-					return "model generator";
-				case EXPLICIT_FILES:
-					return "explicit files";
-				case BUILT_MODEL:
-					return "built model";
-				default:
-					return this.toString();
+			case PRISM_MODEL:
+				return "PRISM model";
+			case MODEL_GENERATOR:
+				return "model generator";
+			case EXPLICIT_FILES:
+				return "explicit files";
+			case BUILT_MODEL:
+				return "built model";
+			default:
+				return this.toString();
 			}
 		}
 	}
 
 	public enum ModelBuildType {
 		SYMBOLIC, EXPLICIT, EXACT, PARAM;
+
 		public String description()
 		{
 			switch (this) {
-				case SYMBOLIC:
-					return "symbolic";
-				case EXPLICIT:
-					return "explicit";
-				case EXACT:
-					return "exact";
-				case PARAM:
-					return "parametric";
-				default:
-					return this.toString();
+			case SYMBOLIC:
+				return "symbolic";
+			case EXPLICIT:
+				return "explicit";
+			case EXACT:
+				return "exact";
+			case PARAM:
+				return "parametric";
+			default:
+				return this.toString();
 			}
 		}
 	}
-	
+
 	public enum PrismEngine {
 		SYMBOLIC, EXPLICIT, EXACT, PARAM;
+
 		public String description()
 		{
 			switch (this) {
-				case SYMBOLIC:
-					return "symbolic";
-				case EXPLICIT:
-					return "explicit";
-				case EXACT:
-					return "exact";
-				case PARAM:
-					return "parametric";
-				default:
-					return this.toString();
+			case SYMBOLIC:
+				return "symbolic";
+			case EXPLICIT:
+				return "explicit";
+			case EXACT:
+				return "exact";
+			case PARAM:
+				return "parametric";
+			default:
+				return this.toString();
 			}
 		}
 	}
@@ -366,7 +369,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 
 	// The last strategy that was generated
 	private Strategy<?> strategy = null;
-	
+
 	// Info for explicit files load
 	private ExplicitModelImporter modelImporter;
 
@@ -1099,12 +1102,10 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 			flags += 2;
 
 		if (iiOptions.isSelectMidpointForResult())
-			flags += 4;  // select midpoint for result
+			flags += 4; // select midpoint for result
 
 		return flags;
 	}
-
-
 
 	public void addModelListener(PrismModelListener listener)
 	{
@@ -1271,6 +1272,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 		mainLog.print(new String(new char[getToolName().length()]).replace("\0", "=") + "\n");
 		mainLog.print("\nVersion: " + getVersion() + " (based on PRISM " + getBaseVersion() + ")\n");
 		mainLog.print("Date: " + new java.util.Date() + "\n");
+		mainLog.print("*** CUSTOM BUILD - CHANGES ACTIVE ***\n");
 		try {
 			String h = java.net.InetAddress.getLocalHost().getHostName();
 			mainLog.print("Hostname: " + h + "\n");
@@ -1700,7 +1702,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 		// Clear built model storage too
 		clearBuiltModel();
 	}
-	
+
 	/**
 	 * Load a (parsed) PRISM model, which will be stored and used for subsequent model checking etc.
 	 * Some model constants can still be undefined at this stage.
@@ -1739,7 +1741,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 		if (modelGen == null) {
 			clearModel();
 		}
-		mainLog.println("Loading model generator " +  modelGen.getClass().getName() + "...");
+		mainLog.println("Loading model generator " + modelGen.getClass().getName() + "...");
 		// Update model info
 		setModelSource(ModelSource.MODEL_GENERATOR);
 		setModelType(modelGen.getModelType());
@@ -1747,7 +1749,9 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 		setPRISMModel(null);
 		setModelGenerator(modelGen);
 		// Create a blank reward generator if not provided by the model generator
-		RewardGenerator<?> newRewardGen = (modelGen instanceof RewardGenerator) ? (RewardGenerator<?>) modelGen : new RewardGenerator<>() {};
+		RewardGenerator<?> newRewardGen = (modelGen instanceof RewardGenerator) ? (RewardGenerator<?>) modelGen : new RewardGenerator<>()
+		{
+		};
 		setRewardInfo(newRewardGen);
 		setRewardGenerator(newRewardGen);
 		setDefinedMFConstants(null);
@@ -1800,8 +1804,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 		if (currentMFNone && newMFNone && exactSame) {
 			return;
 		}
-		if (getUndefinedModelValues() != null &&
-				getUndefinedModelValues().equals(definedMFConstants) && exactSame) {
+		if (getUndefinedModelValues() != null && getUndefinedModelValues().equals(definedMFConstants) && exactSame) {
 			return;
 		}
 
@@ -1870,7 +1873,8 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	 * @param stateRewardsFiles Files containing state reward definitions (optional, can be null)
 	 * @param typeOverride Model type (auto-detected if {@code null})
 	 */
-	public void loadModelFromExplicitFiles(File statesFile, File transFile, File labelsFile, List<File> stateRewardsFiles, ModelType typeOverride) throws PrismException
+	public void loadModelFromExplicitFiles(File statesFile, File transFile, File labelsFile, List<File> stateRewardsFiles, ModelType typeOverride)
+			throws PrismException
 	{
 		loadModelFromExplicitFiles(statesFile, transFile, labelsFile, stateRewardsFiles, null, typeOverride);
 	}
@@ -1884,7 +1888,8 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	 * @param transRewardsFiles Files containing state reward definitions (optional, can be null)
 	 * @param typeOverride Model type (auto-detected if {@code null})
 	 */
-	public void loadModelFromExplicitFiles(File statesFile, File transFile, File labelsFile, List<File> stateRewardsFiles, List<File> transRewardsFiles, ModelType typeOverride) throws PrismException
+	public void loadModelFromExplicitFiles(File statesFile, File transFile, File labelsFile, List<File> stateRewardsFiles, List<File> transRewardsFiles,
+			ModelType typeOverride) throws PrismException
 	{
 		ExplicitModelImporter importer = new PrismExplicitImporter(statesFile, transFile, labelsFile, stateRewardsFiles, transRewardsFiles, typeOverride);
 		loadModelFromExplicitFiles(importer);
@@ -2005,7 +2010,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 			return PrismEngine.SYMBOLIC;
 		}
 	}
-	
+
 	/**
 	 * Get the ModelGenerator for the currently loaded model.
 	 * This will have either have been loaded directly
@@ -2162,7 +2167,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 			return null;
 		}
 	}
-	
+
 	/**
 	 * Returns true if the current model has been built (for the currently selected engine).
 	 */
@@ -2220,35 +2225,36 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	{
 		// For some models, automatically switch engine
 		switch (getModelType()) {
-			case IDTMC:
-			case IMDP:
-			case LTS:
-			case POMDP:
-			case CSG:
-			case SMG:
-			case STPG:
-			case CTMDP:
-				if (getCurrentEngine() == PrismEngine.SYMBOLIC && !(getModelType() == ModelType.SMG && getEngine() == MTBDD)) {
-					mainLog.println("\nSwitching to explicit engine, which supports " + getModelType() + "s...");
-					engineOld = getEngine();
-					engineSwitched = true;
-					try {
-						setEngine(Prism.EXPLICIT);
-					} catch (PrismException e) {
-						// Won't happen
-					}
+		case IDTMC:
+		case IMDP:
+		case LTS:
+		case POMDP:
+		case CSG:
+		case SMG:
+		case STPG:
+		case CTMDP:
+			if (getCurrentEngine() == PrismEngine.SYMBOLIC && !(getModelType() == ModelType.SMG && getEngine() == MTBDD)
+					&& !(getModelType() == ModelType.CSG && getEngine() == MTBDD)) {
+				mainLog.println("\nSwitching to explicit engine, which supports " + getModelType() + "s...");
+				engineOld = getEngine();
+				engineSwitched = true;
+				try {
+					setEngine(Prism.EXPLICIT);
+				} catch (PrismException e) {
+					// Won't happen
 				}
-				break;
-			// For other models, switch engine back if changed earlier
-			default:
-				if (engineSwitched) {
-					try {
-						setEngine(engineOld);
-					} catch (PrismException e) {
-						// Won't happen
-					}
-					engineSwitched = false;
+			}
+			break;
+		// For other models, switch engine back if changed earlier
+		default:
+			if (engineSwitched) {
+				try {
+					setEngine(engineOld);
+				} catch (PrismException e) {
+					// Won't happen
 				}
+				engineSwitched = false;
+			}
 		}
 	}
 
@@ -2276,7 +2282,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 
 			// Build model
 			l = System.currentTimeMillis();
-			
+
 			switch (getCurrentEngine()) {
 			case SYMBOLIC:
 				symbolic.model.Model newModelSymb;
@@ -2312,7 +2318,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 				case MODEL_GENERATOR:
 					try {
 						getModelGenerator();
-					} catch (PrismException e){
+					} catch (PrismException e) {
 						throw e.prepend("Explicit engine: ");
 					}
 					ConstructModel constructModel = new ConstructModel(this);
@@ -2338,7 +2344,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 			default:
 				throw new PrismException("Unknown engine " + getCurrentEngine());
 			}
-			
+
 			l = System.currentTimeMillis() - l;
 			mainLog.println("\nTime for model construction: " + l / 1000.0 + " seconds.");
 
@@ -2716,7 +2722,8 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	 * @param file File to export to (if null, print to the log instead)
 	 * @param exportOptions The options for export
 	 */
-	public void exportBuiltModelPropLabels(PropertiesFile propertiesFile, File file, ModelExportOptions exportOptions) throws FileNotFoundException, PrismException
+	public void exportBuiltModelPropLabels(PropertiesFile propertiesFile, File file, ModelExportOptions exportOptions)
+			throws FileNotFoundException, PrismException
 	{
 		ModelExportTask exportTask = new ModelExportTask(ModelExportTask.ModelExportEntity.LABELS, file, exportOptions);
 		exportTask.setLabelExportSet(ModelExportTask.LabelExportSet.EXTRA);
@@ -2745,24 +2752,24 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 			ModelExportOptions exportOptions = newMergedModelExportOptions(exportTask.getExportOptions());
 			//long timer = System.currentTimeMillis();
 			switch (exportTask.getEntity()) {
-				case MODEL:
-					doExportBuiltModel(new ModelExportTask(exportTask, exportOptions));
-					break;
-				case STATE_REWARDS:
-					doExportBuiltModelStateRewards(exportTask.getFile(), exportOptions);
-					break;
-				case TRANSITION_REWARDS:
-					doExportBuiltModelTransRewards(exportTask.getFile(), exportOptions);
-					break;
-				case STATES:
-					doExportBuiltModelStates(exportTask.getFile(), exportOptions);
-					break;
-				case OBSERVATIONS:
-					doExportBuiltModelObservations(exportTask.getFile(), exportOptions);
-					break;
-				case LABELS:
-					doExportBuiltModelLabels(new ModelExportTask(exportTask, exportOptions));
-					break;
+			case MODEL:
+				doExportBuiltModel(new ModelExportTask(exportTask, exportOptions));
+				break;
+			case STATE_REWARDS:
+				doExportBuiltModelStateRewards(exportTask.getFile(), exportOptions);
+				break;
+			case TRANSITION_REWARDS:
+				doExportBuiltModelTransRewards(exportTask.getFile(), exportOptions);
+				break;
+			case STATES:
+				doExportBuiltModelStates(exportTask.getFile(), exportOptions);
+				break;
+			case OBSERVATIONS:
+				doExportBuiltModelObservations(exportTask.getFile(), exportOptions);
+				break;
+			case LABELS:
+				doExportBuiltModelLabels(new ModelExportTask(exportTask, exportOptions));
+				break;
 			}
 			//timer = System.currentTimeMillis() - timer;
 			//mainLog.println("Time for model export: " + timer / 1000.0 + " seconds.");
@@ -2793,6 +2800,10 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 				RewardGenerator<Double> rewardGen = m2m.getRewardConverter(getBuiltModelSymbolic(), modelExpl, getRewardInfo());
 				mcExpl.setModelCheckingInfo(getModelInfo(), null, rewardGen);
 				mcExpl.exportModel(modelExpl, exportTask);
+			} else if (exportTask.getExportOptions().getFormat() == ModelExportFormat.DD_DOT) {
+				// DD_DOT export can be done directly without a model checker
+				symbolic.model.Model model = getBuiltModelSymbolic();
+				JDD.ExportDDToDotFileLabelled(model.getTrans(), exportTask.getFile().getPath(), model.getDDVarNames());
 			} else {
 				symbolic.comp.StateModelChecker mcSymb = createModelChecker(null);
 				mcSymb.exportModel(exportTask);
@@ -2814,7 +2825,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	private void doExportBuiltModelStateRewards(File file, ModelExportOptions exportOptions) throws PrismException
 	{
 		// Export to multiple files if necessary
-		List <String> files = new ArrayList<>();
+		List<String> files = new ArrayList<>();
 		int numRewardStructs = getRewardInfo().getNumRewardStructs();
 		for (int r = 0; r < numRewardStructs; r++) {
 			String filename = (file != null) ? file.getPath() : null;
@@ -2848,7 +2859,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	private void doExportBuiltModelTransRewards(File file, ModelExportOptions exportOptions) throws PrismException
 	{
 		// Export to multiple files if necessary
-		List <String> files = new ArrayList<>();
+		List<String> files = new ArrayList<>();
 		int numRewardStructs = getRewardInfo().getNumRewardStructs();
 		for (int r = 0; r < numRewardStructs; r++) {
 			String filename = (file != null) ? file.getPath() : null;
@@ -3013,7 +3024,8 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 					new StateListMTBDD(sccComputer.getBSCCs().get(i), getBuiltModelSymbolic()).printMatlab(tmpLog);
 				JDD.Deref(sccComputer.getBSCCs().get(i));
 			} else {
-				explicit.StateValues.createFromBitSet(sccConsumerExpl.getBSCCs().get(i), getBuiltModelExplicit()).print(tmpLog, true, exportType == EXPORT_MATLAB, true, true);
+				explicit.StateValues.createFromBitSet(sccConsumerExpl.getBSCCs().get(i), getBuiltModelExplicit()).print(tmpLog, true,
+						exportType == EXPORT_MATLAB, true, true);
 			}
 			if (exportType == EXPORT_MATLAB)
 				tmpLog.println("];");
@@ -3103,8 +3115,8 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 					new StateListMTBDD(ecComputer.getMECStates().get(i), getBuiltModelSymbolic()).printMatlab(tmpLog);
 				JDD.Deref(ecComputer.getMECStates().get(i));
 			} else {
-				explicit.StateValues.createFromBitSet(ecComputerExpl.getMECStates().get(i), getBuiltModelExplicit()).print(tmpLog, true, exportType == EXPORT_MATLAB,
-						true, true);
+				explicit.StateValues.createFromBitSet(ecComputerExpl.getMECStates().get(i), getBuiltModelExplicit()).print(tmpLog, true,
+						exportType == EXPORT_MATLAB, true, true);
 			}
 			if (exportType == EXPORT_MATLAB)
 				tmpLog.println("];");
@@ -3190,7 +3202,8 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 					new StateListMTBDD(sccComputer.getSCCs().get(i), getBuiltModelSymbolic()).printMatlab(tmpLog);
 				JDD.Deref(sccComputer.getSCCs().get(i));
 			} else {
-				explicit.StateValues.createFromBitSet(sccConsumerExpl.getSCCs().get(i), getBuiltModelExplicit()).print(tmpLog, true, exportType == EXPORT_MATLAB, true, true);
+				explicit.StateValues.createFromBitSet(sccConsumerExpl.getSCCs().get(i), getBuiltModelExplicit()).print(tmpLog, true,
+						exportType == EXPORT_MATLAB, true, true);
 			}
 			if (exportType == EXPORT_MATLAB)
 				tmpLog.println("];");
@@ -3274,13 +3287,15 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 
 		// Exact model checking only support for some models
 		if (getCurrentEngine() == PrismEngine.EXACT) {
-			if (!(getModelType() == ModelType.DTMC || getModelType() == ModelType.CTMC || getModelType() == ModelType.MDP || !getModelType().isProbabilistic())) {
+			if (!(getModelType() == ModelType.DTMC || getModelType() == ModelType.CTMC || getModelType() == ModelType.MDP
+					|| !getModelType().isProbabilistic())) {
 				throw new PrismNotSupportedException("Exact model checking not supported for " + getModelType() + "s");
 			}
 		}
 		// Parametric model checking only support for some models/settings
 		if (getCurrentEngine() == PrismEngine.PARAM) {
-			if (!(getModelType() == ModelType.DTMC || getModelType() == ModelType.CTMC || getModelType() == ModelType.MDP || !getModelType().isProbabilistic())) {
+			if (!(getModelType() == ModelType.DTMC || getModelType() == ModelType.CTMC || getModelType() == ModelType.MDP
+					|| !getModelType().isProbabilistic())) {
 				throw new PrismNotSupportedException("Parametric model checking not supported for " + getModelType() + "s");
 			}
 			if (getModelType() == ModelType.MDP && getFairness()) {
@@ -3397,7 +3412,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 				mc.setModelCheckingInfo(getPRISMModel(), propertiesFile, getRewardGenerator());
 				res = mc.check(getBuiltModelExplicit(), prop.getExpression());
 			}
-			
+
 			// If model checking generated a strategy, store it
 			if (res.getStrategy() != null) {
 				strategy = res.getStrategy();
@@ -3427,9 +3442,10 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 
 		// Remove old strategy if present
 		clearStrategy();
-		
+
 		// Digital clocks translation
-		if (settings.getString(PrismSettings.PRISM_PTA_METHOD).equals("Digital clocks") || getModelType() == ModelType.POPTA || getModelType() == ModelType.TPTG) {
+		if (settings.getString(PrismSettings.PRISM_PTA_METHOD).equals("Digital clocks") || getModelType() == ModelType.POPTA
+				|| getModelType() == ModelType.TPTG) {
 			setModelSourceIsDigitalClocks(true);
 			ModulesFile oldModulesFile = getPRISMModel();
 			try {
@@ -3565,7 +3581,8 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 			mainLog.println("Property constants: " + definedPFConstants);
 
 		if (getModelType().nondeterministic() && getModelType().removeNondeterminism() != getModelType()) {
-			mainLog.printWarning("For simulation, nondeterminism in " + getModelType() + " is resolved uniformly (resulting in " + getModelType().removeNondeterminism() + ").");
+			mainLog.printWarning("For simulation, nondeterminism in " + getModelType() + " is resolved uniformly (resulting in "
+					+ getModelType().removeNondeterminism() + ").");
 		}
 
 		// Check that property is valid for this model type
@@ -3573,7 +3590,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 
 		// Remove old strategy if present
 		clearStrategy();
-		
+
 		// Do simulation
 		loadModelIntoSimulator();
 		Result res = getSimulator().modelCheckSingleProperty(propertiesFile, expr, initialState, maxPathLength, simMethod);
@@ -3619,7 +3636,8 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 			mainLog.println("Property constants: " + definedPFConstants);
 
 		if (getModelType().nondeterministic() && getModelType().removeNondeterminism() != getModelType()) {
-			mainLog.printWarning("For simulation, nondeterminism in " + getModelType() + " is resolved uniformly (resulting in " + getModelType().removeNondeterminism() + ").");
+			mainLog.printWarning("For simulation, nondeterminism in " + getModelType() + " is resolved uniformly (resulting in "
+					+ getModelType().removeNondeterminism() + ").");
 		}
 
 		// Check that properties are valid for this model type
@@ -3628,7 +3646,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 
 		// Remove old strategy if present
 		clearStrategy();
-		
+
 		// Do simulation
 		loadModelIntoSimulator();
 		Result[] resArray = getSimulator().modelCheckMultipleProperties(propertiesFile, exprs, initialState, maxPathLength, simMethod);
@@ -3671,7 +3689,7 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 
 		// Remove old strategy if present
 		clearStrategy();
-		
+
 		// Do simulation
 		loadModelIntoSimulator();
 		getSimulator().modelCheckExperiment(propertiesFile, undefinedConstants, results, expr, initialState, maxPathLength, simMethod);
@@ -3820,14 +3838,14 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 		long l = System.currentTimeMillis();
 		prism.StateVector probs;
 		switch (getBuiltModelType()) {
-			case SYMBOLIC:
-				probs = computeSteadyStateProbabilities(getBuiltModelSymbolic(), initDistFile);
-				break;
-			case EXPLICIT:
-				probs = computeSteadyStateProbabilitiesExplicit(getBuiltModelExplicit(), initDistFile);
-				break;
-			default:
-				throw new PrismException("Steady-state probability computation not supported for " + getBuiltModelType().description() + " models");
+		case SYMBOLIC:
+			probs = computeSteadyStateProbabilities(getBuiltModelSymbolic(), initDistFile);
+			break;
+		case EXPLICIT:
+			probs = computeSteadyStateProbabilitiesExplicit(getBuiltModelExplicit(), initDistFile);
+			break;
+		default:
+			throw new PrismException("Steady-state probability computation not supported for " + getBuiltModelType().description() + " models");
 		}
 		l = System.currentTimeMillis() - l;
 		mainLog.println("\nTime for steady-state probability computation: " + l / 1000.0 + " seconds.");
@@ -3992,26 +4010,26 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 			buildModelIfRequired();
 			// Then solve
 			switch (getBuiltModelType()) {
-				case SYMBOLIC:
-					if (getModelType() == ModelType.DTMC) {
-						ModelChecker mcDTMC = new ProbModelChecker(this, getBuiltModelSymbolic(), null);
-						probs = ((ProbModelChecker) mcDTMC).doTransient((int) time, initDistFile);
-					} else {
-						ModelChecker mcCTMC = new StochModelChecker(this, getBuiltModelSymbolic(), null);
-						probs = ((StochModelChecker) mcCTMC).doTransient(time, initDistFile);
-					}
-					break;
-				case EXPLICIT:
-					if (getModelType() == ModelType.DTMC) {
-						DTMCModelChecker mcDTMC = new DTMCModelChecker(this);
-						probs = mcDTMC.doTransient((DTMC<Double>) getBuiltModelExplicit(), (int) time, initDistFile);
-					} else {
-						CTMCModelChecker mcCTMC = new CTMCModelChecker(this);
-						probs = mcCTMC.doTransient((CTMC<Double>) getBuiltModelExplicit(), time, initDistFile);
-					}
-					break;
-				default:
-					throw new PrismException("Transient probability computation not supported for " + getBuiltModelType().description() + " models");
+			case SYMBOLIC:
+				if (getModelType() == ModelType.DTMC) {
+					ModelChecker mcDTMC = new ProbModelChecker(this, getBuiltModelSymbolic(), null);
+					probs = ((ProbModelChecker) mcDTMC).doTransient((int) time, initDistFile);
+				} else {
+					ModelChecker mcCTMC = new StochModelChecker(this, getBuiltModelSymbolic(), null);
+					probs = ((StochModelChecker) mcCTMC).doTransient(time, initDistFile);
+				}
+				break;
+			case EXPLICIT:
+				if (getModelType() == ModelType.DTMC) {
+					DTMCModelChecker mcDTMC = new DTMCModelChecker(this);
+					probs = mcDTMC.doTransient((DTMC<Double>) getBuiltModelExplicit(), (int) time, initDistFile);
+				} else {
+					CTMCModelChecker mcCTMC = new CTMCModelChecker(this);
+					probs = mcCTMC.doTransient((CTMC<Double>) getBuiltModelExplicit(), time, initDistFile);
+				}
+				break;
+			default:
+				throw new PrismException("Transient probability computation not supported for " + getBuiltModelType().description() + " models");
 			}
 		}
 		l = System.currentTimeMillis() - l;
@@ -4079,48 +4097,48 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 				buildModelIfRequired();
 				// Then solve
 				switch (getBuiltModelType()) {
-					case SYMBOLIC:
-						if (getModelType().continuousTime()) {
-							StochModelChecker mc = new StochModelChecker(this, getBuiltModelSymbolic(), null);
-							if (i == 0) {
-								initDistSym = mc.readDistributionFromFile(initDistFile);
-								initTimeDouble = 0;
-							}
-							probs = probsSym = ((StochModelChecker) mc).doTransient(timeDouble - initTimeDouble, initDistSym);
-						} else {
-							ProbModelChecker mc = new ProbModelChecker(this, getBuiltModelSymbolic(), null);
-							if (i == 0) {
-								initDistSym = mc.readDistributionFromFile(initDistFile);
-								initTimeInt = 0;
-							}
-							probs = probsSym = ((ProbModelChecker) mc).doTransient(timeInt - initTimeInt, initDistSym);
+				case SYMBOLIC:
+					if (getModelType().continuousTime()) {
+						StochModelChecker mc = new StochModelChecker(this, getBuiltModelSymbolic(), null);
+						if (i == 0) {
+							initDistSym = mc.readDistributionFromFile(initDistFile);
+							initTimeDouble = 0;
 						}
-						if (initDistSym != null) {
-							initDistSym.clear();
+						probs = probsSym = ((StochModelChecker) mc).doTransient(timeDouble - initTimeDouble, initDistSym);
+					} else {
+						ProbModelChecker mc = new ProbModelChecker(this, getBuiltModelSymbolic(), null);
+						if (i == 0) {
+							initDistSym = mc.readDistributionFromFile(initDistFile);
+							initTimeInt = 0;
 						}
-						break;
-					case EXPLICIT:
-						if (getModelType().continuousTime()) {
-							CTMCModelChecker mc = new CTMCModelChecker(this);
-							if (i == 0) {
-								initDistExpl = mc.readDistributionFromFile(initDistFile, getBuiltModelExplicit());
-								initTimeDouble = 0;
-							}
-							probs = probsExpl = mc.doTransient((CTMC<Double>) getBuiltModelExplicit(), timeDouble - initTimeDouble, initDistExpl);
-						} else {
-							DTMCModelChecker mc = new DTMCModelChecker(this);
-							if (i == 0) {
-								initDistExpl = mc.readDistributionFromFile(initDistFile, getBuiltModelExplicit());
-								initTimeInt = 0;
-							}
-							probs = probsExpl = mc.doTransient((DTMC<Double>) getBuiltModelExplicit(), timeInt - initTimeInt, initDistExpl);
+						probs = probsSym = ((ProbModelChecker) mc).doTransient(timeInt - initTimeInt, initDistSym);
+					}
+					if (initDistSym != null) {
+						initDistSym.clear();
+					}
+					break;
+				case EXPLICIT:
+					if (getModelType().continuousTime()) {
+						CTMCModelChecker mc = new CTMCModelChecker(this);
+						if (i == 0) {
+							initDistExpl = mc.readDistributionFromFile(initDistFile, getBuiltModelExplicit());
+							initTimeDouble = 0;
 						}
-						if (initDistExpl != null) {
-							initDistExpl.clear();
+						probs = probsExpl = mc.doTransient((CTMC<Double>) getBuiltModelExplicit(), timeDouble - initTimeDouble, initDistExpl);
+					} else {
+						DTMCModelChecker mc = new DTMCModelChecker(this);
+						if (i == 0) {
+							initDistExpl = mc.readDistributionFromFile(initDistFile, getBuiltModelExplicit());
+							initTimeInt = 0;
 						}
-						break;
-					default:
-						throw new PrismException("Transient probability computation not supported for " + getBuiltModelType().description() + " models");
+						probs = probsExpl = mc.doTransient((DTMC<Double>) getBuiltModelExplicit(), timeInt - initTimeInt, initDistExpl);
+					}
+					if (initDistExpl != null) {
+						initDistExpl.clear();
+					}
+					break;
+				default:
+					throw new PrismException("Transient probability computation not supported for " + getBuiltModelType().description() + " models");
 				}
 			}
 			l = System.currentTimeMillis() - l;
@@ -4311,26 +4329,27 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	private void setBuiltModel(ModelBuildType buildType, prism.Model<?> newModel) throws PrismException
 	{
 		switch (buildType) {
-			case SYMBOLIC:
-				if (!(newModel instanceof symbolic.model.Model)) {
-					throw new PrismException("Attempt to store model of incorrect type");
-				}
-				currentModelDetails.model = newModel;
-				currentModelDetails.modelSymb = (symbolic.model.Model) newModel;
-				currentModelDetails.modelExpl = null;
-				break;
-			case EXPLICIT:
-			case EXACT:
-			case PARAM:
-				if (!(newModel instanceof explicit.Model)) {
-					throw new PrismException("Attempt to store model of incorrect type");
-				}
-				currentModelDetails.model = newModel;
-				currentModelDetails.modelSymb = null;
-				currentModelDetails.modelExpl = (explicit.Model) newModel;;
-				break;
-			default:
-				throw new PrismException("Unknown built model type");
+		case SYMBOLIC:
+			if (!(newModel instanceof symbolic.model.Model)) {
+				throw new PrismException("Attempt to store model of incorrect type");
+			}
+			currentModelDetails.model = newModel;
+			currentModelDetails.modelSymb = (symbolic.model.Model) newModel;
+			currentModelDetails.modelExpl = null;
+			break;
+		case EXPLICIT:
+		case EXACT:
+		case PARAM:
+			if (!(newModel instanceof explicit.Model)) {
+				throw new PrismException("Attempt to store model of incorrect type");
+			}
+			currentModelDetails.model = newModel;
+			currentModelDetails.modelSymb = null;
+			currentModelDetails.modelExpl = (explicit.Model) newModel;
+			;
+			break;
+		default:
+			throw new PrismException("Unknown built model type");
 		}
 		this.currentModelDetails.modelBuildType = buildType;
 	}
@@ -4651,12 +4670,12 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	public static int convertExportType(ModelExportOptions exportOptions)
 	{
 		switch (exportOptions.getFormat()) {
-			case EXPLICIT:
-				return Prism.EXPORT_PLAIN;
-			case MATLAB:
-				return Prism.EXPORT_MATLAB;
-			case DOT:
-				return Prism.EXPORT_DOT;
+		case EXPLICIT:
+			return Prism.EXPORT_PLAIN;
+		case MATLAB:
+			return Prism.EXPORT_MATLAB;
+		case DOT:
+			return Prism.EXPORT_DOT;
 		}
 		return Prism.EXPORT_PLAIN;
 	}
@@ -4667,12 +4686,12 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	public static int convertExportTypeTrans(ModelExportOptions exportOptions)
 	{
 		switch (exportOptions.getFormat()) {
-			case EXPLICIT:
-				return exportOptions.getExplicitRows() ? Prism.EXPORT_ROWS : Prism.EXPORT_PLAIN;
-			case MATLAB:
-				return Prism.EXPORT_MATLAB;
-			case DOT:
-				return exportOptions.getShowStates() ? Prism.EXPORT_DOT_STATES : Prism.EXPORT_DOT;
+		case EXPLICIT:
+			return exportOptions.getExplicitRows() ? Prism.EXPORT_ROWS : Prism.EXPORT_PLAIN;
+		case MATLAB:
+			return Prism.EXPORT_MATLAB;
+		case DOT:
+			return exportOptions.getShowStates() ? Prism.EXPORT_DOT_STATES : Prism.EXPORT_DOT;
 		}
 		return Prism.EXPORT_PLAIN;
 	}
@@ -4684,24 +4703,24 @@ public class Prism extends PrismComponent implements PrismSettingsListener
 	{
 		ModelExportOptions exportOptions = new ModelExportOptions();
 		switch (exportType) {
-			case Prism.EXPORT_PLAIN:
-				exportOptions.setFormat(ModelExportFormat.EXPLICIT);
-				break;
-			case Prism.EXPORT_MATLAB:
-				exportOptions.setFormat(ModelExportFormat.MATLAB);
-				break;
-			case Prism.EXPORT_DOT:
-				exportOptions.setFormat(ModelExportFormat.DOT);
-				exportOptions.setShowStates(false);
-				break;
-			case Prism.EXPORT_DOT_STATES:
-				exportOptions.setFormat(ModelExportFormat.DOT);
-				exportOptions.setShowStates(true);
-				break;
-			case Prism.EXPORT_ROWS:
-				exportOptions.setFormat(ModelExportFormat.EXPLICIT);
-				exportOptions.setExplicitRows(true);
-				break;
+		case Prism.EXPORT_PLAIN:
+			exportOptions.setFormat(ModelExportFormat.EXPLICIT);
+			break;
+		case Prism.EXPORT_MATLAB:
+			exportOptions.setFormat(ModelExportFormat.MATLAB);
+			break;
+		case Prism.EXPORT_DOT:
+			exportOptions.setFormat(ModelExportFormat.DOT);
+			exportOptions.setShowStates(false);
+			break;
+		case Prism.EXPORT_DOT_STATES:
+			exportOptions.setFormat(ModelExportFormat.DOT);
+			exportOptions.setShowStates(true);
+			break;
+		case Prism.EXPORT_ROWS:
+			exportOptions.setFormat(ModelExportFormat.EXPLICIT);
+			exportOptions.setExplicitRows(true);
+			break;
 		}
 		return exportOptions;
 	}

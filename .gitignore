@@ -38,3 +38,7 @@ prism/\.project
 # Eclipse project custom settings
 \.settings/
 prism/\.settings/
+
+# Custom Ignore
+out.dot
+out.pdf

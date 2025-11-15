@@ -29,14 +29,17 @@ package symbolic.build;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
 import java.util.HashSet;
 import java.util.Iterator;
 
 import jdd.*;
 import parser.*;
 import parser.ast.*;
+import parser.ast.Module;
 import prism.*;
 import symbolic.comp.StateModelChecker;
+import symbolic.model.CSGModel;
 import symbolic.model.GamesModel;
 import symbolic.model.ModelSymbolic;
 import symbolic.model.ModelVariablesDD;
@@ -60,6 +63,7 @@ public class Modules2MTBDD
 
 	// ModulesFile object to store syntax tree from parser
 	private ModulesFile modulesFile;
+	private CSGSymbolicHelpers csgHelpers; // only for CSGs, helper functions
 
 	// model info
 
@@ -121,6 +125,8 @@ public class Modules2MTBDD
 	// dds/dd vars - games
 	private JDDNode[] ddPlayerVars; // individual dd vars for each player
 	private JDDNode[] ddPlayerCubes; // cube over dd vars for each player (i.e. one-hot encoding)
+	// dds/dd vars - CSGs
+	private JDDNode[][] ddPlayerActionVars; // ddPlayerActionVars[player] = {vars for encoding of player actions}
 
 	private ModelVariablesDD modelVariables;
 
@@ -138,7 +144,7 @@ public class Modules2MTBDD
 	// hidden option - do we also store each part of the transition matrix separately? (now defunct)
 	private boolean storeTransParts = false;
 	// hidden option - do we also store action info for the transition matrix? (supersedes the above)
-	private boolean storeTransActions = true;
+	private boolean storeTransActions = false;
 
 	/** Flag, tracking whether the model was already constructed (to know how much cleanup we have to do) */
 	private boolean modelWasBuilt = false;
@@ -190,6 +196,30 @@ public class Modules2MTBDD
 		public void clear()
 		{
 			JDD.DerefNonNull(up);
+		}
+	}
+
+	private static class CSGModuleDDs
+	{
+		public JDDNode trans;
+
+		public void clear()
+		{
+			JDD.DerefNonNull(trans);
+		}
+	}
+
+	private static class CSGCommandDDs
+	{
+		public JDDNode actions;
+		public JDDNode guard;
+		public JDDNode up;
+
+		public void clear()
+		{
+			JDD.DerefNonNull(guard);
+			JDD.DerefNonNull(up);
+			JDD.DerefNonNull(actions);
 		}
 	}
 
@@ -255,6 +285,7 @@ public class Modules2MTBDD
 	// main method - translate
 	public Model translate() throws PrismException
 	{
+		System.out.println("\nTranslating modules to MTBDD...");
 		ModelSymbolic model = null;
 		JDDNode tmp, tmp2;
 		JDDVars ddv;
@@ -276,9 +307,12 @@ public class Modules2MTBDD
 		numPlayers = modulesFile.getNumPlayers();
 
 		// check model type is supported
-		if (!(modelType == ModelType.DTMC || modelType == ModelType.MDP || modelType == ModelType.CTMC || modelType == ModelType.SMG)) {
+		if (!(modelType == ModelType.DTMC || modelType == ModelType.MDP || modelType == ModelType.CTMC || modelType == ModelType.SMG
+				|| modelType == ModelType.CSG)) {
 			throw new PrismException("Symbolic construction of " + modelType + "s not supported");
 		}
+		if (modelType == ModelType.CSG)
+			csgHelpers = new CSGSymbolicHelpers(modulesFile);
 
 		try {
 			// allocate dd variables
@@ -291,7 +325,20 @@ public class Modules2MTBDD
 			expr2mtbdd = new StateModelChecker(prism, varList, allDDRowVars, varDDRowVars, constantValues);
 
 			// translate modules file into dd
-			translateModules();
+			if (modelType == ModelType.CSG) {
+				// CSG Specific Module Translation
+				// Distinct enough from other models to warrant its own method
+				System.out.println("\nTranslating CSG modules to MTBDD2...");
+				translateCSGModules();
+
+				// hack to ensure we initialise stateReards
+				numRewardStructs = modulesFile.getNumRewardStructs();
+				stateRewards = new JDDNode[numRewardStructs];
+				transRewards = new JDDNode[numRewardStructs];
+
+			} else {
+				translateModules();
+			}
 
 			// get rid of any nondet dd variables not needed
 			if (modelType == ModelType.MDP || modelType == ModelType.SMG) {
@@ -358,6 +405,20 @@ public class Modules2MTBDD
 				}
 				model = new GamesModel(trans, start, allDDRowVars, allDDColVars, allDDNondetVars, modelVariables, varList, varDDRowVars, varDDColVars,
 						allDDPlayerVars, ddPlayerCubes, playerInfo);
+			} else if (modelType == ModelType.CSG) {
+				PlayerInfo playerInfo = new PlayerInfo();
+				for (int player = 0; player < numPlayers; player++) {
+					playerInfo.addPlayer(modulesFile.getPlayer(player).getName());
+				}
+
+				JDDVars[] actDDVars = new JDDVars[numPlayers];
+				for (int player = 0; player < numPlayers; player++) {
+					actDDVars[player] = new JDDVars();
+					for (i = 0; i < ddPlayerActionVars[player].length; i++) {
+						actDDVars[player].addVar(ddPlayerActionVars[player][i]);
+					}
+				}
+				model = new CSGModel(trans, start, allDDRowVars, allDDColVars, modelVariables, varList, varDDRowVars, varDDColVars, actDDVars, playerInfo);
 			}
 			model.setRewards(stateRewards, transRewards, rewardStructNames);
 			model.setConstantValues(constantValues);
@@ -495,11 +556,22 @@ public class Modules2MTBDD
 		int i, j, m, n, last;
 		modelVariables = new ModelVariablesDD();
 
-		// player variables (SMG)
 		if (modelType == ModelType.SMG) {
+			// player variables (SMG)
 			ddPlayerVars = new JDDNode[numPlayers];
 			for (int player = 0; player < numPlayers; player++) {
 				ddPlayerVars[player] = modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".p");
+			}
+		} else if (modelType == ModelType.CSG) {
+			// Allocate enough variables for binary encoding of player actions
+			ddPlayerActionVars = new JDDNode[numPlayers][];
+			for (int player = 0; player < numPlayers; player++) {
+				TreeSet<Integer> actions = csgHelpers.getPlayerActions(player);
+				int numActionVars = (int) Math.ceil(Math.log(actions.size()) / Math.log(2));
+				ddPlayerActionVars[player] = new JDDNode[numActionVars];
+				for (int v = 0; v < numActionVars; v++) {
+					ddPlayerActionVars[player][v] = modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".a" + v);
+				}
 			}
 		}
 
@@ -820,6 +892,100 @@ public class Modules2MTBDD
 		}
 	}
 
+	// CSG Specific Translation Methods
+	// translates modules for CSGs 
+	private void translateCSGModules() throws PrismException
+	{
+		// Process Algebra composition doesn't exist for CSGs, directly translate modules
+		JDDNode transitions = JDD.Constant(1);
+		assert modulesFile.getSystemDefn() == null : "CSG SystemDefn not supported";
+		
+		varsUsed = new boolean[numVars];
+
+		for (int i = 0; i < numModules; i++) {
+			CSGModuleDDs modDDs = translateCSGModule(i, csgHelpers.getPlayerForModule(i));
+			// Combine
+			transitions = JDD.Apply(JDD.TIMES, transitions, modDDs.trans.copy());
+			modDDs.clear();
+		}
+		trans = transitions;
+	}
+
+	private CSGModuleDDs translateCSGModule(int moduleIdx, int player) throws PrismException
+	{
+		// player = which player controls this module, -1 = non-player controlled
+		Module module = modulesFile.getModule(moduleIdx);
+		int numCommands = module.getNumCommands();
+
+		JDDNode transitions = JDD.Constant(0);
+		JDDNode covered = JDD.Constant(0);
+		for (int l = 0; l < numCommands; l++) {
+			System.out.println("Translating CSG module " + module.getName() + ", command " + l);
+			CSGCommandDDs cmdDDs = translateCSGCommand(moduleIdx, l, player);
+			// Combine
+			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.And(JDD.And(cmdDDs.actions, cmdDDs.guard), cmdDDs.up));
+			covered = JDD.Apply(JDD.PLUS, covered, JDD.And(cmdDDs.actions, cmdDDs.guard));
+			cmdDDs.clear();
+		}
+
+		if (player == -1) {
+			System.out.println("Non-player module detected: " + module.getName());
+			// we also need to enable identity transitions for non-player modules
+			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.Implies(JDD.Not(covered), moduleIdentities[moduleIdx].copy()));
+		}
+
+		CSGModuleDDs modDDs = new CSGModuleDDs();
+		modDDs.trans = transitions;
+		return modDDs;
+	}
+
+	private JDDNode translateAction(int actionIdx)
+	{
+		// returns dd for this action
+		int player = csgHelpers.getPlayerForAction(actionIdx);
+		int actionOfPlayer = csgHelpers.getActionIdxWithinPlayer(actionIdx);
+		assert actionOfPlayer >= 0 && actionOfPlayer < Math.pow(2, ddPlayerActionVars[player].length) : "Action index out of range for player action vars";
+
+		JDDNode actionDD = JDD.Constant(1);
+		for (int i = 0; i < ddPlayerActionVars[player].length; i++) {
+			JDDNode var = ddPlayerActionVars[player][i];
+			JDD.Ref(var);
+			if ((actionOfPlayer & (1 << i)) != 0) {
+				// bit is 1
+				actionDD = JDD.And(actionDD, var);
+			} else {
+				// bit is 0
+				actionDD = JDD.And(actionDD, JDD.Not(var));
+			}
+		}
+		return actionDD;
+	}
+
+	private CSGCommandDDs translateCSGCommand(int moduleIndex, int cmdIndex, int player) throws PrismException
+	{
+		CSGCommandDDs cmdDDs = new CSGCommandDDs();
+		Module module = modulesFile.getModule(moduleIndex);
+		Command cmd = module.getCommand(cmdIndex);
+
+		// Guard
+		cmdDDs.guard = translateExpression(cmd.getGuard());
+
+		// Actions
+		cmdDDs.actions = JDD.Constant(1);
+		for (int act : cmd.getSynchIndices()) {
+			// for each action, build up action dd
+			JDDNode actDD = translateAction(act);
+			cmdDDs.actions = JDD.Apply(JDD.TIMES, cmdDDs.actions, actDD);
+		}
+
+		// Update
+		UpdateDDs updatedds = translateUpdates(moduleIndex, cmdIndex, cmd.getUpdates(), false, JDD.Constant(1));
+		cmdDDs.up = updatedds.up;
+		updatedds.clear();
+
+		return cmdDDs;
+	}
+
 	// translate modules decription to dds
 
 	private void translateModules() throws PrismException
@@ -1010,6 +1176,8 @@ public class Modules2MTBDD
 				for (i = 0; i < numSynchs; i++) {
 					transPerAction[i + 1] = sysDDs.synchs[i].trans.copy();
 				}
+				break;
+			default:
 				break;
 			}
 		}
@@ -1535,7 +1703,7 @@ public class Modules2MTBDD
 		} else if (modelType == ModelType.CTMC) {
 			compDDs = combineCommandsStoch(m, commandsDDs);
 		} else {
-			throw new PrismException("Unknown model type");
+			throw new PrismException("Unknown model type in module translation");
 		}
 
 		// deref guards/updates
@@ -2204,7 +2372,6 @@ public class Modules2MTBDD
 	{
 		RewardStruct rs;
 		int i, j, k, n;
-		double d;
 		String synch, s;
 		JDDNode rewards, states, item;
 		ComponentDDs compDDs;

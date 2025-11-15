@@ -17,13 +17,22 @@
 #let Act = "Act"
 #let ent = $tack.double$
 
+== BDD Variables
+For our MTBDD representing the transition of the model, we need to have the following BDD variables:
+- Initial state variables
+  - For each int variable, we have $ceil(log_2("range"(x)))$ variables
+  - For each bool variable, we have 1 variable
+- Next state variables
+  - Same as above but with a different prefix (e.g. $x'$ for variable $x$)
+- For each player with $n_i$ actions
+  - We have $ceil(log_2(n_i))$ variables to represent which action the player is taking
 
 == BDD Variable Ordering
 We also apply the same principle to MTBDD variable ordering for the transition relation. An example of a decent variable ordering policy is as follows:
-- For all actions that affect a certain set of modules, we put the variables for that action above the varibles for the modules, as close to the first module it affects as possible.
-- Within each such set, we enumerate them and use a binary encoding. 
-- For each module, we enumerate the states that the module can take and use encoding $x_1,x_2, ..., x_n$ such that reading $bold(x)$ as a binary number gives the state index of the module.
-- We interleave the state variables for each module. For example, if we have modules A and B, and each module has 3 state variables $a_1,a_2,a_3$ and $b_1,b_2,b_3$, then the ordering would be $a_1,b_1,a_2,b_2,a_3,b_3$.
+- The actions for players are on top, in ascending order of the player ids
+- Followed by BDD variables for the state
+  - Either all entirely interleaved, or module by module?
+  - We interleave the state variables for each module. For example, if we have modules A and B, and each module has 3 state variables $a_1,a_2,a_3$ and $b_1,b_2,b_3$, then the ordering would be $a_1,b_1,a_2,b_2,a_3,b_3$.
 
 
 == Observations
@@ -89,3 +98,14 @@ $ Kappa^M_(id) = (not Zeta_"active"^M and (Zeta_"active"^(M_q_1) or ... or Zeta_
 Where $M_q_1, ..., M_q_p$ are all the other modules controlled by the same player as module $M$. This identity command ensures that if at least some other module is able to perform an action, this module will take an identity step. However, if no other module controlled by this play has a valid command for a specific action, then this module will not provide that too. This prevents a player from doing "no-op" actions.
 
 We combine the MTBDDs from different modules together by multiplying them together since they happen synchronously.
+
+
+== Notes about Implementation
+- For `allocateDDVars()`, we just allocate all the binary variables for all the actions of all the players at once. The state variables are all the same as for a DTMC.
+  - We don't worry about BDD variable ordering for now
+- Not sure why we should construct `allDDRowVars` etc in `sortDDVars()`, I think these should be done in the model constructor, but we will see. Currently no modification to deal with this.
+- Creating the identities is good, we will use this later
+- `sortRanges()` is irrelevant since we aren't in a model with ranges
+
+For CSGs, no notion of process algebra to change how the modules are composed, so we don't need to worry about that.
+
