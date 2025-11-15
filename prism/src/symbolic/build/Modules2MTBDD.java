@@ -923,7 +923,7 @@ public class Modules2MTBDD
 			System.out.println("Translating CSG module " + module.getName() + ", command " + l);
 			CSGCommandDDs cmdDDs = translateCSGCommand(moduleIdx, l, player);
 			// Combine
-			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.And(JDD.And(cmdDDs.actions, cmdDDs.guard), cmdDDs.up));
+			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.Times(JDD.And(cmdDDs.actions, cmdDDs.guard), cmdDDs.up));
 			covered = JDD.Or(covered, JDD.And(cmdDDs.actions, cmdDDs.guard));
 			cmdDDs.clear();
 		}

@@ -83,19 +83,21 @@ $ Alpha_i (a_1, ..., a_n) = cases(1 "if" a_j = alpha_j forall j " " in [1..n], 0
 And a BDD $Gamma_i$ such that $Gamma_i (s_old) = 1$ iff $gamma_i (s_old)$ holds.
 
 We then construct a MTBDD for the whole command as
-$ Kappa_i = Alpha_i times Gamma_i times (lambda_(i, 1) times Mu_(i,1) + ... + lambda_(i,m) times Mu_(i,m)) $
+$ Kappa_i = (Alpha_i and Gamma_i) times (lambda_(i, 1) times Mu_(i,1) + ... + lambda_(i,m) times Mu_(i,m)) $
 
 We then combine the effects of MTBDDs within the same module by adding them together since they happen in mutual exclusion. 
 
 For non-player modules $M$, we need to additionally create an MTBDD repesenting the identity transition for the case where no command is active, this will be 
-$ Kappa^M_id = (not (Alpha^M_1 times Gamma^M_1 + ... + Alpha^M_k times Gamma^M_k)) times Mu^M_id =  not Zeta_"active"^M times Mu^M_id $
+$ Kappa^M_id = not ((Alpha^M_1 and Gamma^M_1) or ... or (Alpha^M_k and Gamma^M_k)) times Mu^M_id =  not Zeta_"active"^M times Mu^M_id $
 where $Mu^M_id$ is the identity relation over the state variables of module $M$ and $Zeta_
 "active"^M$ is the BDD representing whether any command in module $M$ is active with respect to the current state and action tuple.
 
-For player-controlled modules, we need identity commands of the form:
-$ Kappa^M_(id) = (not Zeta_"active"^M and (Zeta_"active"^(M_q_1) or ... or Zeta_"active"^(M_q_p))) times Mu^M_id $
+// For player-controlled modules, we need identity commands of the form:
+// $ Kappa^M_(id) = (not Zeta_"active"^M and (Zeta_"active"^(M_q_1) or ... or Zeta_"active"^(M_q_p))) times Mu^M_id $
 
-Where $M_q_1, ..., M_q_p$ are all the other modules controlled by the same player as module $M$. This identity command ensures that if at least some other module is able to perform an action, this module will take an identity step. However, if no other module controlled by this play has a valid command for a specific action, then this module will not provide that too. This prevents a player from doing "no-op" actions.
+// Where $M_q_1, ..., M_q_p$ are all the other modules controlled by the same player as module $M$. This identity command ensures that if at least some other module is able to perform an action, this module will take an identity step. However, if no other module controlled by this play has a valid command for a specific action, then this module will not provide that too. This prevents a player from doing "no-op" actions.
+
+For player controlled modules, we assume semantics such that a playe can only make a move if all their modules can make a move. Thus we do not need to add any identity transitions for player controlled modules.
 
 We combine the MTBDDs from different modules together by multiplying them together since they happen synchronously.
 
