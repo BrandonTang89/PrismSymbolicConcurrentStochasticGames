@@ -42,3 +42,5 @@ prism/\.settings/
 # Custom Ignore
 out.dot
 out.pdf
+prism/out.dot
+prism/out.pdf

@@ -924,14 +924,14 @@ public class Modules2MTBDD
 			CSGCommandDDs cmdDDs = translateCSGCommand(moduleIdx, l, player);
 			// Combine
 			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.And(JDD.And(cmdDDs.actions, cmdDDs.guard), cmdDDs.up));
-			covered = JDD.Apply(JDD.PLUS, covered, JDD.And(cmdDDs.actions, cmdDDs.guard));
+			covered = JDD.Or(covered, JDD.And(cmdDDs.actions, cmdDDs.guard));
 			cmdDDs.clear();
 		}
 
 		if (player == -1) {
 			System.out.println("Non-player module detected: " + module.getName());
 			// we also need to enable identity transitions for non-player modules
-			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.Implies(JDD.Not(covered), moduleIdentities[moduleIdx].copy()));
+			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.And(JDD.Not(covered), moduleIdentities[moduleIdx].copy()));
 		}
 
 		CSGModuleDDs modDDs = new CSGModuleDDs();

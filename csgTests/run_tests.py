@@ -28,6 +28,16 @@ tests = [
         name = "CSG Single Player",
         command=f"prism/bin/prism {test_folder}/csg_single_player.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
         compare_file=("out.dot", f"{test_folder}/csg_single_player.dot")
+    ),
+    Test(
+        name = "CSG Single + Non-controlled Module",
+        command=f"prism/bin/prism {test_folder}/csg_single_player_non_controlled.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
+        compare_file=("out.dot", f"{test_folder}/csg_single_player_non_controlled.dot")
+    ),
+    Test(
+        name = "CSG Two Players + Non-controlled Module",
+        command=f"prism/bin/prism {test_folder}/csg_two_with_non_controlled.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
+        compare_file=("out.dot", f"{test_folder}/csg_two_with_non_controlled.dot")
     )
 ]
 

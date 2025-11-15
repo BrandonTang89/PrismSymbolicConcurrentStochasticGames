@@ -1,0 +1,51 @@
+digraph "DD" {
+size = "7.5,10"
+center = true;
+edge [dir = none];
+{ node [shape = plaintext];
+  edge [style = invis];
+  "CONST NODES" [style = invis];
+" p1.a0 " -> " s.0 " -> " s'.0 " -> " u.0 " -> " u'.0 " -> "CONST NODES"; 
+}
+{ rank = same; node [shape = box]; edge [style = invis];
+"  DD  "; }
+{ rank = same; " p1.a0 ";
+"0x3845";
+}
+{ rank = same; " s.0 ";
+"0x3843";
+}
+{ rank = same; " s'.0 ";
+"0x3842";
+"0x3844";
+}
+{ rank = same; " u.0 ";
+"0x3830";
+}
+{ rank = same; " u'.0 ";
+"0x3826";
+"0x382d";
+}
+{ rank = same; "CONST NODES";
+{ node [shape = box]; "0x37f1";
+}
+}
+"  DD  " -> "0x3845" [style = solid];
+"0x3845" [label = ""];
+"0x3845" -> "0x3843";
+"0x3845" -> "0x3844" [style = dotted];
+"0x3843" [label = ""];
+"0x3843" -> "0x3842" [style = dotted];
+"0x3842" [label = ""];
+"0x3842" -> "0x3826";
+"0x3844" [label = ""];
+"0x3844" -> "0x3830" [style = dotted];
+"0x3830" [label = ""];
+"0x3830" -> "0x3826";
+"0x3830" -> "0x382d" [style = dotted];
+"0x3826" [label = ""];
+"0x3826" -> "0x37f1";
+"0x382d" [label = ""];
+"0x382d" -> "0x37f1" [style = dotted];
+"0x37f1" [label = "1"];
+}

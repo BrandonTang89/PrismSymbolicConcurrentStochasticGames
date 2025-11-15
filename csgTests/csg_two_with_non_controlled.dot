@@ -1,0 +1,141 @@
+digraph "DD" {
+size = "7.5,10"
+center = true;
+edge [dir = none];
+{ node [shape = plaintext];
+  edge [style = invis];
+  "CONST NODES" [style = invis];
+" p1.a0 " -> " p2.a0 " -> " u.0 " -> " u'.0 " -> " u.1 " -> " u'.1 " -> " s.0 " -> " s'.0 " -> " t.0 " -> " t'.0 " -> "CONST NODES"; 
+}
+{ rank = same; node [shape = box]; edge [style = invis];
+"  DD  "; }
+{ rank = same; " p1.a0 ";
+"0x4a3";
+}
+{ rank = same; " p2.a0 ";
+"0x4a2";
+"0x495";
+}
+{ rank = same; " u.0 ";
+"0x4a1";
+"0x494";
+"0x48d";
+"0x49b";
+}
+{ rank = same; " u'.0 ";
+"0x48b";
+"0x493";
+"0x49a";
+"0x499";
+"0x4a0";
+"0x49f";
+"0x48c";
+"0x492";
+}
+{ rank = same; " u.1 ";
+"0x491";
+"0x498";
+"0x49e";
+"0x48a";
+}
+{ rank = same; " u'.1 ";
+"0x490";
+"0x497";
+"0x49d";
+"0x489";
+}
+{ rank = same; " s.0 ";
+"0x48f";
+"0x488";
+}
+{ rank = same; " s'.0 ";
+"0x49c";
+"0x48e";
+"0x496";
+"0x487";
+}
+{ rank = same; " t.0 ";
+"0x481";
+}
+{ rank = same; " t'.0 ";
+"0x415";
+"0x3f5";
+}
+{ rank = same; "CONST NODES";
+{ node [shape = box]; "0x3b6";
+}
+}
+"  DD  " -> "0x4a3" [style = solid];
+"0x4a3" [label = ""];
+"0x4a3" -> "0x495";
+"0x4a3" -> "0x4a2" [style = dotted];
+"0x4a2" [label = ""];
+"0x4a2" -> "0x49b";
+"0x4a2" -> "0x4a1" [style = dotted];
+"0x495" [label = ""];
+"0x495" -> "0x48d";
+"0x495" -> "0x494" [style = dotted];
+"0x4a1" [label = ""];
+"0x4a1" -> "0x49f";
+"0x4a1" -> "0x4a0" [style = dotted];
+"0x494" [label = ""];
+"0x494" -> "0x492";
+"0x494" -> "0x493" [style = dotted];
+"0x48d" [label = ""];
+"0x48d" -> "0x48b";
+"0x48d" -> "0x48c" [style = dotted];
+"0x49b" [label = ""];
+"0x49b" -> "0x499";
+"0x49b" -> "0x49a" [style = dotted];
+"0x48b" [label = ""];
+"0x48b" -> "0x48a";
+"0x493" [label = ""];
+"0x493" -> "0x490";
+"0x49a" [label = ""];
+"0x49a" -> "0x497" [style = dotted];
+"0x499" [label = ""];
+"0x499" -> "0x498" [style = dotted];
+"0x4a0" [label = ""];
+"0x4a0" -> "0x49d" [style = dotted];
+"0x49f" [label = ""];
+"0x49f" -> "0x49e" [style = dotted];
+"0x48c" [label = ""];
+"0x48c" -> "0x489";
+"0x492" [label = ""];
+"0x492" -> "0x491";
+"0x491" [label = ""];
+"0x491" -> "0x490" [style = dotted];
+"0x498" [label = ""];
+"0x498" -> "0x497" [style = dotted];
+"0x49e" [label = ""];
+"0x49e" -> "0x49d" [style = dotted];
+"0x48a" [label = ""];
+"0x48a" -> "0x489" [style = dotted];
+"0x490" [label = ""];
+"0x490" -> "0x48f" [style = dotted];
+"0x497" [label = ""];
+"0x497" -> "0x496";
+"0x49d" [label = ""];
+"0x49d" -> "0x49c" [style = dotted];
+"0x489" [label = ""];
+"0x489" -> "0x488" [style = dotted];
+"0x48f" [label = ""];
+"0x48f" -> "0x48e" [style = dotted];
+"0x488" [label = ""];
+"0x488" -> "0x487" [style = dotted];
+"0x49c" [label = ""];
+"0x49c" -> "0x415" [style = dotted];
+"0x48e" [label = ""];
+"0x48e" -> "0x415";
+"0x496" [label = ""];
+"0x496" -> "0x481" [style = dotted];
+"0x487" [label = ""];
+"0x487" -> "0x481";
+"0x481" [label = ""];
+"0x481" -> "0x3f5" [style = dotted];
+"0x415" [label = ""];
+"0x415" -> "0x3b6" [style = dotted];
+"0x3f5" [label = ""];
+"0x3f5" -> "0x3b6";
+"0x3b6" [label = "1"];
+}
