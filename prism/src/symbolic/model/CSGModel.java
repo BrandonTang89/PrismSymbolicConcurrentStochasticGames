@@ -214,15 +214,12 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
     public void clear()
     {
         super.clear();
-        if (allActDDVars != null) {
-            allActDDVars.derefAll();
-        }
+        allActDDVars.derefAll();
         for (JDDVars v : actDDVars) {
             v.derefAll();
         }
-        if (transReln != null) {
-            JDD.Deref(transReln);
-        }
+
+        JDD.DerefNonNull(transReln);
     }
 
     // Accessors (CSG-specific)

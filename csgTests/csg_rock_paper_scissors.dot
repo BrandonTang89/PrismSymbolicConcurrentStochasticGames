@@ -1,0 +1,89 @@
+digraph "DD" {
+size = "7.5,10"
+center = true;
+edge [dir = none];
+{ node [shape = plaintext];
+  edge [style = invis];
+  "CONST NODES" [style = invis];
+" player1.a0 " -> " player1.a1 " -> " player2.a0 " -> " player2.a1 " -> " win'.0 " -> " win'.1 " -> "CONST NODES"; 
+}
+{ rank = same; node [shape = box]; edge [style = invis];
+"  DD  "; }
+{ rank = same; " player1.a0 ";
+"0x46d";
+}
+{ rank = same; " player1.a1 ";
+"0x449";
+"0x46c";
+}
+{ rank = same; " player2.a0 ";
+"0x448";
+"0x42c";
+"0x46b";
+}
+{ rank = same; " player2.a1 ";
+"0x447";
+"0x42b";
+"0x412";
+"0x432";
+"0x41a";
+"0x46a";
+}
+{ rank = same; " win'.0 ";
+"0x40b";
+"0x40a";
+"0x3ef";
+}
+{ rank = same; " win'.1 ";
+"0x3ce";
+"0x3d5";
+}
+{ rank = same; "CONST NODES";
+{ node [shape = box]; "0x393";
+}
+}
+"  DD  " -> "0x46d" [style = solid];
+"0x46d" [label = ""];
+"0x46d" -> "0x449";
+"0x46d" -> "0x46c" [style = dotted];
+"0x449" [label = ""];
+"0x449" -> "0x448" [style = dotted];
+"0x46c" [label = ""];
+"0x46c" -> "0x46b";
+"0x46c" -> "0x42c" [style = dotted];
+"0x448" [label = ""];
+"0x448" -> "0x412";
+"0x448" -> "0x447" [style = dotted];
+"0x42c" [label = ""];
+"0x42c" -> "0x41a";
+"0x42c" -> "0x42b" [style = dotted];
+"0x46b" [label = ""];
+"0x46b" -> "0x432";
+"0x46b" -> "0x46a" [style = dotted];
+"0x447" [label = ""];
+"0x447" -> "0x3ef";
+"0x447" -> "0x40b" [style = dotted];
+"0x42b" [label = ""];
+"0x42b" -> "0x40b";
+"0x42b" -> "0x40a" [style = dotted];
+"0x412" [label = ""];
+"0x412" -> "0x40a" [style = dotted];
+"0x432" [label = ""];
+"0x432" -> "0x40b" [style = dotted];
+"0x41a" [label = ""];
+"0x41a" -> "0x3ef" [style = dotted];
+"0x46a" [label = ""];
+"0x46a" -> "0x40a";
+"0x46a" -> "0x3ef" [style = dotted];
+"0x40b" [label = ""];
+"0x40b" -> "0x3d5";
+"0x40a" [label = ""];
+"0x40a" -> "0x3ce" [style = dotted];
+"0x3ef" [label = ""];
+"0x3ef" -> "0x3ce";
+"0x3ce" [label = ""];
+"0x3ce" -> "0x393";
+"0x3d5" [label = ""];
+"0x3d5" -> "0x393" [style = dotted];
+"0x393" [label = "1"];
+}

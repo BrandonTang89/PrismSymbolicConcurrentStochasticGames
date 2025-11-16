@@ -111,3 +111,10 @@ We combine the MTBDDs from different modules together by multiplying them togeth
 
 For CSGs, no notion of process algebra to change how the modules are composed, so we don't need to worry about that.
 
+== Potential To-Dos
+- Reachability
+- Deadlock detection
+- Representation of rewards
+
+- Do checks during module translations
+- Proper de-referencing of DDs

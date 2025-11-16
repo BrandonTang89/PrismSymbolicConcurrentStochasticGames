@@ -33,7 +33,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.Vector;
-
 import io.ModelExportFormat;
 import io.ModelExportOptions;
 import io.ModelExportTask;
@@ -93,6 +92,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 	protected JDDVars allDDRowVars;
 	protected JDDVars allDDColVars;
 	protected JDDVars[] varDDRowVars;
+	protected JDDVars[] varDDColVars;
 
 	// The filter to be applied to the current property
 	protected prism.Filter currentFilter;
@@ -161,7 +161,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 	 * {@code clearDummyModel()} later.
 	 * <br>[ REFS: <i>none</i>, DEREFS: <i>none</i> ]
 	 */
-	public StateModelChecker(Prism prism, VarList varList, JDDVars allDDRowVars, JDDVars[] varDDRowVars, Values constantValues) throws PrismException
+	public StateModelChecker(Prism prism, VarList varList, JDDVars allDDRowVars, JDDVars[] varDDRowVars, Values constantValues, JDDVars[] varDDColVars) throws PrismException
 	{
 		// Initialise PrismComponent
 		super(prism);
@@ -171,6 +171,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		this.varList = varList;
 		this.allDDRowVars = allDDRowVars;
 		this.varDDRowVars = varDDRowVars;
+		this.varDDColVars = varDDColVars;
 		this.constantValues = constantValues;
 		// Create dummy model
 		reach = null;
@@ -1099,8 +1100,17 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		h = varList.getHigh(v);
 		// create dd
 		dd = JDD.Constant(0);
-		for (i = l; i <= h; i++) {
-			dd = JDD.SetVectorElement(dd, varDDRowVars[v], i - l, i);
+		
+		boolean primed = expr.getPrime();
+		if (primed) {
+			// primed variable
+			for (i = l; i <= h; i++) {
+				dd = JDD.SetVectorElement(dd, varDDColVars[v], i - l, i);
+			}
+		} else {
+			for (i = l; i <= h; i++) {
+				dd = JDD.SetVectorElement(dd, varDDRowVars[v], i - l, i);
+			}
 		}
 
 		return new StateValuesMTBDD(dd, model);

@@ -50,6 +50,21 @@ tests = [
         command=f"prism/bin/prism {test_folder}/csg_two_with_random.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
         compare_file=("out.dot", f"{test_folder}/csg_two_with_random.dot"),
     ),
+    Test(
+        name="CSG Rock Paper Scissors",
+        command=f"prism/bin/prism {test_folder}/csg_rock_paper_scissors.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
+        compare_file=("out.dot", f"{test_folder}/csg_rock_paper_scissors.dot"),
+    ),
+    Test(
+        name="CSG Single Player with Primed Expression",
+        command=f"prism/bin/prism {test_folder}/csg_single_player_primed_expr.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
+        compare_file=("out.dot", f"{test_folder}/csg_single_player_primed_expr.dot"),
+    ),
+    Test(
+        name="CSG Media Access Control",
+        command=f"prism/bin/prism {test_folder}/csg_mac.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
+        compare_file=("out.dot", f"{test_folder}/csg_mac.dot"),
+    ),
 ]
 
 

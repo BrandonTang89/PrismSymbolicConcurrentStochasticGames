@@ -322,7 +322,7 @@ public class Modules2MTBDD
 			sortRanges();
 
 			// create stripped-down StateModelChecker for expression to MTBDD conversions
-			expr2mtbdd = new StateModelChecker(prism, varList, allDDRowVars, varDDRowVars, constantValues);
+			expr2mtbdd = new StateModelChecker(prism, varList, allDDRowVars, varDDRowVars, constantValues, varDDColVars);
 
 			// translate modules file into dd
 			if (modelType == ModelType.CSG) {
@@ -511,6 +511,11 @@ public class Modules2MTBDD
 		if (allDDChoiceVars != null)
 			allDDChoiceVars.derefAll();
 		JDD.DerefArrayNonNull(ddPlayerVars);
+		
+		for (int i=0; i<ddPlayerActionVars.length; i++) {
+			JDD.DerefArrayNonNull(ddPlayerActionVars[i]);
+		}
+		ddPlayerActionVars = null;
 
 		if (doSymmetry) {
 			JDD.Deref(symm);
@@ -923,8 +928,8 @@ public class Modules2MTBDD
 			System.out.println("Translating CSG module " + module.getName() + ", command " + l);
 			CSGCommandDDs cmdDDs = translateCSGCommand(moduleIdx, l, player);
 			// Combine
-			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.Times(JDD.And(cmdDDs.actions, cmdDDs.guard), cmdDDs.up));
-			covered = JDD.Or(covered, JDD.And(cmdDDs.actions, cmdDDs.guard));
+			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.Times(JDD.And(cmdDDs.actions.copy(), cmdDDs.guard.copy()), cmdDDs.up.copy()));
+			covered = JDD.Or(covered, JDD.And(cmdDDs.actions.copy(), cmdDDs.guard.copy()));
 			cmdDDs.clear();
 		}
 
@@ -934,6 +939,7 @@ public class Modules2MTBDD
 			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.And(JDD.Not(covered), moduleIdentities[moduleIdx].copy()));
 		}
 
+		JDD.Deref(covered);
 		CSGModuleDDs modDDs = new CSGModuleDDs();
 		modDDs.trans = transitions;
 		return modDDs;
@@ -942,6 +948,8 @@ public class Modules2MTBDD
 	private JDDNode translateAction(int actionIdx)
 	{
 		// returns dd for this action
+		// Possibly can be replaced by setVectorElement
+		// [ REFS: <i>result</i> ]
 		int player = csgHelpers.getPlayerForAction(actionIdx);
 		int actionOfPlayer = csgHelpers.getActionIdxWithinPlayer(actionIdx);
 		assert actionOfPlayer >= 0 && actionOfPlayer < Math.pow(2, ddPlayerActionVars[player].length) : "Action index out of range for player action vars";
@@ -949,13 +957,12 @@ public class Modules2MTBDD
 		JDDNode actionDD = JDD.Constant(1);
 		for (int i = 0; i < ddPlayerActionVars[player].length; i++) {
 			JDDNode var = ddPlayerActionVars[player][i];
-			JDD.Ref(var);
 			if ((actionOfPlayer & (1 << i)) != 0) {
 				// bit is 1
-				actionDD = JDD.And(actionDD, var);
+				actionDD = JDD.And(actionDD, var.copy());
 			} else {
 				// bit is 0
-				actionDD = JDD.And(actionDD, JDD.Not(var));
+				actionDD = JDD.And(actionDD, JDD.Not(var.copy()));
 			}
 		}
 		return actionDD;
@@ -979,8 +986,8 @@ public class Modules2MTBDD
 		}
 
 		// Update
-		UpdateDDs updatedds = translateUpdates(moduleIndex, cmdIndex, cmd.getUpdates(), false, JDD.Constant(1));
-		cmdDDs.up = updatedds.up;
+		UpdateDDs updatedds = translateUpdates(moduleIndex, cmdIndex, cmd.getUpdates(), false, cmdDDs.guard);
+		cmdDDs.up = updatedds.up.copy();
 		updatedds.clear();
 
 		return cmdDDs;
