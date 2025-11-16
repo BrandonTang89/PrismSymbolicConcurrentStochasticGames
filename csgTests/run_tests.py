@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Optional
 import networkx as nx
 from networkx.algorithms import isomorphism
+
 # also requires pygraphviz for DOT file reading
 
 
@@ -64,6 +65,16 @@ tests = [
         name="CSG Media Access Control",
         command=f"prism/bin/prism {test_folder}/csg_mac.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
         compare_file=("out.dot", f"{test_folder}/csg_mac.dot"),
+    ),
+    Test(
+        name="CSG Single Player 2 Modules",
+        command=f"prism/bin/prism {test_folder}/csg_single_player_2_modules.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
+        compare_file=("out.dot", f"{test_folder}/csg_single_player_2_modules.dot"),
+    ),
+    Test(
+        name="CSG Two Players with Dependant Actions",
+        command=f"prism/bin/prism {test_folder}/csg_two_with_dependant.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
+        compare_file=("out.dot", f"{test_folder}/csg_two_with_dependant.dot"),
     ),
 ]
 
