@@ -27,7 +27,9 @@ public class CSGSymbolicHelpers
             actionsByPlayer.add(new TreeSet<Integer>());
         }
 
-        assert numPlayers > 0 : "At least one player in a CSG";
+        if (numPlayers == 0) {
+            throw new PrismLangException("A CSG must have at least one player");
+        }
 
         BitSet seen = new BitSet();
         this.playerForModule = new int[numModules];

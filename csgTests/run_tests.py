@@ -78,6 +78,10 @@ tests = [
     ),
 ]
 
+pre_test_commands = ["dos2unix prism/bin/prism"]
+
+post_test_commands = ["rm -f out.dot"]
+
 
 def compare_dot_files(
     generated_file: str, expected_file: str
@@ -242,6 +246,10 @@ def run_test(test: Test, test_num: int) -> bool:
 
 def main():
     """Run all tests and report results."""
+    for cmd in pre_test_commands:
+        print(f"Running pre-test command: {cmd}")
+        subprocess.run(cmd, shell=True)
+
     print(f"Running {len(tests)} test(s)...")
 
     passed = 0
@@ -272,6 +280,10 @@ def main():
 
     # Exit with error code if any tests failed
     sys.exit(0 if failed == 0 else 1)
+
+    for cmd in post_test_commands:
+        print(f"Running post-test command: {cmd}")
+        subprocess.run(cmd, shell=True)
 
 
 if __name__ == "__main__":

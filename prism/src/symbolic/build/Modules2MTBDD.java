@@ -126,8 +126,7 @@ public class Modules2MTBDD
 	private JDDNode[] ddPlayerVars; // individual dd vars for each player
 	private JDDNode[] ddPlayerCubes; // cube over dd vars for each player (i.e. one-hot encoding)
 	// dds/dd vars - CSGs
-	private JDDNode[][] ddPlayerActionVars; // ddPlayerActionVars[player] = {vars for encoding of player actions}
-
+	private JDDVars[] playerActionVars; // playerActionVars[player] = {vars for encoding of player actions}
 	private ModelVariablesDD modelVariables;
 
 	// flags for keeping track of which variables have been used
@@ -410,15 +409,8 @@ public class Modules2MTBDD
 				for (int player = 0; player < numPlayers; player++) {
 					playerInfo.addPlayer(modulesFile.getPlayer(player).getName());
 				}
-
-				JDDVars[] actDDVars = new JDDVars[numPlayers];
-				for (int player = 0; player < numPlayers; player++) {
-					actDDVars[player] = new JDDVars();
-					for (i = 0; i < ddPlayerActionVars[player].length; i++) {
-						actDDVars[player].addVar(ddPlayerActionVars[player][i]);
-					}
-				}
-				model = new CSGModel(trans, start, allDDRowVars, allDDColVars, modelVariables, varList, varDDRowVars, varDDColVars, actDDVars, playerInfo);
+				model = new CSGModel(trans, start, allDDRowVars, allDDColVars, modelVariables, varList, varDDRowVars, varDDColVars, playerActionVars,
+						playerInfo);
 			}
 			model.setRewards(stateRewards, transRewards, rewardStructNames);
 			model.setConstantValues(constantValues);
@@ -511,11 +503,6 @@ public class Modules2MTBDD
 		if (allDDChoiceVars != null)
 			allDDChoiceVars.derefAll();
 		JDD.DerefArrayNonNull(ddPlayerVars);
-		
-		for (int i=0; i<ddPlayerActionVars.length; i++) {
-			JDD.DerefArrayNonNull(ddPlayerActionVars[i]);
-		}
-		ddPlayerActionVars = null;
 
 		if (doSymmetry) {
 			JDD.Deref(symm);
@@ -524,6 +511,16 @@ public class Modules2MTBDD
 
 		if (!modelWasBuilt) {
 			// if the Model object was not yet constructed, we have to do more cleanup
+
+			if (playerActionVars != null) {
+				for (int i = 0; i < playerActionVars.length; i++) {
+					if (playerActionVars[i] != null) {
+						playerActionVars[i].derefAll();
+					}
+				}
+				playerActionVars = null;
+			}
+
 			JDD.DerefNonNull(trans);
 			JDD.DerefNonNull(start);
 			JDD.DerefArrayNonNull(stateRewards, numRewardStructs);
@@ -542,8 +539,10 @@ public class Modules2MTBDD
 			if (allDDPlayerVars != null)
 				allDDPlayerVars.derefAll();
 
-			JDDVars.derefAllArray(varDDRowVars);
-			JDDVars.derefAllArray(varDDColVars);
+			if (varDDRowVars != null)
+				JDDVars.derefAllArray(varDDRowVars);
+			if (varDDColVars != null)
+				JDDVars.derefAllArray(varDDColVars);
 
 			if (modelVariables != null)
 				modelVariables.clear();
@@ -556,7 +555,7 @@ public class Modules2MTBDD
 	// allocate DD vars for system
 	// i.e. decide on variable ordering and request variables from CUDD
 
-	private void allocateDDVars()
+	private void allocateDDVars() throws PrismException
 	{
 		int i, j, m, n, last;
 		modelVariables = new ModelVariablesDD();
@@ -569,13 +568,17 @@ public class Modules2MTBDD
 			}
 		} else if (modelType == ModelType.CSG) {
 			// Allocate enough variables for binary encoding of player actions
-			ddPlayerActionVars = new JDDNode[numPlayers][];
+			// ddPlayerActionVars = new JDDNode[numPlayers][];
+			playerActionVars = new JDDVars[numPlayers];
 			for (int player = 0; player < numPlayers; player++) {
 				TreeSet<Integer> actions = csgHelpers.getPlayerActions(player);
+				if (actions.size() == 0) {
+					throw new PrismException("Player " + modulesFile.getPlayer(player).getName() + " has no actions defined");
+				}
 				int numActionVars = (int) Math.ceil(Math.log(actions.size()) / Math.log(2));
-				ddPlayerActionVars[player] = new JDDNode[numActionVars];
+				playerActionVars[player] = new JDDVars();
 				for (int v = 0; v < numActionVars; v++) {
-					ddPlayerActionVars[player][v] = modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".a" + v);
+					playerActionVars[player].addVar(modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".a" + v));
 				}
 			}
 		}
@@ -904,7 +907,7 @@ public class Modules2MTBDD
 		// Process Algebra composition doesn't exist for CSGs, directly translate modules
 		JDDNode transitions = JDD.Constant(1);
 		assert modulesFile.getSystemDefn() == null : "CSG SystemDefn not supported";
-		
+
 		varsUsed = new boolean[numVars];
 
 		for (int i = 0; i < numModules; i++) {
@@ -948,23 +951,11 @@ public class Modules2MTBDD
 	private JDDNode translateAction(int actionIdx)
 	{
 		// returns dd for this action
-		// Possibly can be replaced by setVectorElement
-		// [ REFS: <i>result</i> ]
+		// Uses SetVectorElement to encode action as binary number in action vars
 		int player = csgHelpers.getPlayerForAction(actionIdx);
 		int actionOfPlayer = csgHelpers.getActionIdxWithinPlayer(actionIdx);
-		assert actionOfPlayer >= 0 && actionOfPlayer < Math.pow(2, ddPlayerActionVars[player].length) : "Action index out of range for player action vars";
-
-		JDDNode actionDD = JDD.Constant(1);
-		for (int i = 0; i < ddPlayerActionVars[player].length; i++) {
-			JDDNode var = ddPlayerActionVars[player][i];
-			if ((actionOfPlayer & (1 << i)) != 0) {
-				// bit is 1
-				actionDD = JDD.And(actionDD, var.copy());
-			} else {
-				// bit is 0
-				actionDD = JDD.And(actionDD, JDD.Not(var.copy()));
-			}
-		}
+		assert actionOfPlayer >= 0 && actionOfPlayer < Math.pow(2, playerActionVars[player].getNumVars()) : "Action index out of range for player action vars";
+		JDDNode actionDD = JDD.SetVectorElement(JDD.Constant(0), playerActionVars[player], actionOfPlayer, 1);
 		return actionDD;
 	}
 
