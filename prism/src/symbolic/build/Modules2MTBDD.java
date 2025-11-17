@@ -334,6 +334,10 @@ public class Modules2MTBDD
 				numRewardStructs = modulesFile.getNumRewardStructs();
 				stateRewards = new JDDNode[numRewardStructs];
 				transRewards = new JDDNode[numRewardStructs];
+				for (i = 0; i < numRewardStructs; i++) {
+					stateRewards[i] = JDD.Constant(0.0);
+					transRewards[i] = JDD.Constant(0.0);
+				}
 
 			} else {
 				translateModules();
@@ -511,6 +515,10 @@ public class Modules2MTBDD
 
 		if (!modelWasBuilt) {
 			// if the Model object was not yet constructed, we have to do more cleanup
+			JDD.DerefArrayNonNull(stateRewards, numRewardStructs);
+			stateRewards = null;
+			JDD.DerefArrayNonNull(transRewards, numRewardStructs);
+			transRewards = null;
 
 			if (playerActionVars != null) {
 				for (int i = 0; i < playerActionVars.length; i++) {
@@ -940,9 +948,10 @@ public class Modules2MTBDD
 			System.out.println("Non-player module detected: " + module.getName());
 			// we also need to enable identity transitions for non-player modules
 			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.And(JDD.Not(covered), moduleIdentities[moduleIdx].copy()));
+		} else {
+			// deref covered if it is not consumed by transitions already
+			JDD.Deref(covered);
 		}
-
-		JDD.Deref(covered);
 		CSGModuleDDs modDDs = new CSGModuleDDs();
 		modDDs.trans = transitions;
 		return modDDs;
@@ -971,6 +980,10 @@ public class Modules2MTBDD
 		// Actions
 		cmdDDs.actions = JDD.Constant(1);
 		for (int act : cmd.getSynchIndices()) {
+			if (act == 0) {
+				assert player == -1 : "Unlabelled action found in player-controlled module";
+				continue; // skip unlabelled actions for non-player modules
+			}
 			// for each action, build up action dd
 			JDDNode actDD = translateAction(act);
 			cmdDDs.actions = JDD.Apply(JDD.TIMES, cmdDDs.actions, actDD);

@@ -1,82 +1,13 @@
 #!/usr/bin/env python3
 import subprocess
 import sys
-from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 import networkx as nx
 from networkx.algorithms import isomorphism
+from csgTests.tests_def import Test, tests
 
 # also requires pygraphviz for DOT file reading
 
-
-@dataclass
-class Test:
-    command: str  # The command to run the test
-    compare_file: tuple[
-        str, str
-    ]  # The file to compare output against (generated, expected)
-    name: Optional[str] = None  # Optional test name for better reporting
-
-
-test_folder = "csgTests"
-tests = [
-    Test(
-        name="CSG Tiny Two Player",
-        command=f"prism/bin/prism {test_folder}/csg_tiny_two_player.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_tiny_two_player.dot"),
-    ),
-    Test(
-        name="CSG Single Player",
-        command=f"prism/bin/prism {test_folder}/csg_single_player.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_single_player.dot"),
-    ),
-    Test(
-        name="CSG Single + Non-controlled Module",
-        command=f"prism/bin/prism {test_folder}/csg_single_player_non_controlled.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_single_player_non_controlled.dot"),
-    ),
-    Test(
-        name="CSG Two Players + Non-controlled Module",
-        command=f"prism/bin/prism {test_folder}/csg_two_with_non_controlled.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_two_with_non_controlled.dot"),
-    ),
-    Test(
-        name="CSG Single Player Random",
-        command=f"prism/bin/prism {test_folder}/csg_single_player_random.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_single_player_random.dot"),
-    ),
-    Test(
-        name="CSG Two Players + Random",
-        command=f"prism/bin/prism {test_folder}/csg_two_with_random.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_two_with_random.dot"),
-    ),
-    Test(
-        name="CSG Rock Paper Scissors",
-        command=f"prism/bin/prism {test_folder}/csg_rock_paper_scissors.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_rock_paper_scissors.dot"),
-    ),
-    Test(
-        name="CSG Single Player with Primed Expression",
-        command=f"prism/bin/prism {test_folder}/csg_single_player_primed_expr.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_single_player_primed_expr.dot"),
-    ),
-    Test(
-        name="CSG Media Access Control",
-        command=f"prism/bin/prism {test_folder}/csg_mac.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_mac.dot"),
-    ),
-    Test(
-        name="CSG Single Player 2 Modules",
-        command=f"prism/bin/prism {test_folder}/csg_single_player_2_modules.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_single_player_2_modules.dot"),
-    ),
-    Test(
-        name="CSG Two Players with Dependant Actions",
-        command=f"prism/bin/prism {test_folder}/csg_two_with_dependant.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
-        compare_file=("out.dot", f"{test_folder}/csg_two_with_dependant.dot"),
-    ),
-]
 
 pre_test_commands = ["dos2unix prism/bin/prism"]
 
@@ -133,6 +64,18 @@ def run_test(test: Test, test_num: int) -> bool:
             text=True,
             timeout=60,  # 60 second timeout
         )
+
+        # Check for warnings in stdout
+        if result.stdout:
+            warning_lines = [
+                line
+                for line in result.stdout.splitlines()
+                if line.startswith("Warning:")
+            ]
+            if warning_lines:
+                print("\n⚠️  Warnings detected:")
+                for warning in warning_lines:
+                    print(f"  {warning}")
 
         # Check if command succeeded
         if result.returncode != 0:
