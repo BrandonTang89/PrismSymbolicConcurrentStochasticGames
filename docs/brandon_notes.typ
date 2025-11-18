@@ -1,5 +1,5 @@
 #import "@preview/codelst:2.0.2": sourcecode
-#let title = "Brandon's Notes"
+#let title = "Symbolic Verification for Concurrent Stochastic Games"
 #let author = "Brandon Tang"
 #set document(title: title, author: author)
 #set par(justify: true)
@@ -23,13 +23,17 @@
 )]
 #pdf.attach("brandon_notes.typ")
 #align(center)[
-  #text(weight: "bold", 1.75em, title)
+  #text(weight: "bold", 1.6em, title)
   #v(1em, weak: true)
   #text(weight: "medium", 1.1em, author)
 ]
 
 #let Act = "Act"
 #let ent = $tack.double$
+
+#pblock([
+  How does the TSG solution ensure correctness when some actions are impossible.
+])
 
 == BDD Variables
 For our MTBDD representing the transition of the model, we need to have the following BDD variables:
@@ -159,3 +163,87 @@ For CSGs, no notion of process algebra to change how the modules are composed, s
 - Deadlock detection
 - Representation of rewards
 - Do checks during module translations
+
+== Model Checking CSGs
+#let MVMult = "MVMult"
+#let Abstract = "Abstract"
+#let Avail = "Avail"
+We aim to solve maximum probabilistic reachability for a 2-player game where player A is trying to maximize the probability of reaching a target set of states ${s}_"goal"$ and player B is trying to minimize it.
+
+We thus aim to find $v: S -> [0, 1]$ where $v(s) = PP_max (s, {s}_"goal")$, i.e. the maximum probability that player A can ensure to reach the target set of states from state $s$ regardless of what player B does.
+
+This can be solved using value iteration:
+$
+   v^k: & S -> [0, 1] \
+     T: & S -> Act_A times Act_B -> S times [0, 1] \
+  Z^k : & S times Act_A times Act_B -> [0, 1]
+$
+
+With the values:
+
+$
+  v^0 = & cases(1 "if" s in {s}_"goal", 0 "otherwise") \
+  v^k = & "val"(Z^k) \
+  Z^k = & "abstract"(plus, v^(k-1)_s'times T, S') = MVMult(T, v^(k-1)_s') \
+$
+
+Where `val` is the operation that returns the minimax value for the 2-player normal form matrix game defined by $Z^k (s)$ at each state.
+
+=== Regret Matching+
+We consider doing a single $"val"(Z)$, omitting the $k$ since we are only doing one iteration.
+
+$ Z : Act_A times Act_B -> S -> [0, 1] $
+
+This can be viewed as a set of matrix games, where $Z_(a, b) : S -> [0, 1]$ is the payoff value for action profile $(a, b)$ at each state $s$.
+
+When we think of $Z$ as a matrix and $x_A$ and $x_B$ being the state strategies for players A and B respectively, the quantity we are looking for is the minimax value:
+$ max_A min_B x_A^top Z x_B : S -> [0, 1] $
+
+Note that for a 2-player zero-sum game, the minimax value is equivalent to the outcome of each player for any Nash equilibrium. We thus compute this value using regret matching+, which converges to a Nash equilibrium on zero-sum games.
+
+
+The idea is to iteratively construct strategies that should converge
+$ x_A: Act_A -> S -> [0, 1]\ x_B: Act_B -> S -> [0, 1] $
+- We ensure that $x_p (a, s) = 0$ if action $a$ is not available in state $s$ for player $p$
+- In states that are not deadlocked, we ensure that $sum_(a in Act_p) x_p (a, s) = 1$
+- Otherwise $sum_(a in Act_p) x_p (a, s) = 0$
+
+Observe that the following is a mask for what actions are available to player $p$ at state $s$.
+$ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) $
+
+We start the algorithm with the following initialization:
+$
+  x_p^((0)): Act_p -> S -> [0, 1] = & Avail_p div Abstract(+, Avail_p, Act_p) \
+  r_p^((0)): Act_p -> S -> [0, 1] = & bold(0)
+$
+- $x_p^((0))$ is the uniform random strategy over available actions for player $p$ at each state $s$
+
+- $r_p^((0))$ is initialized to 0 since it is the cumulative regret
+
+At each iteration $t$, we do the following updates for each player $p$:
+
+$
+  x^((t))_p = cases(x^((t))_p = x^((t-1))_p &"if" r_p^((t-1)) = 0, x^((t-1))_p div Abstract(+, x^((t-1))_p, Act_p) &"otherwise")
+$
+
+Now we compute the utility for each player.
+
+$
+  u^((t))_A: Act_A -> S -> [0, 1] = & MVMult(Z, x_B^(t-1)) \
+  u^((t))_B: Act_B -> S -> [0, 1] = & Avail_B - MVMult(Z, x_A^(t-1))
+$
+
+And then compute the updated cumulative regret.
+
+$
+  r_p^((t)) = max(bold(0), r_p^((t-1)) + u^((t))_p - MVMult(x_p^((t-1)), u^((t))_p) times Avail_p)
+$
+
+
+=== Reference Figure
+#figure(image("RM+_algo.png", width: 60%))
+
+== References
+- https://www.cs.ox.ac.uk/people/david.parker/papers/arcras-pmc.pdf
+- https://www.ma.imperial.ac.uk/~dturaev/neller-lanctot.pdf
+- https://www.arxiv.org/pdf/2510.17067
