@@ -34,6 +34,7 @@
 #let Abstract = "Abstract"
 #let Avail = "Avail"
 #let Constant = "Constant"
+#let val = "val"
 
 #pblock([
   How does the TSG solution ensure correctness when some actions are impossible.
@@ -51,7 +52,7 @@
 //   - Either all entirely interleaved, or module by module?
 //   - We interleave the state variables for each module. For example, if we have modules A and B, and each module has 3 state variables $a_1,a_2,a_3$ and $b_1,b_2,b_3$, then the ordering would be $a_1,b_1,a_2,b_2,a_3,b_3$.
 
-
+= Prism Language for CSGs
 == Terminology
 A command is valid with respect to a state if its guard is satisfied by that state. A command is active with respect to a state and action tuple if it is valid with respect to that state and its action(s) are a subset of the action tuple.
 
@@ -101,12 +102,12 @@ For each step of execution:
 
 We generally assume that the primed variables are referred to in a non-cyclic manner but for the purposes of the MTBDD construction this is not necessary.
 
-== MTBDD Construction of Transition Relation
+= ADD Construction of Transition Relation
 === Restrictions
 We assume not to have (non-const) global variables since they don't have any "owner" module that is in-charge of updating them on every step, making the construction more complex. In general global variables are not great for CSGs because it is possible for 2 modules to update the same global variable in one move, and it is ambiguous which update will take precedence.#footnote([Personally I think it is a bug to have this situation but currently prism allows for this])
 
 === Goal
-We need to construct an MTBDD $T$ that represents the following function:
+We need to construct an ADD $T$ that represents the following function:
 $ delta: product_(i=1)^n Act_i times S times S' -> [0, 1] $
 This should satisfy the following constraints:
 - If a state $s in S$ is not a deadlock state then $sum_(s' in S')(delta(arrow(a), s, s')) = 1$ for all action tuples $arrow(a) in product_(i=1)^n Act_i$
@@ -210,7 +211,7 @@ We can then restrict $T$ to only containing transitions from reachable states vi
 $ T_"restricted" = & T times U_"reachable" $
 
 And this $T_"restricted"$ can then be used for model checking.#footnote[We just drop the "restricted" subscript for simplicity in the rest of the report.]
-== Model Checking CSGs
+= Model Checking CSGs
 
 We aim to solve maximum probabilistic reachability for a 2-player game where player A is trying to maximize the probability of reaching a target set of states ${s}_"goal"$ and player B is trying to minimize it.
 
@@ -233,7 +234,7 @@ $
 
 Where `val` is the operation that returns the minimax value for the 2-player normal form matrix game defined by $Z^k (s)$ at each state. Note that $Z^k (s)$ is the zero matrix for deadlock states, thus we need to do the `IfThenElse` to ensure that deadlock states keep their value of $1$ if they are in the goal set.
 
-=== Regret Matching+
+== Symbolic Regret Matching+
 We consider doing a single $"val"(Z)$, omitting the $k$ since we are only doing one iteration.
 
 $ Z : Act_A times Act_B -> S -> [0, 1] $
@@ -283,14 +284,22 @@ $
   r_p^((t)) = max(Constant(0), r_p^((t-1)) + u^((t))_p - MVMult(x_p^((t-1)), u^((t))_p) times Avail_p)
 $
 
-And we repeat this for a number of iterations until convergence. At which point we can compute the final value as
-$ "val"(Z) = MVMult(x_A^((T)), MVMult(Z, x_B^((T)))) $
+And we repeat this for a number of iterations until convergence.
 
+At which point we can compute the final value as
+$ val(Z)^T = MVMult(x_A^((T)), MVMult(Z, x_B^((T)))) $
+
+This can be checked via
+
+$ "SupNorm"(val(Z)^T, val(Z)^(T-1)) < epsilon $
+
+Where $"SupNorm"$ takes the maximum of the relative difference between the 2 ADDs in a point-wise manner over $S$.
 === Reference Figure
 #figure(image("RM+_algo.png", width: 60%))
 
 == References
 - https://www.cs.ox.ac.uk/people/david.parker/papers/arcras-pmc.pdf
 - https://www.ma.imperial.ac.uk/~dturaev/neller-lanctot.pdf
-- https://www.arxiv.org/pdf/2510.17067
+- https://www.arxiv.org/pdf/2510.1
 - https://arxiv.org/pdf/2510.04407
+- https://www.cs.cmu.edu/~sandholm/cs15-888F21/L03_regret.pdf
