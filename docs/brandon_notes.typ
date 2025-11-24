@@ -35,22 +35,78 @@
 #let Avail = "Avail"
 #let Constant = "Constant"
 #let val = "val"
+#let AP = "AP"
+#let Dist = "Dist"
+#let IfThenElse = "IfThenElse"
+#let Apply = "Apply"
+#let op = "op"
+#let vars = "vars"
+#let next = $mono(X)$
+#let Rename = "Rename"
 
-#pblock([
-  How does the TSG solution ensure correctness when some actions are impossible.
-])
+#let until(..args) = {
+  let k = args.pos().at(0, default: none)
+  if k != none {
+    $space mono(U)^(<=#k) space$
+  } else {
+    $space mono(U) space$
+  }
+}
+
+#import "@preview/wordometer:0.1.4": total-words, word-count
+
+#show: word-count.with(exclude: ("table", "outline", "bibliography", "ded-nat-boxed", <no-wc>))
+
+#text(weight: 500, 1.1em, [Word Count: #total-words])
 
 == Potential To-Dos
-- Deadlock detection
 - Representation of rewards
 - Do checks during module translations
 
-// == BDD Variable Ordering
-// We also apply the same principle to MTBDD variable ordering for the transition relation. An example of a decent variable ordering policy is as follows:
-// - The actions for players are on top, in ascending order of the player ids
-// - Followed by BDD variables for the state
-//   - Either all entirely interleaved, or module by module?
-//   - We interleave the state variables for each module. For example, if we have modules A and B, and each module has 3 state variables $a_1,a_2,a_3$ and $b_1,b_2,b_3$, then the ordering would be $a_1,b_1,a_2,b_2,a_3,b_3$.
+= Intro
+== Concurrent Stochastic Games
+We formally define a concurent stochastic game as the following 8 tuple:
+$ G = (N, S, overline(S), A, Delta, delta, AP, L) $
+Where
+- $N = {1,...,n}$ is a finite set of players
+- $S$ is a finite set of states that the game can be in
+- $overline(S) subset.eq S$ is the set of initial states
+- $A = (A_1 union {bot}) times ... times (A_n union {bot})$ where
+  - $A_p$ is a finite set of actions available to player $p in N$ with $A_i inter A_j = emptyset$ for all $i != j$
+  - and $bot$ is an idle action, with $bot in.not A_p$ for any $p in N$
+- $Delta subset.eq S times (union_(i=1)^n A_i)$ is a set defining valid actions, where $a_i$ can be taken (by the relevant player) in state $s$ if and only if $(s, a_i) in Delta$
+- $delta: S times A -> Dist(S)$ is a probabilistic transition function, i.e. $delta(s, arrow(a))(s') in [0, 1]$ represents the probability of transitioning to $s'$ from $s$ when $arrow(a)$ is taken
+- $AP$ is a set of atomic propositions and $L: S -> 2^AP$ is a labelling function for defining properties
+
+A concurrent stochastic game starts from some $s in overline(S)$. Each state, each player $p in N$ will choose some action $a_p$ where $a_p in A_p$ and $(S, a_p) in Delta$. If a player $p$ has no available actions, we say that $p$ is deadlocked, in which case $p$ will perform the idle action $bot$. Note that $p$ cannot take the idle action if $p$ is not deadlocked.
+
+The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the action tuple selected, which will result in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
+
+== Algebraic Decision Diagrams
+Algebraic Decision Diagrams (ADDs) or Multi-Terminal Binary Decision Diagrams (MTBDDs) are a generalization of Binary Decision Diagrams (BDDs) where the terminal nodes can take values from some algebraic set rather than just {0, 1}. In our case, we will mostly be using ADDs where the terminal nodes take values from [0, 1] representing probabilities.
+
+There are standard operations defined over ADDs that generalize the operations defined over BDDs, including
+- $Apply(op, B_1, B_2)$
+  - returns a ADD that represents the function $f(s) = B_1(s) op B_2(s)$.
+  - Where $op$ is a binary operator over the terminal values of the ADDs.
+  - Note that $x op y$ doesn't have the be in the same domain as $x$ or $y$. This is particularly used where $op in {<, <=, =, !=, >=, >}$.
+  - We often omit the $Apply$ keyword in favour of just writing $B_1 op B_2$.
+- $Abstract(op, B, overline(x))$
+  - where $overline(x) subset.eq vars(B)$ and $op$ is a commutative and associative binary operator over the terminal values of the ADD.
+- $Rename(overline(x) |-> overline(y), B)$
+  - where $|overline(x)| = |overline(y)|$ replaces all occurrences of variables in $overline(x)$ with the corresponding variable in $overline(y)$ in ADD $B$.
+- $Constant(r)$
+  - returns the ADD that represents the constant function $f(s) = r$ for all $s$.
+- $IfThenElse(B_"cond", B_"true", B_"false")$
+  - where $B$ is a BDD representing a boolean function
+  - returns the ADD that represents the function $ f(s) = cases(B_"true" (s) "if" B_"cond" (s) = 1, B_"false" (s) "otherwise") $
+
+We also define the following operator for convenience:
+- $MVMult(T, B) = Abstract(+, T times B, overline(x))$
+  - Where $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$ and
+  - $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$
+  - Now $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$.
+  - Note that $cal(D)$ can also a set of functions, e.g. $cal(D) = S -> [0, 1]$
 
 = Prism Language for CSGs
 == Terminology
@@ -155,12 +211,12 @@ $
 $
 where $Mu^M_id$ is the identity relation over the state variables of module $M$ and $Zeta_"active"^M$ is the BDD representing whether any command in module $M$ is active with respect to the current state and action tuple.
 
-// For player-controlled modules, we need identity commands of the form:
-// $ Kappa^M_(id) = (not Zeta_"active"^M and (Zeta_"active"^(M_q_1) or ... or Zeta_"active"^(M_q_p))) times Mu^M_id $
+For player-controlled modules, we need identity commands that are only executable if a player cannot make any other move and require the player to select the idle action.
 
-// Where $M_q_1, ..., M_q_p$ are all the other modules controlled by the same player as module $M$. This identity command ensures that if at least some other module is able to perform an action, this module will take an identity step. However, if no other module controlled by this play has a valid command for a specific action, then this module will not provide that too. This prevents a player from doing "no-op" actions.
+#let deadlock = "Deadlock"
+$ Kappa^M_id = Alpha_"idle" times deadlock^M_p times Mu_id^M = Alpha_"idle" times not Zeta_"active"^M times Mu_id^M $
 
-For player controlled modules, we assume semantics such that a player can only make a move if all their modules can make a move. Thus we do not need to add any identity transitions for player controlled modules.
+Where $deadlock^M_p: S -> {0, 1}$ is the BDD that indicates that player $p$ cannot take any actions in module $M$. We will prove that this results in the correct semantics where a player can only take the idle command if he has no valid moves.
 
 We combine the MTBDDs from different modules together by multiplying them together since they happen synchronously.
 
@@ -181,7 +237,24 @@ Now all the modules execute simultaneously with the selection of which update el
 
 Suppose that $s'$ is the state#footnote[Theoretically it is possible to express transitions that are non-deterministic, but this doesn't happen as long as the primed variables used on the RHS of expressions are not cyclic.] from update elements $lambda_(i_M, j_M): mu_(i_M, j_M)$ for each module $M$, i.e. $product_M (mu_(i_M, j_m))(s, s') = 1$
 
-then then the probabiility of getting to state $s'$ will be $product_M (lambda_(i_M))$ which is exactly $T(arrow(a), s, s')$.
+then then the probability of getting to state $s'$ will be $product_M (lambda_(i_M))$ which is exactly $T(arrow(a), s, s')$.
+
+Lastly we show that the semantics of the idle action are translated correctly. Observe that the product of all of player $p$'s modules should include the following:
+$ Act_"idle" times deadlock_p times (Mu_id^(M_1) times ... times Mu_id^(M_n)) $
+
+Where $M_1, ..., M_n$ are the modules for player $p$ and $deadlock_p: S -> {0, 1}$ is the BDD indicating that $p$ cannot take any action. It should also not include any other term that includes $Act_"idle"$ to prevent the player from taking the idle action in other cases.
+
+Now since$ deadlock_p & = product_(a in Act_p) deadlock_(p, a) = product_(a in Act_p) product_(i = 0)^n deadlock_(p, a)^(M_i) \
+           & = product_(i = 0)^n product_(a in Act_p) deadlock_(p, a)^(M_i) = product_(i = 0)^n deadlock^(M_i)_p $ and $ product_(i = 0)^n Act_"idle" = Act_"idle" $
+
+Observe that
+$
+  product_(i=0)^n Theta^(M_i) = ... + (Kappa_id^(M_1) times ... times Kappa_id^(M_n)) =& ... + product_(i = 0)^n (Act_"idle" times deadlock^(M_i)_p times Mu_id^(M_(i))) \
+  =& ... + Act_"idle" times deadlock_p times (Mu_id^(M_1) times ... times Mu_id^(M_n))
+$
+As required.
+
+Furthermore, products of $Kappa_id$ with other non-idle commands will cancel out $Act_"idle" times Act_j = Constant(0)$ for any other action $Act_j$. Thus the only effect on the product of player $p$'s modules is the addition of $Kappa_id^(M_1) times ... times Kappa_id^(M_n)$.
 
 
 == Notes about Implementation
@@ -211,31 +284,73 @@ We can then restrict $T$ to only containing transitions from reachable states vi
 $ T_"restricted" = & T times U_"reachable" $
 
 And this $T_"restricted"$ can then be used for model checking.#footnote[We just drop the "restricted" subscript for simplicity in the rest of the report.]
-= Model Checking CSGs
 
-We aim to solve maximum probabilistic reachability for a 2-player game where player A is trying to maximize the probability of reaching a target set of states ${s}_"goal"$ and player B is trying to minimize it.
+= Model Checking 2-Coalition Zero-Sum Properties
 
-We thus aim to find $v: S -> [0, 1]$ where $v(s) = PP_max (s, {s}_"goal")$, i.e. the maximum probability that player A can ensure to reach the target set of states from state $s$ regardless of what player B does.
-
-This can be solved using value iteration:
+== rPATL Syntax for Zero Sum Properties
+#let cl = $chevron.l.double$
+#let cr = $chevron.r.double$
 $
-     T: & S -> Act_A times Act_B -> S' -> [0, 1] \
-   v^k: & S -> [0, 1] \
-  Z^k : & Act_A times Act_B -> S -> [0, 1]
+  phi := & tru | a | not phi | phi and phi | chevron.l.double C chevron.r.double P_(~q)[psi] \
+  psi := & next phi | phi until(k) phi | phi until() phi
 $
 
-With the values:
+Where
+- $a$ is an atomic proposition
+- $C$ is a coalition of players
+- $~ in {<, <=, >=, >}$
+- $k in NN, q in QQ inter [0, 1]$
+
+== Zero Sum Property Solutions
+The solution to a state property $phi$ with respect to a game $G$ and coalition $C$ is $V_(G, C)(phi) : S -> {0, 1]$ where $V_(G, C)(phi) (s)$ is 1 iff $s$ satisfies the property $phi$. Where $G$ and $C$ are fixed, we drop the subscripts for clarity.
+
+We compute $V(phi)$ recursively over the structure of $phi$ where each $V(phi)$ is represented by a BDD $v(phi): S -> {0, 1}$.
+
+There are some basic BDD that we should construct, including
+#let uni = "U"
+- $S_uni: S -> {0, 1}$ which represents the set of all reachable states
+
+The basic cases are as such:
+- $v(tru) = S_uni$
+- $v(a) = S_a$ where $S_a$ is a BDD that represents ${s | a in L(s)}$
+- $v(not phi) = S_uni - v(phi)$
+- $v(phi_1 and phi_2) = v(phi_1) and v(phi_2)$
+
+For $cl C cr P_(~q)[psi]$ we do the following:
+- $v(cl C cr P_(> q)(psi)) = v(cl C cr P_max (psi)) > S_uni times Constant(q)$
+- $v(cl C cr P_(>= q)(psi)) = v(cl C cr P_max (psi)) >= S_uni times Constant(q)$
+- $v(cl C cr P_(< q)(psi)) = v(cl C cr P_max (not psi)) > S_uni times Constant(1-q)$
+- $v(cl C cr P_(<= q)(psi)) = v(cl C cr P_max (not psi)) >= S_uni times Constant(1-q)$
+
+Where $v(cl C cr P_max (psi)): S -> [0, 1]$ is the solution to the maximum probabilistic reachability problem for the coalition $C$ with respect to path property $psi$.
+
+$v(cl C cr P_max (psi))(s)$ thus represents the maximum probability that coalition $C$ can achieve $psi$ from state $s$. This is computed recursively over the structure of $psi$. Note that for $P_max$ of a path formula, we are using ADDs that have domain $[0, 1]$ rather than BDDs with domain ${0, 1}$.
+
+=== Maximum Probabilistic Reachability
+
+==== Next
+If $psi = next phi$, we recursively compute
+
+$ v(cl C cr P_max (next phi)) = val(MVMult(T^C, Rename(S |-> S', v(phi)))) $
+
+==== Bounded Until
+If $psi = phi_1 until(k) phi_2$, we recursively compute $v_n = v(cl C cr P_max (phi_1 until(n) phi_2))$ for all $n in [0..k]$ via the following value iteration:
 
 $
-  v^0 = & S_"goal" = cases(1 "if" s in {s}_"goal", 0 "otherwise") \
-  v^k = & "IfThenElse"(S_"goal", Constant(1), "val"(Z^k)) \
-  Z^k = & Abstract(plus, v^(k-1)_s'times T, S') = MVMult(T, v^(k-1)_s') \
+        v_0 = & v(phi_2) \
+        v_n = & IfThenElse(v(phi_2), Constant(1), v(phi_1) times val(Z)) \
+  "where" Z = & MVMult(T^C, Rename(S |-> S', v_(n-1))')
 $
 
-Where `val` is the operation that returns the minimax value for the 2-player normal form matrix game defined by $Z^k (s)$ at each state. Note that $Z^k (s)$ is the zero matrix for deadlock states, thus we need to do the `IfThenElse` to ensure that deadlock states keep their value of $1$ if they are in the goal set.
 
-== Symbolic Regret Matching+
-We consider doing a single $"val"(Z)$, omitting the $k$ since we are only doing one iteration.
+==== Until
+The infinite horizon until can be solved by doing the bounded until iteratively until convergence.
+
+And can be sped up by reachability checks which are standard graph algorithms.
+
+
+= Symbolic Regret Matching+
+A critical part of the model checking algorith is the symbolic computation of the minimax value of a 2-player zero-sum game defined by an ADD $Z$ where
 
 $ Z : Act_A times Act_B -> S -> [0, 1] $
 
@@ -244,8 +359,9 @@ This can be viewed as a set of matrix games, where $Z_(a, b) : S -> [0, 1]$ is t
 When we think of $Z$ as a matrix and $x_A$ and $x_B$ being the state strategies for players A and B respectively, the quantity we are looking for is the (pointwise over $S$) minimax value:
 $ max_A min_B x_A^top Z x_B : S -> [0, 1] $
 
-Note that for a 2-player zero-sum game, the minimax value is equivalent to the outcome of each player for any Nash equilibrium. We thus compute this value using regret matching+, which converges to a Nash equilibrium on zero-sum games.
+We call this value $val(Z)$.
 
+Note that for a 2-player zero-sum game, the minimax value is equivalent to the outcome of each player for any Nash equilibrium. We thus compute this value using regret matching+, which converges to a Nash equilibrium on zero-sum games.
 
 The idea is to iteratively construct strategies that should converge
 $ x_A: Act_A -> S -> [0, 1]\ x_B: Act_B -> S -> [0, 1] $
@@ -303,3 +419,5 @@ Where $"SupNorm"$ takes the maximum of the relative difference between the 2 ADD
 - https://www.arxiv.org/pdf/2510.1
 - https://arxiv.org/pdf/2510.04407
 - https://www.cs.cmu.edu/~sandholm/cs15-888F21/L03_regret.pdf
+- https://arxiv.org/pdf/2201.09702
+- https://arxiv.org/pdf/2008.04613
