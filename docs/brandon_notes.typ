@@ -43,6 +43,8 @@
 #let vars = "vars"
 #let next = $mono(X)$
 #let Rename = "Rename"
+#let cl = $chevron.l.double$
+#let cr = $chevron.r.double$
 
 #let until(..args) = {
   let k = args.pos().at(0, default: none)
@@ -102,7 +104,7 @@ There are standard operations defined over ADDs that generalize the operations d
   - returns the ADD that represents the function $ f(s) = cases(B_"true" (s) "if" B_"cond" (s) = 1, B_"false" (s) "otherwise") $
 
 We also define the following operator for convenience:
-- $MVMult(T, B) = Abstract(+, T times B, overline(x))$
+- $MVMult(T, B, overline(x)) = Abstract(+, T times B, overline(x))$
   - Where $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$ and
   - $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$
   - Now $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$.
@@ -289,12 +291,18 @@ And this $T_"restricted"$ can then be used for model checking.#footnote[We just 
 = Model Checking 2-Coalition Zero-Sum Properties
 
 == rPATL Syntax for Zero Sum Properties
-#let cl = $chevron.l.double$
-#let cr = $chevron.r.double$
+We focus on a stripped down, basic version of rPATL that doesn't support all features. In particular, our version of rPATL does not support the following features:
+- More than 2 coalitions
+- General-sum properties
+- Multi-objective properties
+- Reward based properties
+
+=== Syntax
 $
-  phi := & tru | a | not phi | phi and phi | cl C cr mono(P)_(~q)[psi] | cl C cr mono(R)^r_(~x)[rho] \
+  phi := & tru | a | not phi | phi and phi | cl C cr mono(P)_(~q)[psi] //| cl C cr mono(R)^r_(~x)[rho]
+             \
   psi := & next phi | phi until(k) phi | phi until() phi \
-  rho := & mono(I)^(=k) | mono(C)^(<= k) | mono(F) phi
+  // rho := & mono(I)^(=k) | mono(C)^(<= k) | mono(F) phi
 $
 
 Where
@@ -303,6 +311,7 @@ Where
 - $~ in {<, <=, >=, >}$
 - $k in NN, q in QQ inter [0, 1], x in QQ$
 
+=== Semantics
 A state satisfies a formula $cl C cr mono(P)_(~q)[psi]$ if the coalition of players
 C can ensure that the probability of the path formula $psi$ being satisfied is $~q$,
 regardless of the actions of the other players ($N \\ C$) in the game.
@@ -345,7 +354,8 @@ For $cl C cr R^r_(~x)[rho]$ we do the following:
 ==== Next
 If $psi = next phi$, we recursively compute
 
-$ v(cl C cr P_max (next phi)) = val(MVMult(T^C, Rename(S |-> S', v(phi)))) $
+$ v(cl C cr P_max (next phi)) = val(Abstract(+, T times Rename(S |-> S', v(phi)), S')) $
+
 
 ==== Bounded Until
 If $psi = phi_1 until(k) phi_2$, we recursively compute $v_n = v(cl C cr P_max (phi_1 until(n) phi_2))$ for all $n in [0..k]$ via the following value iteration:
@@ -353,9 +363,10 @@ If $psi = phi_1 until(k) phi_2$, we recursively compute $v_n = v(cl C cr P_max (
 $
         v_0 = & v(phi_2) \
         v_n = & IfThenElse(v(phi_2), Constant(1), v(phi_1) times val(Z)) \
-  "where" Z = & MVMult(T^C, Rename(S |-> S', v_(n-1))')
+  "where" Z = & Abstract(+, T times Rename(S |-> S', v_(n-1)), S')
 $
 
+Note that $Z(s)(a, b) = sum_(s' in S) (P(s, (a, b), s') v_(n-1)(s))$, and we have $Z(s)(a, b) in [0, 1]$
 
 ==== Until
 The infinite horizon until can be solved by doing the bounded until iteratively until convergence.
@@ -366,12 +377,12 @@ This can also be sped up by reachability checks which are standard graph algorit
 = Symbolic Regret Matching+
 A critical part of the model checking algorithm is the symbolic computation of the minimax value of a 2-player zero-sum game defined by an ADD $Z$ where
 
-$ Z : Act_A times Act_B -> S -> [0, 1] $
+$ Z : Act_A times Act_B -> S -> RR $
 
 This can be viewed as a set of matrix games, where $Z_(a, b) : S -> [0, 1]$ is the payoff value for action profile $(a, b)$ at each state $s$.
 
 When we think of $Z$ as a matrix and $x_A$ and $x_B$ being the state strategies for players A and B respectively, the quantity we are looking for is the (pointwise over $S$) minimax value:
-$ max_A min_B x_A^top Z x_B : S -> [0, 1] $
+$ max_A min_B x_A^top Z x_B : S -> RR $
 
 We call this value $val(Z)$.
 
@@ -380,11 +391,15 @@ Note that for a 2-player zero-sum game, the minimax value is equivalent to the o
 The idea is to iteratively construct strategies that should converge
 $ x_A: Act_A -> S -> [0, 1]\ x_B: Act_B -> S -> [0, 1] $
 - We ensure that $x_p (a, s) = 0$ if action $a$ is not available in state $s$ for player $p$
-- In states that are not deadlocked, we ensure that $sum_(a in Act_p) x_p (a, s) = 1$
-- Otherwise $sum_(a in Act_p) x_p (a, s) = 0$
+- We ensure that $sum_(a in Act_p) x_p (a, s) = 1$ for every $s in S$, note that this is always possible because the idle actions ensure no states can be deadlocked.
+// - Otherwise $sum_(a in Act_p) x_p (a, s) = 0$
 
 Observe that the following is a mask for what actions are available to player $p$ at state $s$.
-$ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) $
+$ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) > Constant(0.5) $
+- Abstracting over $S'$ gives a ADD of type $S -> Act_a times Act_b -> {0, 1}$ since all the probabilities of transitions from $s$ to any $s'$ must sum to 1 for valid action tuples and 0 otherwise.
+- For each state $s$ and action $a$, if there is at least 1 action for the other player that results in an active assignment, then $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max
+- We use $> 0.5$ to convert the ADD to a boolean mask since the double values should either be 0 or 1.
+
 
 We start the algorithm with the following initialization:
 $
@@ -398,32 +413,56 @@ $
 At each iteration $t$, we do the following updates for each player $p$:
 
 $
-  x^((t))_p = cases(x^((t))_p = x^((t-1))_p &"if" r_p^((t-1)) = 0, x^((t-1))_p div Abstract(+, x^((t-1))_p, Act_p) &"otherwise")
+  x^((t))_p = cases(
+    x^((t))_p = x^((t-1))_p & "if" r_p^((t-1)) = 0,
+    r^((t-1))_p div Abstract(+, r^((t-1))_p, Act_p) & "otherwise"
+  )
 $
 
 Now we compute the utility for each player.
 
 $
-  u^((t))_A: Act_A -> S -> [0, 1] = & MVMult(Z, x_B^(t-1)) \
-  u^((t))_B: Act_B -> S -> [0, 1] = & Avail_B - MVMult(Z, x_A^(t-1))
+  u^((t))_A: Act_A -> S -> RR = & MVMult(Z, x_B^((t-1)), Act_B) \
+  u^((t))_B: Act_B -> S -> RR = & - MVMult(Z, x_A^(t-1), Act_A)
 $
 
-And then compute the updated cumulative regret.
+_The utility represents the expected payoff for each action given the opponent's strategy, where a player is not able to play an action, the utility for that action is 0. Note that these utilities are not invariant to translation and scaling independently because we must preserve the zero-sum nature of the game._
 
+
+The current expected payoff value for each player with the current strategies is then computed as
 $
-  r_p^((t)) = max(Constant(0), r_p^((t-1)) + u^((t))_p - MVMult(x_p^((t-1)), u^((t))_p) times Avail_p)
+  c_p^((t)): Act_p -> S -> RR = & MVMult(x_p^((t-1)), u^((t))_p, Act_p) times Avail_p
 $
+
+We then compute the updated cumulative regret.
+$
+  r_p^((t)) = max(Constant(0), r_p^((t-1)) + u^((t))_p - c_p^((t)))
+$
+_The instanteous regret for an action is the difference between the utility of that action and the expected utility given the player's previous strategy. I.e. we have more positive regret for actions that would have been better to play. The regret we have for actions that we cannot play is always 0, thus we use $Avail_p$ as the identity mask._
 
 And we repeat this for a number of iterations until convergence.
 
 At which point we can compute the final value as
-$ val(Z)^T = MVMult(x_A^((T)), MVMult(Z, x_B^((T)))) $
+$ val(Z)^T = MVMult(x_A^((T)), MVMult(Z, x_B^((T)), Act_B), Act_A) $
 
 This can be checked via
 
 $ "SupNorm"(val(Z)^T, val(Z)^(T-1)) < epsilon $
 
 Where $"SupNorm"$ takes the maximum of the relative difference between the 2 ADDs in a point-wise manner over $S$.
+
+=== Dealing with Coalitions
+To deal with 2 (non-empty) coalitions of players $C$ and $N \\ C$, we observe that
+$
+  T: product_(i=1)^N Act_i times S times S' = (product_(i in C) Act_i) times (product_(i in N \\ C) Act_i) times S times S'
+$
+
+We see that any valid tuple of actions from players in $C$ corresponds to a valid action for player A, and any valid tuple of actions from players in $N \\ C$ corresponds to a valid action for player B in a corresponding 2-player zero-sum game.
+
+This works because the encoding of actions $Act_A$ and $Act_B$ as ADD variables in the 2-player zero-sum game are independent of the algorithm's operations.
+
+The case of an total coalition is not handled correctly by this method but such coalitions reduce the property check to that of a MDP, where `val` is replaced with just a max over the actions of the total coalition.
+
 === Reference Figure
 #figure(image("RM+_algo.png", width: 60%))
 
