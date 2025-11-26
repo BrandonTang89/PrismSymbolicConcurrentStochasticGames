@@ -12,6 +12,9 @@ public class CSGSymbolicHelpers
 
     private ModulesFile modulesFile;
     private ArrayList<TreeSet<Integer>> actionsByPlayer;
+    // Indexed by player, gives set of actions that this player can do
+    // Each of them includes the idle action 0, but are otherwise disjoint 
+
     private int[] playerForAction;
     private int[] playerForModule;
 
@@ -25,6 +28,7 @@ public class CSGSymbolicHelpers
         actionsByPlayer = new ArrayList<>(numPlayers);
         for (int i = 0; i < numPlayers; i++) {
             actionsByPlayer.add(new TreeSet<Integer>());
+            actionsByPlayer.get(i).add(0); // 0 is the idle action
         }
 
         if (numPlayers == 0) {
@@ -49,7 +53,6 @@ public class CSGSymbolicHelpers
                     // Get the action index for this command
                     int actionIndex = modulesFile.getModule(m).getCommand(c).getSynchIndices().get(0);
 
-
                     // Check if this action has already been seen for this player or a different player
                     if (!seen.get(actionIndex)) {
                         // First time seeing this action
@@ -69,24 +72,27 @@ public class CSGSymbolicHelpers
 
         // Build playerForAction array
         int maxActionIndex = seen.length();
-        playerForAction = new int[maxActionIndex+1];
+        playerForAction = new int[maxActionIndex + 1];
         java.util.Arrays.fill(playerForAction, -1);
         for (int p = 0; p < numPlayers; p++) {
             for (int actionIdx : actionsByPlayer.get(p)) {
+                if (actionIdx == 0) {
+                    continue; // Skip idle action
+                }
                 playerForAction[actionIdx] = p;
             }
         }
-
 
         // Maybe include the same checking as in the simulator?
 
     }
 
-    public int getActionIdxWithinPlayer(int actionIndex) {
+    public int getActionIdxWithinPlayer(int actionIndex, int owner)
+    {
         // Used to get the binary encoding of the action within the player's action set
-        int player = playerForAction[actionIndex];
+        assert owner >= 0 : "Owner must be a valid player index";
         int position = 0;
-        for (int action : actionsByPlayer.get(player)) {
+        for (int action : actionsByPlayer.get(owner)) {
             if (action == actionIndex) {
                 return position;
             }

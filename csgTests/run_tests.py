@@ -121,8 +121,17 @@ def run_test(test: Test, test_num: int) -> bool:
                     print(f"✅ PASSED: {message}")
                     return True
                 else:
-                    print(f"❌ FAILED: {message}")
-                    return False
+                    if UPDATE_DOT_FILES:
+                        print(f"⚠️  {message}")
+                        print(f"📝 Updating expected file: {expected_file}")
+                        import shutil
+
+                        shutil.copy2(generated_file, expected_file)
+                        print("✅ UPDATED: Expected file has been updated")
+                        return True
+                    else:
+                        print(f"❌ FAILED: {message}")
+                        return False
 
             # Text comparison (for non-DOT files or fallback)
             else:
@@ -137,6 +146,15 @@ def run_test(test: Test, test_num: int) -> bool:
                     print("✅ PASSED: Output matches expected file")
                     return True
                 else:
+                    if UPDATE_DOT_FILES:
+                        print("⚠️  Output differs from expected file")
+                        print(f"📝 Updating expected file: {expected_file}")
+                        import shutil
+
+                        shutil.copy2(generated_file, expected_file)
+                        print("✅ UPDATED: Expected file has been updated")
+                        return True
+
                     print("❌ FAILED: Output differs from expected file")
                     print(f"\nExpected file: {expected_file}")
                     print(f"Generated file: {generated_file}")
@@ -187,8 +205,17 @@ def run_test(test: Test, test_num: int) -> bool:
     assert False, "Unreachable code reached"
 
 
+UPDATE_DOT_FILES = False  # Set to True to update expected DOT files with generated ones
+
+
 def main():
     """Run all tests and report results."""
+    if UPDATE_DOT_FILES:
+        print(
+            "⚠️  UPDATE MODE ENABLED: Expected DOT files will be updated with generated ones."
+        )
+        input("Press Enter to continue...")
+
     for cmd in pre_test_commands:
         print(f"Running pre-test command: {cmd}")
         subprocess.run(cmd, shell=True)

@@ -13,6 +13,11 @@ class Test:
 test_folder = "csgTests"
 tests = [
     Test(
+        name="CSG Single Player Idle Action",
+        command=f"prism/bin/prism {test_folder}/csg_single_player_idle_action.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
+        compare_file=("out.dot", f"{test_folder}/csg_single_player_idle_action.dot"),
+    ),
+    Test(
         name="CSG Tiny Two Player",
         command=f"prism/bin/prism {test_folder}/csg_tiny_two_player.prism -mtbdd -verbose -extraddinfo -mtbdd -noreach -exportdot out.dot",
         compare_file=("out.dot", f"{test_folder}/csg_tiny_two_player.dot"),

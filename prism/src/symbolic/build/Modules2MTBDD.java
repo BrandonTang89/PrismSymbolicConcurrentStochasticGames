@@ -28,6 +28,7 @@
 package symbolic.build;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.HashSet;
@@ -201,15 +202,30 @@ public class Modules2MTBDD
 	private static class CSGModuleDDs
 	{
 		public JDDNode trans;
+		public HashMap<Integer, JDDNode> available;
+		// available[action] = BDD for when the action is available within the module
+
+		CSGModuleDDs()
+		{
+			available = new HashMap<>();
+		}
 
 		public void clear()
 		{
 			JDD.DerefNonNull(trans);
+
+			if (available != null) {
+				Iterator<JDDNode> it = available.values().iterator();
+				while (it.hasNext()) {
+					JDD.DerefNonNull(it.next());
+				}
+			}
 		}
 	}
 
 	private static class CSGCommandDDs
 	{
+		public int primaryAction; // the first action in the command's synchs
 		public JDDNode actions;
 		public JDDNode guard;
 		public JDDNode up;
@@ -580,9 +596,7 @@ public class Modules2MTBDD
 			playerActionVars = new JDDVars[numPlayers];
 			for (int player = 0; player < numPlayers; player++) {
 				TreeSet<Integer> actions = csgHelpers.getPlayerActions(player);
-				if (actions.size() == 0) {
-					throw new PrismException("Player " + modulesFile.getPlayer(player).getName() + " has no actions defined");
-				}
+				assert (actions.size() > 0); // at least idle action
 				int numActionVars = (int) Math.ceil(Math.log(actions.size()) / Math.log(2));
 				playerActionVars[player] = new JDDVars();
 				for (int v = 0; v < numActionVars; v++) {
@@ -913,23 +927,69 @@ public class Modules2MTBDD
 	private void translateCSGModules() throws PrismException
 	{
 		// Process Algebra composition doesn't exist for CSGs, directly translate modules
-		JDDNode transitions = JDD.Constant(1);
 		assert modulesFile.getSystemDefn() == null : "CSG SystemDefn not supported";
+		varsUsed = new boolean[numVars]; // to satisfy non-null requirement
 
-		varsUsed = new boolean[numVars];
+		HashMap<Integer, JDDNode> available = new HashMap<>(); // hashMap[ActionIndex] = JDDNode of states where action is alreaavailable
+		JDDNode[] playerModuleDDs = new JDDNode[numPlayers];
+		JDDNode[] playerModuleIdentitiesDD = new JDDNode[numPlayers];
+		JDDNode nonPlayerDDs = JDD.Constant(1);
 
 		for (int i = 0; i < numModules; i++) {
-			CSGModuleDDs modDDs = translateCSGModule(i, csgHelpers.getPlayerForModule(i));
+			int player = csgHelpers.getPlayerForModule(i);
+			CSGModuleDDs modDDs = translateCSGModule(i, player);
 			// Combine
-			transitions = JDD.Apply(JDD.TIMES, transitions, modDDs.trans.copy());
+			if (player == -1) {
+				nonPlayerDDs = JDD.Apply(JDD.TIMES, nonPlayerDDs, modDDs.trans.copy());
+			} else {
+				assert player >= 0 && player < numPlayers : "Invalid player for module";
+
+				// Update player modules
+				if (playerModuleDDs[player] == null) {
+					playerModuleDDs[player] = modDDs.trans.copy();
+					assert playerModuleIdentitiesDD[player] == null : "Player module identity dd already set!";
+					playerModuleIdentitiesDD[player] = moduleIdentities[i].copy();
+				} else {
+					playerModuleDDs[player] = JDD.Apply(JDD.TIMES, playerModuleDDs[player], modDDs.trans.copy());
+					playerModuleIdentitiesDD[player] = JDD.Apply(JDD.TIMES, playerModuleIdentitiesDD[player], moduleIdentities[i].copy());
+				}
+
+				// Update available actions across player modules
+				if (modDDs.available != null) {
+					for (Integer actionIdx : modDDs.available.keySet()) {
+						JDDNode actionAvailable = modDDs.available.get(actionIdx);
+						if (!available.containsKey(actionIdx)) {
+							available.put(actionIdx, JDD.Constant(1));
+						}
+						available.put(actionIdx, JDD.Apply(JDD.TIMES, available.get(actionIdx), actionAvailable.copy()));
+					}
+				}
+			}
 			modDDs.clear();
 		}
-		trans = transitions;
+
+		// JDDNode transitions = JDD.Constant(1);
+		// transitions = JDD.Apply(JDD.TIMES, transitions, modDDs.trans.copy());
+		trans = nonPlayerDDs; // consume non-player modules
+		for (int p = 0; p < numPlayers; p++) {
+			assert playerModuleDDs[p] != null : "Player " + p + " has no modules!";
+
+			JDDNode deadlock_p = JDD.Constant(1);
+			for (int actionIdx : csgHelpers.getPlayerActions(p)) {
+				if (available.containsKey(actionIdx)) {
+					// action is available in some module
+					deadlock_p = JDD.Apply(JDD.TIMES, deadlock_p, JDD.Not(available.get(actionIdx))); // consume available[actionIdx]
+				}
+			}
+			JDDNode idleTransition = JDD.Times(translateAction(0, p), deadlock_p, playerModuleIdentitiesDD[p]); // consume identity, deadlock_p
+			trans = JDD.Apply(JDD.TIMES, trans, JDD.Apply(JDD.PLUS, playerModuleDDs[p], idleTransition)); // consume playerModuleDDs[p], idleTransition
+		}
 	}
 
 	private CSGModuleDDs translateCSGModule(int moduleIdx, int player) throws PrismException
 	{
 		// player = which player controls this module, -1 = non-player controlled
+		CSGModuleDDs modDDs = new CSGModuleDDs();
 		Module module = modulesFile.getModule(moduleIdx);
 		int numCommands = module.getNumCommands();
 
@@ -940,31 +1000,45 @@ public class Modules2MTBDD
 			CSGCommandDDs cmdDDs = translateCSGCommand(moduleIdx, l, player);
 			// Combine
 			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.Times(JDD.And(cmdDDs.actions.copy(), cmdDDs.guard.copy()), cmdDDs.up.copy()));
-			covered = JDD.Or(covered, JDD.And(cmdDDs.actions.copy(), cmdDDs.guard.copy()));
+
+			if (player == -1) {
+				covered = JDD.Or(covered, JDD.And(cmdDDs.actions.copy(), cmdDDs.guard.copy()));
+			} else {
+				if (!modDDs.available.containsKey(cmdDDs.primaryAction)) {
+					modDDs.available.put(cmdDDs.primaryAction, cmdDDs.guard.copy());
+				} else {
+					JDDNode existing = modDDs.available.get(cmdDDs.primaryAction);
+					modDDs.available.put(cmdDDs.primaryAction, JDD.Or(existing, cmdDDs.guard.copy()));
+				}
+			}
 			cmdDDs.clear();
 		}
 
 		if (player == -1) {
 			System.out.println("Non-player module detected: " + module.getName());
 			// we also need to enable identity transitions for non-player modules
-			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.And(JDD.Not(covered), moduleIdentities[moduleIdx].copy()));
+			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.Times(JDD.Not(covered), moduleIdentities[moduleIdx].copy()));
 		} else {
-			// deref covered if it is not consumed by transitions already
 			JDD.Deref(covered);
 		}
-		CSGModuleDDs modDDs = new CSGModuleDDs();
+
 		modDDs.trans = transitions;
 		return modDDs;
 	}
 
-	private JDDNode translateAction(int actionIdx)
+	private JDDNode translateAction(int actionIdx, int actionOwner)
 	{
 		// returns dd for this action
+		// idle action 0 belongs to everyone
+		assert (actionOwner != -1) : "Action must belong to an Owner";
+		assert (csgHelpers.getPlayerForAction(actionIdx) == actionOwner || csgHelpers.getPlayerForAction(actionIdx) == -1) : "Action does not belong to player";
+		int actionOfPlayer = csgHelpers.getActionIdxWithinPlayer(actionIdx, actionOwner);
+		assert actionOfPlayer >= 0
+				&& actionOfPlayer < Math.pow(2, playerActionVars[actionOwner].getNumVars()) : "Action index out of range for player action vars";
+
+		// System.out.println("Translating action " + actionIdx + " for player " + actionOwner + " as action index " + actionOfPlayer);
 		// Uses SetVectorElement to encode action as binary number in action vars
-		int player = csgHelpers.getPlayerForAction(actionIdx);
-		int actionOfPlayer = csgHelpers.getActionIdxWithinPlayer(actionIdx);
-		assert actionOfPlayer >= 0 && actionOfPlayer < Math.pow(2, playerActionVars[player].getNumVars()) : "Action index out of range for player action vars";
-		JDDNode actionDD = JDD.SetVectorElement(JDD.Constant(0), playerActionVars[player], actionOfPlayer, 1);
+		JDDNode actionDD = JDD.SetVectorElement(JDD.Constant(0), playerActionVars[actionOwner], actionOfPlayer, 1);
 		return actionDD;
 	}
 
@@ -978,14 +1052,19 @@ public class Modules2MTBDD
 		cmdDDs.guard = translateExpression(cmd.getGuard());
 
 		// Actions
+		cmdDDs.primaryAction = -1;
 		cmdDDs.actions = JDD.Constant(1);
 		for (int act : cmd.getSynchIndices()) {
+			if (cmdDDs.primaryAction == -1) {
+				cmdDDs.primaryAction = act; // first action is primary, even non-labelled
+			}
+
 			if (act == 0) {
 				assert player == -1 : "Unlabelled action found in player-controlled module";
-				continue; // skip unlabelled actions for non-player modules
+				break; // skip unlabelled actions for non-player modules
 			}
 			// for each action, build up action dd
-			JDDNode actDD = translateAction(act);
+			JDDNode actDD = translateAction(act, csgHelpers.getPlayerForAction(act));
 			cmdDDs.actions = JDD.Apply(JDD.TIMES, cmdDDs.actions, actDD);
 		}
 

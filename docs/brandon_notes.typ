@@ -211,16 +211,32 @@ $
 $
 where $Mu^M_id$ is the identity relation over the state variables of module $M$ and $Zeta_"active"^M$ is the BDD representing whether any command in module $M$ is active with respect to the current state and action tuple.
 
-For player-controlled modules, we need identity commands that are only executable if a player cannot make any other move and require the player to select the idle action.
-
+#let Modules = "Modules"
 #let deadlock = "Deadlock"
-$ Kappa^M_id = Alpha_"idle" times deadlock^M_p times Mu_id^M = Alpha_"idle" times not Zeta_"active"^M times Mu_id^M $
 
-Where $deadlock^M_p: S -> {0, 1}$ is the BDD that indicates that player $p$ cannot take any actions in module $M$. We will prove that this results in the correct semantics where a player can only take the idle command if he has no valid moves.
+We combine the MTBDDs from different modules for each player together by multiplying them together since they happen synchronously. For non-player modules, this is just
+$ T_"non-player" = product_(forall P, M in.not Modules_p) Theta^M $
 
-We combine the MTBDDs from different modules together by multiplying them together since they happen synchronously.
+For player controlled modules, there is one additional detail we need to take care of, which is the idle action. This needs to be handled specially since the idle action can only be taken when the player has no available actions. We cannot determine just by inspecting a specific module that a player has no possible actions since the other modules controlled by the player will affect this.
 
-$ T = product_M Theta^M $
+Thus for each player, we should keep track of
+- The product of the identity transitions for all their player controlled modules: $product_(M in Modules_p) Mu^M_id$
+- For each action
+  - A BDD that represents whether the action is available in each module: $"Available"_(p, a)^M$
+
+These can be used to determine when a player has no available moves, i.e. when all actions are not permitted, where an action is not permitted if it is not available in at least 1 module. We can thus define a deadlock BDD for player $p$ as
+
+$
+  deadlock_p & = product_(a in Act_p) deadlock_(p, a) = product_(a in Act_p) not product_(M in Modules_p) "Available"_(p, a)^(M)
+$
+
+We include the idle action for player $p$'s modules by defining the MTBDD for player $p$ as
+$ T_p = (deadlock_p times Act_"idle" times product_(M in Modules_p) Mu^M_id) + product_(M in Modules_p) Theta^M $
+
+
+We can then combine the effects of all the player and non-player modules to get the overall transition relation MTBDD as
+$ T = T_"non-player" times product_p T_p $
+
 
 ==== Proof of Correctness
 First we show that any state $s$ and action tuple $arrow(a)$ that is not valid results in no transitions.
@@ -239,34 +255,19 @@ Suppose that $s'$ is the state#footnote[Theoretically it is possible to express 
 
 then then the probability of getting to state $s'$ will be $product_M (lambda_(i_M))$ which is exactly $T(arrow(a), s, s')$.
 
-Lastly we show that the semantics of the idle action are translated correctly. Observe that the product of all of player $p$'s modules should include the following:
-$ Act_"idle" times deadlock_p times (Mu_id^(M_1) times ... times Mu_id^(M_n)) $
+The idle action construction is direct and thus satisfies its requirement by construction. Clearly the player can only take the idle action if and only if it has no other actions available. The effect of taking the idle action only affects the modules of the player's module and results in the identity transition for those modules, which is exactly what we want.
 
-Where $M_1, ..., M_n$ are the modules for player $p$ and $deadlock_p: S -> {0, 1}$ is the BDD indicating that $p$ cannot take any action. It should also not include any other term that includes $Act_"idle"$ to prevent the player from taking the idle action in other cases.
-
-Now since$ deadlock_p & = product_(a in Act_p) deadlock_(p, a) = product_(a in Act_p) product_(i = 0)^n deadlock_(p, a)^(M_i) \
-           & = product_(i = 0)^n product_(a in Act_p) deadlock_(p, a)^(M_i) = product_(i = 0)^n deadlock^(M_i)_p $ and $ product_(i = 0)^n Act_"idle" = Act_"idle" $
-
-Observe that
-$
-  product_(i=0)^n Theta^(M_i) = ... + (Kappa_id^(M_1) times ... times Kappa_id^(M_n)) =& ... + product_(i = 0)^n (Act_"idle" times deadlock^(M_i)_p times Mu_id^(M_(i))) \
-  =& ... + Act_"idle" times deadlock_p times (Mu_id^(M_1) times ... times Mu_id^(M_n))
-$
-As required.
-
-Furthermore, products of $Kappa_id$ with other non-idle commands will cancel out $Act_"idle" times Act_j = Constant(0)$ for any other action $Act_j$. Thus the only effect on the product of player $p$'s modules is the addition of $Kappa_id^(M_1) times ... times Kappa_id^(M_n)$.
-
-
-== Notes about Implementation
+=== Notes about Implementation
 - For `allocateDDVars()`, we just allocate all the binary variables for all the actions of all the players at once. The state variables are all the same as for a DTMC.
   - We don't worry about BDD variable ordering for now
 
 For CSGs, no notion of process algebra to change how the modules are composed, so we don't need to worry about that.
 
+Sometimes, it is provable that $deadlock_p$ is false, in which case can optimisation could be to allocate less variables, but by the time this is detected in the code, it is too late to change things. Possible to optimise in the future.
 
 
-// == Deadlock Detection and Fixing
-// The model checking algorithm below relies on the assumption that there are no deadlock states in the CSG. More specifically, it relies on
+=== Deadlock Detection and Fixing
+Doesn't need any deadlock detection because the idle actions ensure there is always 1 valid action per player, so there is always 1 valid action tuple.
 
 == Reachability
 Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. For prism, we are usually concerned with 1 initial state, given by the `init` values for the variables.
@@ -291,15 +292,23 @@ And this $T_"restricted"$ can then be used for model checking.#footnote[We just 
 #let cl = $chevron.l.double$
 #let cr = $chevron.r.double$
 $
-  phi := & tru | a | not phi | phi and phi | chevron.l.double C chevron.r.double P_(~q)[psi] \
-  psi := & next phi | phi until(k) phi | phi until() phi
+  phi := & tru | a | not phi | phi and phi | cl C cr mono(P)_(~q)[psi] | cl C cr mono(R)^r_(~x)[rho] \
+  psi := & next phi | phi until(k) phi | phi until() phi \
+  rho := & mono(I)^(=k) | mono(C)^(<= k) | mono(F) phi
 $
 
 Where
 - $a$ is an atomic proposition
 - $C$ is a coalition of players
 - $~ in {<, <=, >=, >}$
-- $k in NN, q in QQ inter [0, 1]$
+- $k in NN, q in QQ inter [0, 1], x in QQ$
+
+A state satisfies a formula $cl C cr mono(P)_(~q)[psi]$ if the coalition of players
+C can ensure that the probability of the path formula $psi$ being satisfied is $~q$,
+regardless of the actions of the other players ($N \\ C$) in the game.
+
+A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ can ensure that the expected value of the reward formula $rho$ for reward structure $r$ is $~x$, whatever the other players do.
+
 
 == Zero Sum Property Solutions
 The solution to a state property $phi$ with respect to a game $G$ and coalition $C$ is $V_(G, C)(phi) : S -> {0, 1]$ where $V_(G, C)(phi) (s)$ is 1 iff $s$ satisfies the property $phi$. Where $G$ and $C$ are fixed, we drop the subscripts for clarity.
@@ -308,7 +317,7 @@ We compute $V(phi)$ recursively over the structure of $phi$ where each $V(phi)$ 
 
 There are some basic BDD that we should construct, including
 #let uni = "U"
-- $S_uni: S -> {0, 1}$ which represents the set of all reachable states
+- $S_uni: S -> {0, 1}$ which represents the set of all relevant reachable states from the initial states
 
 The basic cases are as such:
 - $v(tru) = S_uni$
@@ -326,6 +335,11 @@ Where $v(cl C cr P_max (psi)): S -> [0, 1]$ is the solution to the maximum proba
 
 $v(cl C cr P_max (psi))(s)$ thus represents the maximum probability that coalition $C$ can achieve $psi$ from state $s$. This is computed recursively over the structure of $psi$. Note that for $P_max$ of a path formula, we are using ADDs that have domain $[0, 1]$ rather than BDDs with domain ${0, 1}$.
 
+For $cl C cr R^r_(~x)[rho]$ we do the following:
+- $v(cl C cr R^r_(> x)(rho)) = v(cl C cr R^r_max (rho)) > S_uni times Constant(x)$
+- $v(cl C cr R^r_(>= x)(rho)) = v(cl C cr R^r_max (rho)) >= S_uni times Constant(x)$
+- $v(cl C cr R^r_(< x)(rho)) = v(cl C cr R^r_max (not rho)) > S_uni times Constant(1-x)$
+- $v(cl C cr R^r_(<= x)(rho)) = v(cl C cr R^r_max (not rho)) >= S_uni times Constant(1-x)$
 === Maximum Probabilistic Reachability
 
 ==== Next
@@ -346,11 +360,11 @@ $
 ==== Until
 The infinite horizon until can be solved by doing the bounded until iteratively until convergence.
 
-And can be sped up by reachability checks which are standard graph algorithms.
+This can also be sped up by reachability checks which are standard graph algorithms.
 
 
 = Symbolic Regret Matching+
-A critical part of the model checking algorith is the symbolic computation of the minimax value of a 2-player zero-sum game defined by an ADD $Z$ where
+A critical part of the model checking algorithm is the symbolic computation of the minimax value of a 2-player zero-sum game defined by an ADD $Z$ where
 
 $ Z : Act_A times Act_B -> S -> [0, 1] $
 

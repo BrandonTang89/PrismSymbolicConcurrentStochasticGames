@@ -5,38 +5,46 @@ edge [dir = none];
 { node [shape = plaintext];
   edge [style = invis];
   "CONST NODES" [style = invis];
-" p1.a0 " -> " s.0 " -> " s'.0 " -> "CONST NODES"; 
+" p1.a0 " -> " p1.a1 " -> " s.0 " -> " s'.0 " -> "CONST NODES"; 
 }
 { rank = same; node [shape = box]; edge [style = invis];
 "  DD  "; }
 { rank = same; " p1.a0 ";
-"0x6f";
+"0xaf";
+}
+{ rank = same; " p1.a1 ";
+"0xa3";
+"0xad";
 }
 { rank = same; " s.0 ";
-"0x6d";
+"0xa7";
 }
 { rank = same; " s'.0 ";
-"0x69";
-"0x5e";
+"0xa0";
+"0x94";
 }
 { rank = same; "CONST NODES";
-{ node [shape = box]; "0x65";
-"0x2d";
-"0x67";
+{ node [shape = box]; "0x9c";
+"0x61";
+"0x9e";
 }
 }
-"  DD  " -> "0x6f" [style = solid];
-"0x6f" [label = ""];
-"0x6f" -> "0x6d";
-"0x6f" -> "0x69" [style = dotted];
-"0x6d" [label = ""];
-"0x6d" -> "0x5e" [style = dotted];
-"0x69" [label = ""];
-"0x69" -> "0x67";
-"0x69" -> "0x65" [style = dotted];
-"0x5e" [label = ""];
-"0x5e" -> "0x2d";
-"0x65" [label = "0.7"];
-"0x2d" [label = "1"];
-"0x67" [label = "0.3"];
+"  DD  " -> "0xaf" [style = solid];
+"0xaf" [label = ""];
+"0xaf" -> "0xad";
+"0xaf" -> "0xa3" [style = dotted];
+"0xa3" [label = ""];
+"0xa3" -> "0xa0";
+"0xad" [label = ""];
+"0xad" -> "0xa7" [style = dotted];
+"0xa7" [label = ""];
+"0xa7" -> "0x94" [style = dotted];
+"0xa0" [label = ""];
+"0xa0" -> "0x9e";
+"0xa0" -> "0x9c" [style = dotted];
+"0x94" [label = ""];
+"0x94" -> "0x61";
+"0x9c" [label = "0.7"];
+"0x61" [label = "1"];
+"0x9e" [label = "0.3"];
 }
