@@ -31,11 +31,7 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
 
     protected JDDVars allActDDVars;
 
-    /** BDD for the transition relation (just state pairs) */
-    protected JDDNode transReln;
-
     // Constructor
-
     public CSGModel(JDDNode trans, JDDNode start, JDDVars allDDRowVars, JDDVars allDDColVars, ModelVariablesDD modelVariables, VarList varList,
             JDDVars[] varDDRowVars, JDDVars[] varDDColVars, JDDVars[] actDDVars, PlayerInfo playerInfo)
     {
@@ -81,12 +77,8 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
     @Override
     public JDDNode getTransReln()
     {
-        // First, compute the transition relation if it is not there
-        if (transReln == null) {
-            JDD.Ref(trans01);
-            transReln = JDD.ThereExists(trans01, this.allActDDVars);
-        }
-        return transReln;
+        // Refers to BDD while keeping actions
+        return trans01;
     }
 
     @Override
@@ -124,61 +116,49 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
     @Override
     public void doReachability() throws PrismException
     {
-        throw new UnsupportedOperationException("Reachability is not yet implemented for CSG models");
-        // JDDNode tmp;
+        // BDD for the transition relation without non-determinism: S times S -> {0, 1}
+        // Note that trans01 is already set in the base class constructor
+        JDDNode transDet = JDD.MaxAbstract(trans01.copy(), allActDDVars);
 
-        // // Remove any nondeterminism from the 0/1-transition function
-        // JDD.Ref(trans01);
-        // tmp = JDD.MaxAbstract(trans01, allDDNondetVars);
+        // Compute reachable states
+        JDDNode reachable = mtbdd.PrismMTBDD.Reachability(transDet, allDDRowVars, allDDColVars, start);
+        JDD.Deref(transDet);
 
-        // // Compute reachable states
-        // JDDNode reachable = mtbdd.PrismMTBDD.Reachability(tmp, allDDRowVars, allDDColVars, start);
-        // JDD.Deref(tmp);
-
-        // // Set the reachable states, compute numStates, create the ODD, etc
-        // setReach(reachable);
+        // Set the reachable states, compute numStates, create the ODD, etc
+        setReach(reachable);
     }
 
     @Override
     public void doReachability(JDDNode seed) throws PrismException
     {
-        throw new UnsupportedOperationException("Reachability with seed is not yet implemented for CSG models");
-        // JDDNode tmp;
+        JDDNode transDet;
 
-        // // Remove any nondeterminism from the 0/1-transition function
-        // JDD.Ref(trans01);
-        // tmp = JDD.MaxAbstract(trans01, allDDNondetVars);
+        // Remove any nondeterminism from the 0/1-transition function
+        transDet = JDD.MaxAbstract(trans01.copy(), allActDDVars);
 
-        // // S = union of initial states and seed. seed is dereferenced here.
-        // JDDNode S = JDD.Or(start.copy(), seed);
+        // S = union of initial states and seed. seed is dereferenced here.
+        JDDNode S = JDD.Or(start.copy(), seed);
 
-        // // Compute reachable states
-        // JDDNode reachable = mtbdd.PrismMTBDD.Reachability(tmp, allDDRowVars, allDDColVars, S);
-        // JDD.Deref(tmp);
-        // JDD.Deref(S);
+        // Compute reachable states
+        JDDNode reachable = mtbdd.PrismMTBDD.Reachability(transDet, allDDRowVars, allDDColVars, S);
+        JDD.Deref(transDet);
+        JDD.Deref(S);
 
-        // // Set the reachable states, compute numStates, create the ODD, etc
-        // setReach(reachable);
+        // Set the reachable states, compute numStates, create the ODD, etc
+        setReach(reachable);
     }
 
     @Override
     public void filterReachableStates()
     {
         super.filterReachableStates();
-
-        // Also filter transReln DD (if necessary)
-        if (transReln != null) {
-            JDD.Ref(reach);
-            transReln = JDD.Apply(JDD.TIMES, reach, transReln);
-        }
     }
 
     @Override
     public void findDeadlocks(boolean fix)
     {
         deadlocks = JDD.Constant(0);
-        System.out.println("Deadlock finding is not yet implemented for CSG models");
-        // throw new UnsupportedOperationException("Deadlock fixing is not yet implemented for CSG models");
+        System.out.println("No deadlocks in CSGs due to idle actions.");
     }
 
     // Export methods
@@ -218,8 +198,6 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         for (JDDVars v : actDDVars) {
             v.derefAll();
         }
-
-        JDD.DerefNonNull(transReln);
     }
 
     // Accessors (CSG-specific)

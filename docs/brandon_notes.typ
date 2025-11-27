@@ -272,15 +272,16 @@ Sometimes, it is provable that $deadlock_p$ is false, in which case can optimisa
 Doesn't need any deadlock detection because the idle actions ensure there is always 1 valid action per player, so there is always 1 valid action tuple.
 
 == Reachability
+#let det = "det"
 Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. For prism, we are usually concerned with 1 initial state, given by the `init` values for the variables.
 
-The set of reachable states can be computed symbolically using a fix point computation. We first define the 0-1 transition relation $T_01$ to just be:
-$ T_01: S times S' -> {0, 1} = (Abstract(+, T, Act_A union Act_B) > Constant(0)) $
+The set of reachable states can be computed symbolically using a fix point computation. We first define the non-deterministic transition relation $T_det$ to be:
+$ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
 
 We then iterate the following until convergence:
 $
   U_"reachable"^0 = & S_"initial" \
-  U_"reachable"^k = & U_"reachable"^(k-1) or ("ReplaceVars"(Abstract(+, U_"reachable"^(k-1) times T_01, S), S', S)
+  U_"reachable"^k = & U_"reachable"^(k-1) or ("ReplaceVars"(Abstract(+, U_"reachable"^(k-1) times T_det, S), S', S)
 $
 
 We can then restrict $T$ to only containing transitions from reachable states via:

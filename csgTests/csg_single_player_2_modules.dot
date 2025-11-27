@@ -10,41 +10,34 @@ edge [dir = none];
 { rank = same; node [shape = box]; edge [style = invis];
 "  DD  "; }
 { rank = same; " p1.a0 ";
-"0x3837";
+"0x517";
 }
 { rank = same; " p1.a1 ";
-"0x3836";
-"0x3834";
+"0x516";
 }
 { rank = same; " s.0 ";
-"0x3833";
+"0x515";
 }
 { rank = same; " s'.0 ";
-"0x3835";
-"0x3832";
+"0x4f4";
 }
 { rank = same; " x'.0 ";
-"0x3812";
+"0x4d1";
 }
 { rank = same; "CONST NODES";
-{ node [shape = box]; "0x37db";
+{ node [shape = box]; "0x49a";
 }
 }
-"  DD  " -> "0x3837" [style = solid];
-"0x3837" [label = ""];
-"0x3837" -> "0x3834";
-"0x3837" -> "0x3836" [style = dotted];
-"0x3836" [label = ""];
-"0x3836" -> "0x3835";
-"0x3834" [label = ""];
-"0x3834" -> "0x3833" [style = dotted];
-"0x3833" [label = ""];
-"0x3833" -> "0x3832";
-"0x3835" [label = ""];
-"0x3835" -> "0x3812" [style = dotted];
-"0x3832" [label = ""];
-"0x3832" -> "0x3812";
-"0x3812" [label = ""];
-"0x3812" -> "0x37db";
-"0x37db" [label = "1"];
+"  DD  " -> "0x517" [style = solid];
+"0x517" [label = ""];
+"0x517" -> "0x516" [style = dotted];
+"0x516" [label = ""];
+"0x516" -> "0x515";
+"0x515" [label = ""];
+"0x515" -> "0x4f4" [style = dotted];
+"0x4f4" [label = ""];
+"0x4f4" -> "0x4d1" [style = dotted];
+"0x4d1" [label = ""];
+"0x4d1" -> "0x49a";
+"0x49a" [label = "1"];
 }
