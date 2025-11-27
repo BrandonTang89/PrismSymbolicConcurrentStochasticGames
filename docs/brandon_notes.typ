@@ -65,6 +65,11 @@
 - Representation of rewards
 - Do checks during module translations
 
+== Running
+```bash
+dos2unix prism/bin/prism && prism/bin/prism prism/tiny_csg.prism prism/tiny_csg.props -prop 4 -mtbdd
+```
+
 = Intro
 == Concurrent Stochastic Games
 We formally define a concurent stochastic game as the following 8 tuple:
@@ -414,11 +419,16 @@ $
 At each iteration $t$, we do the following updates for each player $p$:
 
 $
-  x^((t))_p = cases(
-    x^((t))_p = x^((t-1))_p & "if" r_p^((t-1)) = 0,
-    r^((t-1))_p div Abstract(+, r^((t-1))_p, Act_p) & "otherwise"
-  )
+  h^((t))_p: S -> RR^+_0 = & Abstract(+, r^((t-1))_p, Act_p) \
+               x^((t))_p = & IfThenElse(
+                               h^((t))_p > 0,
+                               r^((t-1))_p div h^((t))_p,
+                               x^((t-1))_p
+                             )
 $
+_For each state, if the sum of the regrets over actions is 0, we use the previous strategy.
+Otherwise, we normalise over the actions for the state. $h(s)$ gives us the sum of regrets for each state._
+
 
 Now we compute the utility for each player.
 

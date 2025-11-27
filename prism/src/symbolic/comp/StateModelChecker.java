@@ -111,7 +111,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 	// Verbose mode?
 	protected boolean verbose;
 	// Store the final results vector after model checking?
-	protected boolean storeVector = false; 
+	protected boolean storeVector = false;
 	// Generate/store a strategy during model checking?
 	protected boolean genStrat = false;
 
@@ -161,7 +161,8 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 	 * {@code clearDummyModel()} later.
 	 * <br>[ REFS: <i>none</i>, DEREFS: <i>none</i> ]
 	 */
-	public StateModelChecker(Prism prism, VarList varList, JDDVars allDDRowVars, JDDVars[] varDDRowVars, Values constantValues, JDDVars[] varDDColVars) throws PrismException
+	public StateModelChecker(Prism prism, VarList varList, JDDVars allDDRowVars, JDDVars[] varDDRowVars, Values constantValues, JDDVars[] varDDColVars)
+			throws PrismException
 	{
 		// Initialise PrismComponent
 		super(prism);
@@ -175,15 +176,15 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		this.constantValues = constantValues;
 		// Create dummy model
 		reach = null;
-		ProbModel probModel = new ProbModel(JDD.Constant(0),  // trans
-		                      JDD.Constant(0),  // start
-		                      allDDRowVars.copy(), // allDDRowVars
-		                      new JDDVars(),    // allDDColVars
-		                      null,             // ddVarNames
-		                      varList,          // varList
-		                      JDDVars.copyArray(varDDRowVars), // varDDRowVars
-		                      null              // varDDColVars
-		                     );
+		ProbModel probModel = new ProbModel(JDD.Constant(0), // trans
+				JDD.Constant(0), // start
+				allDDRowVars.copy(), // allDDRowVars
+				new JDDVars(), // allDDColVars
+				null, // ddVarNames
+				varList, // varList
+				JDDVars.copyArray(varDDRowVars), // varDDRowVars
+				null // varDDColVars
+		);
 		probModel.setConstantValues(constantValues);
 		model = probModel;
 	}
@@ -206,6 +207,9 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 			break;
 		case SMG:
 			mc = new GamesModelChecker(prism, model, propertiesFile);
+			break;
+		case CSG:
+			mc = new CSGModelChecker(prism, model, propertiesFile);
 			break;
 		default:
 			throw new PrismException("Cannot create model checker for model type " + modelType);
@@ -254,7 +258,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		// Wrap a filter round the property, if needed
 		// (in order to extract the final result of model checking) 
 		expr = ExpressionFilter.addDefaultFilterIfNeeded(expr, model.getNumInitialStates() == 1);
-		
+
 		// Do model checking and store result vector
 		timer = System.currentTimeMillis();
 		// check expression, statesOfInterest = all reachable states
@@ -535,9 +539,9 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 			case ExpressionBinaryOp.OR:
 			case ExpressionBinaryOp.AND:
 				throw new PrismException("Internal error: Explicit evaluation of Boolean");
-				//for (i = 0; i < n; i++) dv1.setElement(i, (!(dv1.getElement(i)>0) || (dv2.getElement(i)>0)) ? 1.0 : 0.0);
-				//for (i = 0; i < n; i++) dv1.setElement(i, ((dv1.getElement(i)>0) || (dv2.getElement(i)>0)) ? 1.0 : 0.0);
-				//for (i = 0; i < n; i++) dv1.setElement(i, ((dv1.getElement(i)>0) && (dv2.getElement(i)>0)) ? 1.0 : 0.0);
+			//for (i = 0; i < n; i++) dv1.setElement(i, (!(dv1.getElement(i)>0) || (dv2.getElement(i)>0)) ? 1.0 : 0.0);
+			//for (i = 0; i < n; i++) dv1.setElement(i, ((dv1.getElement(i)>0) || (dv2.getElement(i)>0)) ? 1.0 : 0.0);
+			//for (i = 0; i < n; i++) dv1.setElement(i, ((dv1.getElement(i)>0) && (dv2.getElement(i)>0)) ? 1.0 : 0.0);
 			case ExpressionBinaryOp.PLUS:
 				for (i = 0; i < n; i++)
 					dv1.setElement(i, dv1.getElement(i) + dv2.getElement(i));
@@ -780,7 +784,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 			switch (op) {
 			case ExpressionUnaryOp.NOT:
 				throw new PrismException("Internal error: Explicit evaluation of Boolean");
-				//for (i = 0; i < n; i++) dv1.setElement(i, (dv1.getElement(i)>0) ? 0.0 : 1.0);
+			//for (i = 0; i < n; i++) dv1.setElement(i, (dv1.getElement(i)>0) ? 0.0 : 1.0);
 			case ExpressionUnaryOp.MINUS:
 				for (i = 0; i < n; i++)
 					dv1.setElement(i, -dv1.getElement(i));
@@ -1100,7 +1104,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		h = varList.getHigh(v);
 		// create dd
 		dd = JDD.Constant(0);
-		
+
 		boolean primed = expr.getPrime();
 		if (primed) {
 			// primed variable
@@ -1155,7 +1159,6 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		}
 	}
 
-
 	/**
 	 * Check a property reference.
 	 * The result will have valid results at least for the states of interest (use model.getReach().copy() for all reachable states)
@@ -1190,7 +1193,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		boolean filterTrue = Expression.isTrue(filter);
 		// Store some more info
 		String filterStatesString = filterTrue ? "all states" : "states satisfying filter";
-		JDDNode ddFilter = checkExpressionDD(filter,  model.getReach().copy());
+		JDDNode ddFilter = checkExpressionDD(filter, model.getReach().copy());
 		StateListMTBDD statesFilter = new StateListMTBDD(ddFilter, model);
 		// Check if filter state set is empty; we treat this as an error
 		if (ddFilter.equals(JDD.ZERO)) {
@@ -1535,11 +1538,12 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 	}
 
 	// Utility functions for symbolic model checkers 
-	
+
 	/**
 	 * Convert a value stored as an Object to its encoding as a double (for the MTBDD). 
 	 */
-	public static double encodeToDouble(Type type, Object val) throws PrismException {
+	public static double encodeToDouble(Type type, Object val) throws PrismException
+	{
 		// Integer type
 		if (type instanceof TypeInt) {
 			return ((TypeInt) type).castValueTo(val).intValue();
@@ -1555,11 +1559,12 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		// Anything else
 		throw new PrismException("Could not encode type " + type + " into an MTBDD");
 	}
-	
+
 	/**
 	 * Get a value as an Object, from its encoding as a double (for the MTBDD). 
 	 */
-	public static Object decodeFromDouble(Type type, double val) {
+	public static Object decodeFromDouble(Type type, double val)
+	{
 		// Integer type
 		if (type instanceof TypeInt) {
 			return (int) val;
@@ -1575,7 +1580,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		// Anything else
 		return null;
 	}
-	
+
 	/**
 	 * Method for handling the recursive part of PCTL* checking, i.e.,
 	 * recursively checking maximal state subformulas and replacing them
@@ -1611,8 +1616,8 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		Expression exprNew = ltlMC.checkMaximalStateFormulas(this, model, expr.deepCopy(), labelDD);
 
 		HashMap<String, String> labelReplacements = new HashMap<String, String>();
-		for (int i=0; i < labelDD.size(); i++) {
-			String currentLabel = "L"+i;
+		for (int i = 0; i < labelDD.size(); i++) {
+			String currentLabel = "L" + i;
 			// Attach satisfaction set for Li to the model, record necessary
 			// label renaming
 			String newLabel = ((ModelSymbolic) model).addUniqueLabelDD("phi", labelDD.get(i), getDefinedLabelNames());
@@ -1623,7 +1628,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 	}
 
 	// Utility functions for symbolic model checkers 
-	
+
 	/**
 	 * Get the state rewards (from a model) corresponding to the index of this R operator.
 	 * Throws an exception (with explanatory message) if it cannot be found.
@@ -1644,9 +1649,9 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		}
 		if (stateRewards == null)
 			throw new PrismException("Invalid reward structure index \"" + rs + "\"");
-		return stateRewards; 
+		return stateRewards;
 	}
-	
+
 	/**
 	 * Get the transition rewards (from a model) corresponding to the index of this R operator.
 	 * Throws an exception (with explanatory message) if it cannot be found.
@@ -1667,7 +1672,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		}
 		if (transRewards == null)
 			throw new PrismException("Invalid reward structure index \"" + rs + "\"");
-		return transRewards; 
+		return transRewards;
 	}
 
 	@Override
@@ -1810,7 +1815,8 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 		String matlabVarName = "l";
 		String labelNamesArr[] = labelNames.toArray(new String[labelNames.size()]);
 		try {
-			PrismMTBDD.ExportLabels(labels, labelNamesArr, matlabVarName, allDDRowVars, odd, Prism.convertExportType(exportOptions), (file != null) ? file.getPath() : null);
+			PrismMTBDD.ExportLabels(labels, labelNamesArr, matlabVarName, allDDRowVars, odd, Prism.convertExportType(exportOptions),
+					(file != null) ? file.getPath() : null);
 		} catch (FileNotFoundException e) {
 			throw new PrismException("Could not open file \"" + file.getName() + "\" for output");
 		}

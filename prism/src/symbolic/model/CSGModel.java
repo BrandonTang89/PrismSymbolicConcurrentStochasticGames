@@ -217,4 +217,12 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
     {
         return allActDDVars.n();
     }
+
+    /**
+     * Get the DD variables for the actions of a specific player.
+     */
+    public JDDVars getActDDVarsForPlayer(int player)
+    {
+        return actDDVars[player];
+    }
 }
