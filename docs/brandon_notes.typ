@@ -65,6 +65,11 @@
 - Representation of rewards
 - Do checks during module translations
 
+== Todo
+- Until (Bounded/Unbounded)
+- Strategy synthesis
+- Brenchmarks and Evaluation
+
 == Running
 ```bash
 dos2unix prism/bin/prism && prism/bin/prism prism/tiny_csg.prism prism/tiny_csg.props -prop 4 -mtbdd
@@ -280,8 +285,10 @@ Doesn't need any deadlock detection because the idle actions ensure there is alw
 #let det = "det"
 Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. For prism, we are usually concerned with 1 initial state, given by the `init` values for the variables.
 
-The set of reachable states can be computed symbolically using a fix point computation. We first define the non-deterministic transition relation $T_det$ to be:
+The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
 $ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
+
+_We first get the $T_"01"$ BDD with the $> 0$ operation, the pairs of states BDD we are after is then characterised by pairs of states where there exists a action tuple that leads to a 1_
 
 We then iterate the following until convergence:
 $
@@ -350,17 +357,21 @@ Where $v(cl C cr P_max (psi)): S -> [0, 1]$ is the solution to the maximum proba
 
 $v(cl C cr P_max (psi))(s)$ thus represents the maximum probability that coalition $C$ can achieve $psi$ from state $s$. This is computed recursively over the structure of $psi$. Note that for $P_max$ of a path formula, we are using ADDs that have domain $[0, 1]$ rather than BDDs with domain ${0, 1}$.
 
-For $cl C cr R^r_(~x)[rho]$ we do the following:
-- $v(cl C cr R^r_(> x)(rho)) = v(cl C cr R^r_max (rho)) > S_uni times Constant(x)$
-- $v(cl C cr R^r_(>= x)(rho)) = v(cl C cr R^r_max (rho)) >= S_uni times Constant(x)$
-- $v(cl C cr R^r_(< x)(rho)) = v(cl C cr R^r_max (not rho)) > S_uni times Constant(1-x)$
-- $v(cl C cr R^r_(<= x)(rho)) = v(cl C cr R^r_max (not rho)) >= S_uni times Constant(1-x)$
+// For $cl C cr R^r_(~x)[rho]$ we do the following:
+// - $v(cl C cr R^r_(> x)(rho)) = v(cl C cr R^r_max (rho)) > S_uni times Constant(x)$
+// - $v(cl C cr R^r_(>= x)(rho)) = v(cl C cr R^r_max (rho)) >= S_uni times Constant(x)$
+// - $v(cl C cr R^r_(< x)(rho)) = v(cl C cr R^r_max (not rho)) > S_uni times Constant(1-x)$
+// - $v(cl C cr R^r_(<= x)(rho)) = v(cl C cr R^r_max (not rho)) >= S_uni times Constant(1-x)$
 === Maximum Probabilistic Reachability
+To compute $v(cl C cr P_max (psi))$, we consider the structure of $psi$.
+
+We define the action set for the coalitions as
+$ Act_C & := union.big_(i in C) Act_i, space Act_(N \\ C) & := union.big_(i in N \\ C) Act_i $
 
 ==== Next
 If $psi = next phi$, we recursively compute
 
-$ v(cl C cr P_max (next phi)) = val(Abstract(+, T times Rename(S |-> S', v(phi)), S')) $
+$ v(cl C cr P_max (next phi)) = val(Abstract(+, T times Rename(S |-> S', v(phi)), S'), Act_C, Act_(N \\ C)) $
 
 
 ==== Bounded Until
@@ -368,11 +379,11 @@ If $psi = phi_1 until(k) phi_2$, we recursively compute $v_n = v(cl C cr P_max (
 
 $
         v_0 = & v(phi_2) \
-        v_n = & IfThenElse(v(phi_2), Constant(1), v(phi_1) times val(Z)) \
+        v_n = & IfThenElse(v(phi_2), Constant(1), v(phi_1) times val(Z, Act_C, Act_(N \\ C))) \
   "where" Z = & Abstract(+, T times Rename(S |-> S', v_(n-1)), S')
 $
 
-Note that $Z(s)(a, b) = sum_(s' in S) (P(s, (a, b), s') v_(n-1)(s))$, and we have $Z(s)(a, b) in [0, 1]$
+_We have $Z(s)(a, b) = sum_(s' in S) (P(s, (a, b), s') v_(n-1)(s))$, and we have $Z(s)(a, b) in [0, 1]$_
 
 ==== Until
 The infinite horizon until can be solved by doing the bounded until iteratively until convergence.
@@ -387,10 +398,10 @@ $ Z : Act_A times Act_B -> S -> RR $
 
 This can be viewed as a set of matrix games, where $Z_(a, b) : S -> [0, 1]$ is the payoff value for action profile $(a, b)$ at each state $s$.
 
-When we think of $Z$ as a matrix and $x_A$ and $x_B$ being the state strategies for players A and B respectively, the quantity we are looking for is the (pointwise over $S$) minimax value:
-$ max_A min_B x_A^top Z x_B : S -> RR $
+When we think of $Z$ as a matrix and $x_A$ and $x_B$ being the state strategies for players A and B respectively, the quantity we are looking for at each state $s in S$ is the minimax value:
+$ max_(x_A) min_(x_B) (x_A (s))^top Z(s) (x_B (s)) $
 
-We call this value $val(Z)$.
+We call the state-indexed ADD of minimax values $val(Z, Act_A, Act_B): S -> RR$.
 
 Note that for a 2-player zero-sum game, the minimax value is equivalent to the outcome of each player for any Nash equilibrium. We thus compute this value using regret matching+, which converges to a Nash equilibrium on zero-sum games.
 
@@ -454,12 +465,11 @@ _The instanteous regret for an action is the difference between the utility of t
 And we repeat this for a number of iterations until convergence.
 
 At which point we can compute the final value as
-$ val(Z)^T = MVMult(x_A^((T)), MVMult(Z, x_B^((T)), Act_B), Act_A) $
+$ val(Z, Act_A, Act_B)^T = MVMult(x_A^((T)), MVMult(Z, x_B^((T)), Act_B), Act_A) $
 
 This can be checked via
 
-$ "SupNorm"(val(Z)^T, val(Z)^(T-1)) < epsilon $
-
+$ "SupNorm"(val(Z, Act_A, Act_B)^T, val(Z, Act_A, Act_B)^(T-1)) < epsilon $
 Where $"SupNorm"$ takes the maximum of the relative difference between the 2 ADDs in a point-wise manner over $S$.
 
 === Dealing with Coalitions
@@ -472,7 +482,17 @@ We see that any valid tuple of actions from players in $C$ corresponds to a vali
 
 This works because the encoding of actions $Act_A$ and $Act_B$ as ADD variables in the 2-player zero-sum game are independent of the algorithm's operations.
 
-The case of an total coalition is not handled correctly by this method but such coalitions reduce the property check to that of a MDP, where `val` is replaced with just a max over the actions of the total coalition.
+The case of an total coalition is not handled correctly by this method but such coalitions reduce mini-max problem to a simple max or min problem which can be solved directly.
+
+$
+  val(Z, Act_C, emptyset) & = Abstract(max, Z, Act_C) \
+  val(Z, emptyset, Act_C) & = Abstract(min, Z, Act_C)
+$
+
+=== Getting Strategy
+In addition to getting the value of the game, we may also want to get the strategy for each player. Since this has already been calculated during the algorithm, we can just return the final strategies $x_A^((T))$ and $x_B^((T))$.
+
+_This strategy should also be the strategies of the players in the relevant property that is being checked._
 
 === Reference Figure
 #figure(image("RM+_algo.png", width: 60%))
