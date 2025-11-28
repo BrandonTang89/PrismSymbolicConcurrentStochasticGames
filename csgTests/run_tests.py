@@ -15,6 +15,7 @@ from csgTests.tests_def import (
 
 # also requires pygraphviz for DOT file reading
 
+FLOAT_EPSILON = 1e-5  # Relative difference threshold for float comparisons
 
 pre_test_commands = ["dos2unix prism/bin/prism"]
 
@@ -186,13 +187,48 @@ def run_test(test: Test, test_num: int, group_name: str) -> bool:
                     zip(groups, expected_groups),
                     start=1,
                 ):
-                    if actual != expected:
-                        print(
-                            f"❌ FAILED: Regex group {idx} mismatch. Expected '{expected}', got '{actual}'"
-                        )
-                        print(f"  Pattern: {check.pattern}")
-                        print(f"  Match  : {groups}")
-                        return False
+                    # Handle float comparisons with relative tolerance
+                    if isinstance(expected, float):
+                        try:
+                            actual_float = float(actual)
+                            # Compute relative difference
+                            if expected == 0.0:
+                                # For zero, use absolute difference
+                                if abs(actual_float) > FLOAT_EPSILON:
+                                    print(
+                                        f"❌ FAILED: Regex group {idx} mismatch. "
+                                        f"Expected {expected}, got {actual_float} (diff: {abs(actual_float)})"
+                                    )
+                                    print(f"  Pattern: {check.pattern}")
+                                    print(f"  Match  : {groups}")
+                                    return False
+                            else:
+                                rel_diff = abs(actual_float - expected) / abs(expected)
+                                if rel_diff > FLOAT_EPSILON:
+                                    print(
+                                        f"❌ FAILED: Regex group {idx} mismatch. "
+                                        f"Expected {expected}, got {actual_float} (relative diff: {rel_diff:.2e})"
+                                    )
+                                    print(f"  Pattern: {check.pattern}")
+                                    print(f"  Match  : {groups}")
+                                    return False
+                        except ValueError:
+                            print(
+                                f"❌ FAILED: Regex group {idx} could not be converted to float. "
+                                f"Expected {expected}, got '{actual}'"
+                            )
+                            print(f"  Pattern: {check.pattern}")
+                            print(f"  Match  : {groups}")
+                            return False
+                    else:
+                        # String comparison
+                        if actual != str(expected):
+                            print(
+                                f"❌ FAILED: Regex group {idx} mismatch. Expected '{expected}', got '{actual}'"
+                            )
+                            print(f"  Pattern: {check.pattern}")
+                            print(f"  Match  : {groups}")
+                            return False
 
                 print(
                     "✅ PASSED: Regex groups matched -> "

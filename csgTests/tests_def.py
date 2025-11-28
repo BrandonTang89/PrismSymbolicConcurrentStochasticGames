@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 @dataclass
 class RegexCheck:
     pattern: str
-    matching_groups: list[str]
+    matching_groups: list[str | float]
     source: None | str = None  # where to do the contains check, default is stdout
 
 
@@ -31,8 +31,59 @@ def result_pattern(count: int) -> str:
 
 
 test_folder = "csgTests"
+example_folder = "prism-examples/csgs"
 prism = "prism/bin/prism"
 tests = {
+    "UntilPropertyChecks": [
+        Test(
+            name="Rock Paper Scissors Until",
+            command=f"{prism} {example_folder}/simple/rps2.prism {example_folder}/simple/rps2.props -mtbdd 2>&1 -prop 1,2,3,4 | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(4),
+                    matching_groups=[
+                        1.0,
+                        1.0,
+                        0.49999968638733344,
+                        0.49999968638733344,
+                    ],
+                )
+            ],
+        ),
+        Test(
+            name="Rock Paper Scissors Rounds Until",
+            command=f"{prism} {example_folder}/simple/rps2_rounds.prism {example_folder}/simple/rps2_rounds.props -mtbdd 2>&1 -prop 1,2 -const k=4 | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(2),
+                    matching_groups=[
+                        0.8024691358024691,
+                        0.8024691358024691,
+                    ],
+                )
+            ],
+        ),
+        # Test(
+        #     name="Aloha Backoff 2 Until",
+        #     command=f"{prism} {example_folder}/aloha/aloha_backoff2.prism {example_folder}/aloha/aloha_backoff2.props -mtbdd 2>&1 -prop 2 -const bcmax=2,D=3,q=0.8 | grep '^Result:'",
+        #     checks=[
+        #         RegexCheck(
+        #             pattern=result_pattern(2),
+        #             matching_groups=[0.64, 0.64],
+        #         )
+        #     ],
+        # ),
+        Test(
+            name="Jamming 4 Until",
+            command=f"{prism} {example_folder}/jamming/jamming4.prism {example_folder}/jamming/jamming.props -mtbdd 2>&1 -prop 1 -const slots=2 | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(1),
+                    matching_groups=[0.9375],
+                )
+            ],
+        ),
+    ],
     "NextPropertyChecks": [
         Test(
             name="Single Player Next",
@@ -40,7 +91,7 @@ tests = {
             checks=[
                 RegexCheck(
                     pattern=result_pattern(1),
-                    matching_groups=["1.0"],
+                    matching_groups=[1.0],
                 )
             ],
         ),
@@ -50,7 +101,7 @@ tests = {
             checks=[
                 RegexCheck(
                     pattern=result_pattern(3),
-                    matching_groups=["0.0", "1.0", "0.7"],
+                    matching_groups=[0.0, 1.0, 0.7],
                 )
             ],
         ),
@@ -60,7 +111,7 @@ tests = {
             checks=[
                 RegexCheck(
                     pattern=result_pattern(2),
-                    matching_groups=["0.7", "0.6"],
+                    matching_groups=[0.7, 0.6],
                 )
             ],
         ),
@@ -70,7 +121,7 @@ tests = {
             checks=[
                 RegexCheck(
                     pattern=result_pattern(2),
-                    matching_groups=["0.6", "0.5"],
+                    matching_groups=[0.6, 0.5],
                 )
             ],
         ),
@@ -80,12 +131,22 @@ tests = {
             checks=[
                 RegexCheck(
                     pattern=result_pattern(4),
-                    matching_groups=["0.0", "0.5", "0.0", "0.6"],
+                    matching_groups=[0.0, 0.5, 0.0, 0.6],
                 )
             ],
         ),
     ],
     "ADDConstruction": [
+        Test(
+            name="CSG ITE Test",
+            command=f"{prism} {test_folder}/csg_ite.prism -mtbdd -verbose -extraddinfo -exportdot out.dot -noreach",
+            checks=[
+                FileComparisonCheck(
+                    generated_file="out.dot",
+                    expected_file=f"{test_folder}/csg_ite.dot",
+                )
+            ],
+        ),
         Test(
             name="CSG Single Player Idle Action",
             command=f"{prism} {test_folder}/csg_single_player_idle_act.prism -mtbdd -verbose -extraddinfo -exportdot out.dot",
@@ -219,7 +280,7 @@ tests = {
         ),
         Test(
             name="CSG Prism Example Jamming 4",
-            command="{prism} prism-examples/csgs/jamming/jamming4.prism -const slots=2 -mtbdd -verbose -extraddinfo -exportdot out.dot",
+            command=f"{prism} prism-examples/csgs/jamming/jamming4.prism -const slots=2 -mtbdd -verbose -extraddinfo -exportdot out.dot",
             checks=[
                 FileComparisonCheck(
                     generated_file="out.dot",
@@ -229,7 +290,7 @@ tests = {
         ),
         Test(
             name="CSG Prism Example Power Control",
-            command="{prism} prism-examples/csgs/power_control/power_control2.prism -const powmax=2,emax=2,fail=0.1 -mtbdd -verbose -extraddinfo -exportdot out.dot",
+            command=f"{prism} prism-examples/csgs/power_control/power_control2.prism -const powmax=2,emax=2,fail=0.1 -mtbdd -verbose -extraddinfo -exportdot out.dot",
             checks=[
                 FileComparisonCheck(
                     generated_file="out.dot",
@@ -239,20 +300,20 @@ tests = {
         ),
         Test(
             name="CSG Prism Example Public Good Game",
-            command="{prism} prism-examples/csgs/public_good/public_good_game2.prism -const kmax=2,emax=3,einit=3,f=1.5 -mtbdd -verbose -extraddinfo -exportdot out.dot",
+            command=f"{prism} prism-examples/csgs/public_good/public_good_game2.prism -const kmax=2,emax=3,einit=3,f=1.5 -mtbdd -verbose -extraddinfo -exportdot out.dot",
         ),
         Test(
             name="CSG Prism Example User-Centric Networks",
-            command="{prism} prism-examples/csgs/user-centric/user-centric.prism -const K=1,td=1 -mtbdd -verbose -extraddinfo -exportdot out.dot",
+            command=f"{prism} prism-examples/csgs/user-centric/user-centric.prism -const K=1,td=1 -mtbdd -verbose -extraddinfo -exportdot out.dot",
             level=2,
         ),
         Test(
             name="CSG Prism Example Robot Coordination",
-            command=" {prism} prism-examples/csgs/robot_coordination/robot_coordination2.prism -const q=0.1,l=2 -mtbdd -verbose -extraddinfo -exportdot out.dot",
+            command=f"{prism} prism-examples/csgs/robot_coordination/robot_coordination2.prism -const q=0.1,l=2 -mtbdd -verbose -extraddinfo -exportdot out.dot",
         ),
         Test(
             name="CSG Prism Example Intrusion Detection System",
-            command=" {prism} prism-examples/csgs/ids/ids_simple.prism -const rounds=2,K=1 -mtbdd -verbose -extraddinfo -exportdot out.dot",
+            command=f"{prism} prism-examples/csgs/ids/ids_simple.prism -const rounds=2,K=1 -mtbdd -verbose -extraddinfo -exportdot out.dot",
             checks=[
                 FileComparisonCheck(
                     generated_file="out.dot",
@@ -262,7 +323,7 @@ tests = {
         ),
         Test(
             name="CSG Prism Example Intrusion Detection System Scenarios",
-            command=" {prism} prism-examples/csgs/ids/ids_scenarios.prism -const rounds=2,K=1,scenario=1 -mtbdd -verbose -extraddinfo -exportdot out.dot",
+            command=f"{prism} prism-examples/csgs/ids/ids_scenarios.prism -const rounds=2,K=1,scenario=1 -mtbdd -verbose -extraddinfo -exportdot out.dot",
             checks=[
                 FileComparisonCheck(
                     generated_file="out.dot",
@@ -272,7 +333,7 @@ tests = {
         ),
         Test(
             name="CSG Prism Example Aloha Backoff",
-            command=" {prism} prism-examples/csgs/aloha/aloha_backoff3.prism -const bcmax=2,D=3,q=0.8 -mtbdd -verbose -extraddinfo -exportdot out.dot",
+            command=f"{prism} prism-examples/csgs/aloha/aloha_backoff3.prism -const bcmax=2,D=3,q=0.8 -mtbdd -verbose -extraddinfo -exportdot out.dot",
         ),
     ],
 }

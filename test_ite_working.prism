@@ -1,0 +1,12 @@
+csg
+
+player p1
+  m1
+endplayer
+
+module m1
+  s : [0..1] init 0;
+  t : [0..1] init 0;
+  
+  [a] true -> (t'=1) & (s'=t');
+endmodule

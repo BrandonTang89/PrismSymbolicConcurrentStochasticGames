@@ -616,31 +616,33 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 			// create dd
 			dd = JDD.Constant(0);
 			i = e2.evaluateInt(constantValues);
+
+			JDDVars e1Vars = e1.getPrime() ? varDDColVars[v] : varDDRowVars[v];
 			switch (op) {
 			case ExpressionBinaryOp.EQ:
 				if (i >= l && i <= h)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], i - l, 1);
+					dd = JDD.SetVectorElement(dd, e1Vars, i - l, 1);
 				break;
 			case ExpressionBinaryOp.NE:
 				if (i >= l && i <= h)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], i - l, 1);
+					dd = JDD.SetVectorElement(dd, e1Vars, i - l, 1);
 				dd = JDD.Not(dd);
 				break;
 			case ExpressionBinaryOp.GT:
 				for (j = i + 1; j <= h; j++)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], j - l, 1);
+					dd = JDD.SetVectorElement(dd, e1Vars, j - l, 1);
 				break;
 			case ExpressionBinaryOp.GE:
 				for (j = i; j <= h; j++)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], j - l, 1);
+					dd = JDD.SetVectorElement(dd, e1Vars, j - l, 1);
 				break;
 			case ExpressionBinaryOp.LT:
 				for (j = i - 1; j >= l; j--)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], j - l, 1);
+					dd = JDD.SetVectorElement(dd, e1Vars, j - l, 1);
 				break;
 			case ExpressionBinaryOp.LE:
 				for (j = i; j >= l; j--)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], j - l, 1);
+					dd = JDD.SetVectorElement(dd, e1Vars, j - l, 1);
 				break;
 			default:
 				throw new PrismException("Unknown relational operator");
@@ -668,31 +670,32 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 			// create dd
 			dd = JDD.Constant(0);
 			i = e1.evaluateInt(constantValues);
+			JDDVars e2Vars = e2.getPrime() ? varDDColVars[v] : varDDRowVars[v];
 			switch (op) {
 			case ExpressionBinaryOp.EQ:
 				if (i >= l && i <= h)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], i - l, 1);
+					dd = JDD.SetVectorElement(dd, e2Vars, i - l, 1);
 				break;
 			case ExpressionBinaryOp.NE:
 				if (i >= l && i <= h)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], i - l, 1);
+					dd = JDD.SetVectorElement(dd, e2Vars, i - l, 1);
 				dd = JDD.Not(dd);
 				break;
 			case ExpressionBinaryOp.GT:
 				for (j = i - 1; j >= l; j--)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], j - l, 1);
+					dd = JDD.SetVectorElement(dd, e2Vars, j - l, 1);
 				break;
 			case ExpressionBinaryOp.GE:
 				for (j = i; j >= l; j--)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], j - l, 1);
+					dd = JDD.SetVectorElement(dd, e2Vars, j - l, 1);
 				break;
 			case ExpressionBinaryOp.LT:
 				for (j = i + 1; j <= h; j++)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], j - l, 1);
+					dd = JDD.SetVectorElement(dd, e2Vars, j - l, 1);
 				break;
 			case ExpressionBinaryOp.LE:
 				for (j = i; j <= h; j++)
-					dd = JDD.SetVectorElement(dd, varDDRowVars[v], j - l, 1);
+					dd = JDD.SetVectorElement(dd, e2Vars, j - l, 1);
 				break;
 			default:
 				throw new PrismException("Unknown relational operator");

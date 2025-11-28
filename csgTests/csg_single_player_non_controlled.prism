@@ -12,3 +12,8 @@ module not_controlled
     u : [0..1] init 0;
     [b] true -> (u'=1);
 endmodule
+
+module not_controlled2
+    t : [0..1] init 0;
+    [] true -> (t'=1-t);
+endmodule

@@ -1,0 +1,29 @@
+csg
+
+player user user endplayer
+player jammer jammer endplayer
+
+const int slots;
+
+module time_slots 
+	t : [0..slots];
+	[] t<slots -> (t'=t+1);
+endmodule
+
+module channel1
+	s1 : [0..1] init 1;
+	[] t<slots & s1=1 -> 0.9 : (s1'=0) + 0.1 : (s1'=1);
+endmodule
+
+module counter
+	sent : [0..slots];
+    [send1,jam2] t<slots -> (sent'=sent+(1-s1')); 
+    // bug with changing this to a ternary operator
+endmodule
+
+module user 
+	[send1] t<slots -> true;
+endmodule
+module jammer
+	[jam2] t<slots -> true;
+endmodule

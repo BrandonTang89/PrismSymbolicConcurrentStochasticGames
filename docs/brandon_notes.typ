@@ -61,14 +61,16 @@
 
 #text(weight: 500, 1.1em, [Word Count: #total-words])
 
+== Todo
+- Deal with regret matching convergence issues
+- Until pre-computation optimisation
+- Strategy synthesis
+- Brenchmarks and Evaluation
+
 == Potential To-Dos
 - Representation of rewards
 - Do checks during module translations
 
-== Todo
-- Until (Bounded/Unbounded)
-- Strategy synthesis
-- Brenchmarks and Evaluation
 
 == Running
 ```bash
@@ -190,8 +192,8 @@ For our ADD representing the transition of the model, we need to have the follow
   - For each bool variable, we have 1 variable
 - Next state variables
   - Same as above but with a different prefix (e.g. $x'$ for variable $x$)
-- For each player with $n_i$ actions
-  - We have $ceil(log_2(n_i))$ variables to represent which action the player is taking
+- For each player with $n_p$ actions (including the idle action)
+  - We have $ceil(log_2(n_p))$ variables to represent which action the player is taking
 
 === Construction
 To construct the transition ADD, we will translate each command in each module separately, then compose them together to form ADDs for each module, then finally compose the module ADDs together to form the full transition ADD.

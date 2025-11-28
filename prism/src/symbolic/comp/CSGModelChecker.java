@@ -15,6 +15,7 @@ import parser.ast.ExpressionStrategy;
 import parser.ast.ExpressionTemporal;
 import parser.ast.ExpressionUnaryOp;
 import parser.ast.PropertiesFile;
+import prism.IntegerBound;
 import prism.OpRelOpBound;
 import prism.Prism;
 import prism.PrismException;
@@ -37,6 +38,14 @@ public class CSGModelChecker extends NonProbModelChecker
     // Epsilon for Regret Matching+
     // protected double termCritParam = 1e-9;
 
+    // Use Precomputation Algorithms?
+    protected boolean precomp;
+    protected boolean prob0;
+    protected boolean prob1;
+
+    // Max iterations for value iteration of Until
+    protected int maxIters;
+
     public CSGModelChecker(Prism prism, Model m, PropertiesFile pf) throws PrismException
     {
         super(prism, m, pf);
@@ -45,6 +54,8 @@ public class CSGModelChecker extends NonProbModelChecker
             throw new PrismException("CSGModelChecker requires a CSGModel");
         }
         this.model = (CSGModel) m;
+
+        maxIters = prism.getMaxIters();
     }
 
     // Model Checking Functions
@@ -236,13 +247,12 @@ public class CSGModelChecker extends NonProbModelChecker
             }
             // Until
             else if (exprTemp.getOperator() == ExpressionTemporal.P_U) {
-                throw new PrismNotSupportedException("Until not currently supported by the MTBDD engine");
-                // if (exprTemp.hasBounds()) {
-                //     probs = checkProbBoundedUntil(exprTemp, minMax);
+                if (exprTemp.hasBounds()) {
+                    probs = checkProbBoundedUntil(exprTemp, minMax);
 
-                // } else {
-                //     probs = checkProbUntil(exprTemp, minMax);
-                // }
+                } else {
+                    probs = checkProbUntil(exprTemp, minMax);
+                }
             }
         }
 
@@ -271,10 +281,220 @@ public class CSGModelChecker extends NonProbModelChecker
         return probs;
     }
 
+    /**
+     * Compute probabilities for a bounded until operator.
+     */
+    protected StateValues checkProbBoundedUntil(ExpressionTemporal expr, MinMax minMax) throws PrismException
+    {
+        JDDNode b1, b2;
+        StateValues probs = null;
+        Integer lowerBound;
+        IntegerBound bounds;
+
+        // Get and check bounds information
+        bounds = IntegerBound.fromExpressionTemporal(expr, constantValues, true);
+
+        // Model check operands first
+        b1 = checkExpressionDD(expr.getOperand1(), model.getReach().copy());
+
+        try {
+            b2 = checkExpressionDD(expr.getOperand2(), model.getReach().copy());
+        } catch (PrismException e) {
+            JDD.Deref(b1);
+            throw e;
+        }
+
+        if (bounds.hasLowerBound()) {
+            lowerBound = bounds.getLowestInteger();
+        } else {
+            lowerBound = 0;
+        }
+
+        Integer bound = null; // unbounded
+        if (bounds.hasUpperBound()) {
+            bound = bounds.getHighestInteger() - lowerBound;
+        }
+
+        // Compute probabilities for Until<=windowSize
+        if (bound == null) {
+            throw new PrismNotSupportedException("Unbounded until not currently supported by the MTBDD engine");
+            // Unbounded
+            // try {
+            //     probs = computeUntilProbs(b1, b2, minMax.isMin1(), minMax.isMin2(), minMax.getCoalition());
+            // } catch (PrismException e) {
+            //     JDD.Deref(b1);
+            //     JDD.Deref(b2);
+            //     throw e;
+            // }
+
+        } else if (bound == 0) {
+
+            // The trivial case: windowSize = 0
+            // Prob is 1 in b2 states, 0 otherwise
+            JDD.Ref(b2);
+            probs = new StateValuesMTBDD(b2, model);
+        } else {
+            try {
+                probs = computeBoundedUntilProbs(b1, b2, bound, minMax.isMin1(), minMax.isMin2(), minMax.getCoalition());
+            } catch (PrismException e) {
+                JDD.Deref(b1);
+                JDD.Deref(b2);
+                throw e;
+            }
+        }
+
+        // Derefs
+        JDD.Deref(b1);
+        JDD.Deref(b2);
+
+        return probs;
+    }
+
+    /**
+    * Compute probabilities for an (unbounded) until operator.
+    */
+    protected StateValues checkProbUntil(ExpressionTemporal expr, MinMax minMax) throws PrismException
+    {
+        JDDNode b1, b2;
+        StateValues result = null;
+
+        // Model check operands first
+        b1 = checkExpressionDD(expr.getOperand1(), model.getReach().copy());
+        try {
+            b2 = checkExpressionDD(expr.getOperand2(), model.getReach().copy());
+        } catch (PrismException e) {
+            JDD.Deref(b1);
+            throw e;
+        }
+        try {
+            result = computeUntilProbs(b1, b2, minMax.isMin1(), minMax.isMin2(), minMax.getCoalition());
+        } catch (PrismException e) {
+            JDD.Deref(b1);
+            JDD.Deref(b2);
+            throw e;
+        }
+
+        // Derefs
+        JDD.Deref(b1);
+        JDD.Deref(b2);
+
+        return result;
+    }
+
+    // ==== Precomputation Methods ====
+
+    // /**
+    //  * <br>[ REFS: <i>result</i>; DEREFS: target, remain ]	 
+    //  * @param remain
+    //  * @param target
+    //  * @return
+    //  */
+    // protected JDDNode prob1(JDDNode remain, JDDNode target, boolean min1, boolean min2)
+    // {
+    //     JDDNode u, v, tmp, tmp1, tmp2;
+    //     long timer;
+    //     int iters = 0;
+    //     boolean u_done = false;
+
+    //     // Start precomputation
+    //     mainLog.println("Starting Prob1...");
+    //     timer = System.currentTimeMillis();
+
+    //     // Greatest fixed point
+    //     u = reach.copy();
+    //     while (!u_done) {
+    //         boolean v_done = false;
+    //         // Least fixed point
+    //         v = JDD.Constant(0);
+    //         while (!v_done) {
+    //             iters++;
+    //             // Find all-to-u, some-to-v
+    //             tmp1 = JDD.SwapVariables(u.copy(), allDDRowVars, allDDColVars);
+    //             tmp1 = JDD.ForAll(JDD.Implies(trans01.copy(), tmp1), allDDColVars);
+    //             tmp2 = JDD.SwapVariables(v.copy(), allDDRowVars, allDDColVars);
+    //             tmp2 = JDD.ThereExists(JDD.And(tmp2, trans01.copy()), allDDColVars);
+    //             tmp = JDD.And(tmp1, tmp2);
+    //             // Exists/forall
+    //             tmp = computeExistsForall(tmp, !min1, !min2);
+    //             // Add/remove target/non-remain
+    //             tmp = JDD.And(remain.copy(), tmp);
+    //             tmp = JDD.Or(target.copy(), tmp);
+    //             // Check termination (inner)
+    //             v_done = (tmp.equals(v));
+    //             JDD.Deref(v);
+    //             v = tmp;
+    //         }
+    //         // Check termination (outer)
+    //         u_done = (v.equals(u));
+    //         JDD.Deref(u);
+    //         u = v;
+    //     }
+    //     // Derefs
+    //     JDD.Deref(remain);
+    //     JDD.Deref(target);
+
+    //     timer = System.currentTimeMillis() - timer;
+    //     mainLog.println("Prob1 took " + iters + " iterations and " + timer / 1000.0 + " seconds.");
+
+    //     return u;
+    // }
+
+    // /**
+    //  * <br>[ REFS: <i>result</i>; DEREFS: target ]
+    //  * @param b
+    //  * @return
+    //  */
+    // protected JDDNode prob0(JDDNode remain, JDDNode target, boolean min1, boolean min2)
+    // {
+    //     JDDNode u, tmp;
+    //     boolean u_done;
+    //     long timer;
+    //     int iters = 0;
+
+    //     // Start precomputation
+    //     mainLog.println("Starting Prob0...");
+    //     timer = System.currentTimeMillis();
+
+    //     if (target.equals(JDD.ZERO)) {
+    //         return reach.copy();
+    //     }
+
+    //     u_done = false;
+    //     u = target.copy();
+    //     while (!u_done) {
+    //         iters++;
+    //         // Find some-to-u
+    //         tmp = JDD.SwapVariables(u.copy(), allDDRowVars, allDDColVars);
+    //         tmp = JDD.ThereExists(JDD.And(tmp, trans01.copy()), allDDColVars);
+    //         // Exists/forall
+    //         tmp = computeExistsForall(tmp, !min1, !min2);
+    //         // Add/remove target/non-remain
+    //         tmp = JDD.And(remain.copy(), tmp);
+    //         tmp = JDD.Or(target.copy(), tmp);
+    //         // Check termination
+    //         u_done = (u.equals(tmp));
+    //         JDD.Deref(u);
+    //         u = tmp;
+    //     }
+    //     JDD.Ref(reach);
+    //     JDD.Ref(target);
+    //     u = JDD.And(JDD.Not(u), JDD.Not(target), reach);
+    //     // Derefs
+    //     JDD.Deref(remain);
+    //     JDD.Deref(target);
+
+    //     timer = System.currentTimeMillis() - timer;
+    //     mainLog.println("Prob0 took " + iters + " iterations and " + timer / 1000.0 + " seconds.");
+
+    //     return u;
+    // }
+
+    // ==== Individual Path Operator Methods ====
     // compute probabilities for next
 
     /**
-     * Compute next-state probabilities.
+     * Compute next-
+     * state probabilities.
      * i.e. compute the probability of being in a state in {@code target} in the next step.
      * @param target Target states
      * @param min1 Min or max probabilities for player 1 (true=min, false=max)
@@ -305,6 +525,232 @@ public class CSGModelChecker extends NonProbModelChecker
         setCoalition(null);
 
         return probs;
+    }
+
+    /**
+    * Compute probabilities for a bounded until operator.
+    * @param b1 Remain in these states
+    * @param b2 Target states
+    * @param k Step bound
+    * @param min1 Min or max probabilities for player 1 (true=min, false=max)
+    * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+    * @param coalition The coalition of players which define player 1
+    */
+    protected StateValues computeBoundedUntilProbs(JDDNode b1, JDDNode b2, int k, boolean min1, boolean min2, Coalition coalition) throws PrismException
+    {
+        JDDNode yes, no, maybe;
+        JDDNode sol;
+        StateValues result = null;
+
+        setCoalition(coalition);
+
+        // Compute trivial yes/no/maybe states
+        if (b2.equals(JDD.ZERO)) {
+            yes = JDD.Constant(0);
+            JDD.Ref(reach);
+            no = reach;
+            maybe = JDD.Constant(0);
+        } else if (b1.equals(JDD.ZERO)) {
+            JDD.Ref(b2);
+            yes = b2;
+            JDD.Ref(reach);
+            JDD.Ref(b2);
+            no = JDD.And(reach, JDD.Not(b2));
+            maybe = JDD.Constant(0);
+        } else {
+            // Yes
+            JDD.Ref(b2);
+            yes = b2;
+            // No
+            JDD.Ref(reach);
+            JDD.Ref(b1);
+            JDD.Ref(b2);
+            no = JDD.And(reach, JDD.Not(JDD.Or(b1, b2)));
+            // Maybe
+            JDD.Ref(reach);
+            JDD.Ref(yes);
+            JDD.Ref(no);
+            maybe = JDD.And(reach, JDD.Not(JDD.Or(yes, no)));
+        }
+
+        // Print out yes/no/maybe
+        mainLog.print("\ntarget=" + JDD.GetNumMintermsString(b2, allDDRowVars.n()));
+        mainLog.print(", yes=" + JDD.GetNumMintermsString(yes, allDDRowVars.n()));
+        mainLog.print(", no=" + JDD.GetNumMintermsString(no, allDDRowVars.n()));
+        mainLog.print(", maybe=" + JDD.GetNumMintermsString(maybe, allDDRowVars.n()) + "\n");
+
+        // If maybe is empty, we have the probabilities already
+        if (maybe.equals(JDD.ZERO)) {
+            JDD.Ref(yes);
+            result = new StateValuesMTBDD(yes, model);
+        }
+        // Otherwise explicitly compute the remaining probabilities
+        else {
+            // Compute probabilities
+            mainLog.println("\nComputing probabilities...");
+            mainLog.println("Engine: " + Prism.getEngineString(engine));
+            sol = computeReachProbsValIter(yes, maybe, k, min1, min2);
+            result = new StateValuesMTBDD(sol, model);
+        }
+
+        // Derefs
+        JDD.Deref(no);
+        JDD.Deref(yes);
+        JDD.Deref(maybe);
+        setCoalition(null);
+
+        return result;
+    }
+
+    /**
+     * Compute probabilities for an (unbounded) until operator (b1 U b2).
+     * @param b1 Remain in these states
+     * @param b2 Target states
+     * @param min1 Min or max probabilities for player 1 (true=min, false=max)
+     * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+     * @param coalition The coalition of players which define player 1
+     */
+    protected StateValues computeUntilProbs(JDDNode b1, JDDNode b2, boolean min1, boolean min2, Coalition coalition) throws PrismException
+    {
+        JDDNode yes, no, maybe;
+        JDDNode sol;
+        StateValues result = null;
+
+        setCoalition(coalition);
+
+        // Compute yes/no/maybe states
+        if (b2.equals(JDD.ZERO)) {
+            yes = JDD.Constant(0);
+            JDD.Ref(reach);
+            no = reach;
+            maybe = JDD.Constant(0);
+        } else if (b1.equals(JDD.ZERO)) {
+            JDD.Ref(b2);
+            yes = b2;
+            JDD.Ref(reach);
+            JDD.Ref(b2);
+            no = JDD.And(reach, JDD.Not(b2));
+            maybe = JDD.Constant(0);
+        } else {
+            // Precomputation
+            long timerPrecomp = System.currentTimeMillis();
+            // if (precomp && prob0) {
+            //     no = prob0(b1.copy(), b2.copy(), min1, min2);
+            // } else {
+            no = JDD.And(reach.copy(), JDD.Not(JDD.Or(b1.copy(), b2.copy())));
+            // }
+            // if (precomp && prob1) {
+            //     yes = prob1(b1.copy(), b2.copy(), min1, min2);
+            // } else {
+            yes = b2.copy();
+            // }
+            maybe = JDD.And(reach.copy(), JDD.Not(JDD.Or(yes.copy(), no.copy())));
+            timerPrecomp = System.currentTimeMillis() - timerPrecomp;
+            mainLog.println("Precomputation took " + timerPrecomp / 1000.0 + " seconds.");
+        }
+
+        // Print out yes/no/maybe
+        mainLog.print("\ntarget=" + JDD.GetNumMintermsString(b2, allDDRowVars.n()));
+        mainLog.print(", yes=" + JDD.GetNumMintermsString(yes, allDDRowVars.n()));
+        mainLog.print(", no=" + JDD.GetNumMintermsString(no, allDDRowVars.n()));
+        mainLog.print(", maybe=" + JDD.GetNumMintermsString(maybe, allDDRowVars.n()) + "\n");
+
+        // If maybe is empty, we have the answer already...
+        if (maybe.equals(JDD.ZERO)) {
+            JDD.Ref(yes);
+            result = new StateValuesMTBDD(yes, model);
+        }
+        // Otherwise explicitly compute the remaining probabilities
+        else {
+            // Compute probabilities
+            mainLog.println("\nComputing probabilities...");
+            mainLog.println("Engine: " + Prism.getEngineString(engine));
+            try {
+                sol = computeReachProbsValIter(yes, maybe, -1, min1, min2);
+                result = new StateValuesMTBDD(sol, model);
+            } catch (PrismException e) {
+                JDD.Deref(no);
+                JDD.Deref(yes);
+                JDD.Deref(maybe);
+                setCoalition(null);
+                throw e;
+            }
+        }
+
+        // Derefs
+        JDD.Deref(no);
+        JDD.Deref(yes);
+        JDD.Deref(maybe);
+        setCoalition(null);
+
+        return result;
+    }
+
+    /**
+     * Compute probabilities for an (unbounded) until operator using value iteration.
+     */
+    protected JDDNode computeReachProbsValIter(JDDNode yes, JDDNode maybe, int k, boolean min1, boolean min2) throws PrismException
+    {
+        JDDNode sol, tmp, tr;
+        long timer;
+        int iters;
+        boolean done = false;
+
+        // Start value iteration
+        mainLog.println("Starting value iteration...");
+        timer = System.currentTimeMillis();
+
+        // Prepare DDs for transition function
+        tr = JDD.Times(trans.copy(), maybe.copy());
+
+        // Value iteration loop
+        sol = yes.copy();
+        iters = 0;
+        while (!done) {
+            tmp = sol.copy();
+            // Matrix multiply: trans * target
+            sol = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol, allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
+            // Max (P1) and min (P2)
+            sol = val(sol, min1, min2);
+            // Yes states
+            sol = JDD.Max(sol, yes.copy());
+            // Check convergence
+            done = JDD.EqualSupNorm(sol, tmp, termCritParam);
+            JDD.Deref(tmp);
+            iters++;
+            if (iters == maxIters) {
+                break;
+            } else if (iters == k) {
+                done = true;
+            }
+        }
+
+        if (done == true) {
+            timer = System.currentTimeMillis() - timer;
+            mainLog.println("Value iteration converged after " + iters + " iterations and " + timer / 1000.0 + " seconds.");
+        }
+
+        // Strategy synthesis
+        /*if (done == true && genStrat) {
+        	tmp = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol.copy(), allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
+        	tmp = JDD.Apply(JDD.EQUALS, tmp, sol.copy());
+        	JDDVars newAllNondetVars = new JDDVars();
+        	for (int v = 0; v < allDDNondetVars.n(); v++) {
+        		newAllNondetVars.addVar(model.getModelVariables().allocateVariable("newact" + v));
+        	}
+        	JDDNode strat = JDD.SwapVariables(tmp, allDDNondetVars, newAllNondetVars);
+        	newAllNondetVars.derefAll();
+        }*/
+
+        if (!done) {
+            JDD.Deref(tr);
+            JDD.Deref(sol);
+            throw new PrismException("Could not converge after " + iters + " iterations.\nConsider increasing the maximum number of iterations");
+        }
+
+        JDD.Deref(tr);
+
+        return sol;
     }
 
     /**
@@ -342,7 +788,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // Uses Regret Matching+ Algorithm
 
-        System.out.println("Computing minimax values using Regret Matching+ ...");
+        System.out.print("Using Regret Matching+: ");
 
         JDDNode tmp = JDD.SumAbstract(model.getTrans().copy(), allDDColVars);
         JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
@@ -355,7 +801,10 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode regret_mini = JDD.Constant(0);
 
         boolean done = false;
-        while (!done) {
+        int maxIter = 100000; // can be parameterised later
+        int iters = 0;
+        while (!done && iters < maxIter) {
+            if (iters % 1000 == 0) System.out.print(".");
             JDDNode util_maxi = JDD.MatrixMultiply(Z.copy(), strategy_mini.copy(), miniVars, JDD.CMU);
             JDDNode util_mini = JDD.Times(JDD.Constant(-1), JDD.MatrixMultiply(Z.copy(), strategy_maxi.copy(), maxiVars, JDD.CMU));
 
@@ -374,10 +823,12 @@ public class CSGModelChecker extends NonProbModelChecker
             strategy_maxi = JDD.ITE(JDD.GreaterThan(regret_sum_maxi.copy(), 0.0), JDD.Apply(JDD.DIVIDE, regret_maxi.copy(), regret_sum_maxi), strategy_maxi);
             strategy_mini = JDD.ITE(JDD.GreaterThan(regret_sum_mini.copy(), 0.0), JDD.Apply(JDD.DIVIDE, regret_mini.copy(), regret_sum_mini), strategy_mini);
 
-            done = JDD.EqualSupNorm(prev_strategy_maxi, strategy_maxi, termCritParam) && JDD.EqualSupNorm(prev_strategy_mini, strategy_mini, termCritParam);
+            done = JDD.EqualSupNorm(prev_strategy_maxi, strategy_maxi, 1e-5) && JDD.EqualSupNorm(prev_strategy_mini, strategy_mini, 1e-5);
             JDD.Deref(prev_strategy_maxi);
             JDD.Deref(prev_strategy_mini);
+            iters++;
         }
+        System.out.println("");
 
         JDD.Deref(avail_maxi);
         JDD.Deref(avail_mini);
@@ -424,5 +875,31 @@ public class CSGModelChecker extends NonProbModelChecker
             }
         }
     }
+
+    /**
+     * Perform the exists/forall over actions for a state-action set
+     * (if exists1 is true, exists for player 1 and forall for player 2; otherwise reverse)
+     * <br>[ REFS: <i>result</i>; DEREFS: set ]
+     */
+    // protected JDDNode computeExistsForall(JDDNode set, boolean exists1, boolean exists2)
+    // {
+    // 	// Exists/forall for player 1
+    // 	JDDNode res1 = JDD.And(set.copy(), ddc1.copy());
+    // 	if (exists1) {
+    // 		res1 = JDD.ThereExists(res1, allDDNondetVars);
+    // 	} else {
+    // 		res1 = JDD.ForAll(JDD.Or(res1, nondetMask.copy()), allDDNondetVars);
+    // 	}
+    // 	// Exists/forall for player 2
+    // 	JDDNode res2 = JDD.And(set.copy(), ddc2.copy());
+    // 	if (exists2) {
+    // 		res2 = JDD.ThereExists(res2, allDDNondetVars);
+    // 	} else {
+    // 		res2 = JDD.ForAll(JDD.Or(res2, nondetMask.copy()), allDDNondetVars);
+    // 	}
+    // 	// Combine/return
+    // 	JDD.Deref(set);
+    // 	return JDD.Or(res1, res2);
+    // }
 
 }
