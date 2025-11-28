@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
+import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
 import networkx as nx
 from networkx.algorithms import isomorphism
-from csgTests.tests_def import Test, tests
+from csgTests.tests_def import (
+    FileComparisonCheck,
+    RegexCheck,
+    Test,
+    tests,
+)
 
 # also requires pygraphviz for DOT file reading
 
@@ -47,10 +54,11 @@ def compare_dot_files(
         return False, msg
 
 
-def run_test(test: Test, test_num: int) -> bool:
+def run_test(test: Test, test_num: int, group_name: str) -> bool:
     """Run a single test and return True if it passes, False otherwise."""
     test_name = test.name or f"Test {test_num}"
     print(f"\n{'=' * 60}")
+    print(f"Group: {group_name}")
     print(f"Running: {test_name}")
     print(f"Command: {test.command}")
     print(f"{'=' * 60}")
@@ -65,12 +73,13 @@ def run_test(test: Test, test_num: int) -> bool:
             timeout=60,  # 60 second timeout
         )
 
+        stdout = result.stdout or ""
+        stderr = result.stderr or ""
+
         # Check for warnings in stdout
-        if result.stdout:
+        if stdout:
             warning_lines = [
-                line
-                for line in result.stdout.splitlines()
-                if line.startswith("Warning:")
+                line for line in stdout.splitlines() if line.startswith("Warning:")
             ]
             if warning_lines:
                 print("\n⚠️  Warnings detected:")
@@ -80,120 +89,122 @@ def run_test(test: Test, test_num: int) -> bool:
         # Check if command succeeded
         if result.returncode != 0:
             print(f"❌ FAILED: Command exited with code {result.returncode}")
-            if result.stderr:
-                print(f"\nStderr:\n{result.stderr}")
-            if result.stdout:
-                print(f"\nStdout:\n{result.stdout}")
+            if stderr:
+                print(f"\nStderr:\n{stderr}")
+            if stdout:
+                print(f"\nStdout:\n{stdout}")
             return False
 
-        # Compare output files if specified
-        if test.compare_file:
-            generated_file, expected_file = test.compare_file
+        if not test.checks:
+            print("✅ PASSED: Command succeeded (no checks)")
+            return True
 
-            # Check if both files exist
-            if not Path(generated_file).exists():
-                print(f"❌ FAILED: Generated file '{generated_file}' not found")
-                return False
+        for check in test.checks:
+            if isinstance(check, FileComparisonCheck):
+                generated_file = check.generated_file
+                expected_file = check.expected_file
 
-            if not Path(expected_file).exists():
-                print(
-                    f"⚠️  WARNING: Expected file '{expected_file}' not found, skipping comparison"
-                )
-                print("✅ PASSED (command succeeded, but no comparison made)")
-                return True
+                if not Path(generated_file).exists():
+                    print(f"❌ FAILED: Generated file '{generated_file}' not found")
+                    return False
 
-            # Check if files are DOT files (graph format)
-            is_dot_file = generated_file.endswith(".dot") and expected_file.endswith(
-                ".dot"
-            )
+                if not Path(expected_file).exists():
+                    print(
+                        f"⚠️  WARNING: Expected file '{expected_file}' not found, skipping comparison"
+                    )
+                    print(
+                        "✅ PASSED (command succeeded, but no comparison made for this check)"
+                    )
+                    continue
 
-            if is_dot_file:
-                print("Performing graph isomorphism comparison for DOT files...")
-                # Use graph isomorphism comparison for DOT files
-                is_match, message = compare_dot_files(generated_file, expected_file)
+                is_dot_file = generated_file.endswith(
+                    ".dot"
+                ) and expected_file.endswith(".dot")
 
-                if is_match is None:
-                    # Fall back to text comparison if graph comparison failed
-                    print(f"⚠️  {message}")
-                    print("Falling back to text comparison...")
-                    is_dot_file = False  # Fall through to text comparison
-                elif is_match:
-                    print(f"✅ PASSED: {message}")
-                    return True
-                else:
-                    if UPDATE_DOT_FILES:
+                if is_dot_file:
+                    print(
+                        f"Performing graph isomorphism comparison for DOT files: {generated_file} vs {expected_file}"
+                    )
+                    is_match, message = compare_dot_files(generated_file, expected_file)
+
+                    if is_match is None:
                         print(f"⚠️  {message}")
-                        print(f"📝 Updating expected file: {expected_file}")
-                        import shutil
-
-                        shutil.copy2(generated_file, expected_file)
-                        print("✅ UPDATED: Expected file has been updated")
-                        return True
+                        print("Falling back to text comparison...")
+                        is_dot_file = False
+                    elif is_match:
+                        print(f"✅ PASSED: {message}")
+                        continue
                     else:
-                        print(f"❌ FAILED: {message}")
+                        if UPDATE_DOT_FILES:
+                            print(f"⚠️  {message}")
+                            print(f"📝 Updating expected file: {expected_file}")
+                            import shutil
+
+                            shutil.copy2(generated_file, expected_file)
+                            print("✅ UPDATED: Expected file has been updated")
+                            continue
+                        else:
+                            print(f"❌ FAILED: {message}")
+                            return False
+
+                if not is_dot_file:
+                    assert False, "Non-DOT file comparison not implemented"
+
+            elif isinstance(check, RegexCheck):
+                source = check.source or "stdout"
+                if source != "stdout":
+                    print(
+                        f"❌ FAILED: RegexCheck source '{source}' not supported (stdout only for now)"
+                    )
+                    return False
+
+                pattern = re.compile(check.pattern, re.MULTILINE)
+                matches = list(pattern.finditer(stdout))
+
+                if len(matches) != 1:
+                    print(
+                        f"❌ FAILED: Expected exactly one match for pattern '{check.pattern}', found {len(matches)}"
+                    )
+                    if stdout:
+                        print(f"\nStdout:\n{stdout}")
+                    return False
+
+                match = matches[0]
+                groups = list(match.groups())
+                expected_groups = check.matching_groups
+
+                if len(groups) != len(expected_groups):
+                    print(
+                        "❌ FAILED: Regex capturing groups count mismatch. "
+                        f"Expected {len(expected_groups)}, got {len(groups)}"
+                    )
+                    print(f"  Pattern: {check.pattern}")
+                    print(f"  Match : {groups}")
+                    return False
+
+                for idx, (actual, expected) in enumerate(
+                    zip(groups, expected_groups),
+                    start=1,
+                ):
+                    if actual != expected:
+                        print(
+                            f"❌ FAILED: Regex group {idx} mismatch. Expected '{expected}', got '{actual}'"
+                        )
+                        print(f"  Pattern: {check.pattern}")
+                        print(f"  Match  : {groups}")
                         return False
 
-            # Text comparison (for non-DOT files or fallback)
+                print(
+                    "✅ PASSED: Regex groups matched -> "
+                    + ", ".join(f"{i + 1}:'{val}'" for i, val in enumerate(groups))
+                )
+
             else:
-                print("Performing text comparison...")
-                with open(generated_file, "r") as f:
-                    generated_content = f.read()
+                print(f"❌ FAILED: Unknown check type: {check}")
+                return False
 
-                with open(expected_file, "r") as f:
-                    expected_content = f.read()
-
-                if generated_content == expected_content:
-                    print("✅ PASSED: Output matches expected file")
-                    return True
-                else:
-                    if UPDATE_DOT_FILES:
-                        print("⚠️  Output differs from expected file")
-                        print(f"📝 Updating expected file: {expected_file}")
-                        import shutil
-
-                        shutil.copy2(generated_file, expected_file)
-                        print("✅ UPDATED: Expected file has been updated")
-                        return True
-
-                    print("❌ FAILED: Output differs from expected file")
-                    print(f"\nExpected file: {expected_file}")
-                    print(f"Generated file: {generated_file}")
-
-                    # Show diff summary
-                    generated_lines = generated_content.splitlines()
-                    expected_lines = expected_content.splitlines()
-                    print(f"\nLines in generated: {len(generated_lines)}")
-                    print(f"Lines in expected: {len(expected_lines)}")
-
-                    # Print first differing line
-                    for idx, (g_line, e_line) in enumerate(
-                        zip(generated_lines, expected_lines), start=1
-                    ):
-                        if g_line != e_line:
-                            print(f"\nFirst difference at line {idx}:")
-                            print(f"Expected: {e_line}")
-                            print(f"Generated: {g_line}")
-                            break
-                    else:
-                        # Length differs but common prefix identical
-                        if len(generated_lines) != len(expected_lines):
-                            prefix_len = min(len(generated_lines), len(expected_lines))
-                            print(
-                                f"\nFiles differ in length after {prefix_len} identical line(s)."
-                            )
-                            if len(expected_lines) > len(generated_lines):
-                                print(
-                                    f"Extra expected line {prefix_len + 1}: {expected_lines[prefix_len]}"
-                                )
-                            else:
-                                print(
-                                    f"Extra generated line {prefix_len + 1}: {generated_lines[prefix_len]}"
-                                )
-
-                    return False
-        else:
-            print("✅ PASSED: Command succeeded (no file comparison)")
-            return True
+        print("✅ PASSED: All checks succeeded")
+        return True
 
     except subprocess.TimeoutExpired:
         print("❌ FAILED: Command timed out after 60 seconds")
@@ -205,39 +216,121 @@ def run_test(test: Test, test_num: int) -> bool:
     assert False, "Unreachable code reached"
 
 
-UPDATE_DOT_FILES = False  # Set to True to update expected DOT files with generated ones
+UPDATE_DOT_FILES = False  # Overridden by CLI flag when provided
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Run CSG regression tests",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    parser.add_argument(
+        "--update",
+        action="store_true",
+        help="Update expected files when DOT comparisons differ",
+    )
+    parser.add_argument(
+        "-l",
+        "--level",
+        type=int,
+        default=3,
+        metavar="LEVEL",
+        help="Maximum test level to execute",
+    )
+    parser.add_argument(
+        "-g",
+        "--group",
+        action="append",
+        nargs="+",
+        dest="groups",
+        help="Test group(s) to run; may be provided multiple times",
+    )
+    return parser.parse_args()
+
+
+def flatten_groups(raw_groups: list[list[str]] | None) -> list[str]:
+    if not raw_groups:
+        return []
+    seen: set[str] = set()
+    ordered: list[str] = []
+    for group_list in raw_groups:
+        for group_name in group_list:
+            if group_name not in seen:
+                ordered.append(group_name)
+                seen.add(group_name)
+    return ordered
+
+
+def filter_tests_by_level(tests_in_group: list[Test], max_level: int) -> list[Test]:
+    return [test for test in tests_in_group if test.level <= max_level]
+
+
+def collect_tests(
+    selected_groups: list[str],
+    max_level: int,
+) -> list[tuple[str, Test]]:
+    collected: list[tuple[str, Test]] = []
+    groups_to_run: list[str]
+
+    if selected_groups:
+        groups_to_run = selected_groups
+    else:
+        groups_to_run = list(tests.keys())
+
+    for group_name in groups_to_run:
+        group_tests = tests.get(group_name)
+        if group_tests is None:
+            print(f"⚠️  WARNING: Unknown test group '{group_name}', skipping")
+            continue
+
+        for test in filter_tests_by_level(group_tests, max_level):
+            collected.append((group_name, test))
+
+    return collected
 
 
 def main():
     """Run all tests and report results."""
+    global UPDATE_DOT_FILES
+
+    args = parse_args()
+    UPDATE_DOT_FILES = args.update
+
     if UPDATE_DOT_FILES:
         print(
             "⚠️  UPDATE MODE ENABLED: Expected DOT files will be updated with generated ones."
         )
         input("Press Enter to continue...")
 
+    selected_groups = flatten_groups(args.groups)
+    tests_to_run = collect_tests(selected_groups, args.level)
+
+    if not tests_to_run:
+        print("No tests to run. Check group names or level filter.")
+        return 1
+
     for cmd in pre_test_commands:
         print(f"Running pre-test command: {cmd}")
         subprocess.run(cmd, shell=True)
 
-    print(f"Running {len(tests)} test(s)...")
+    print(f"Running {len(tests_to_run)} test(s)...")
 
     passed = 0
     failed = 0
     failed_tests = []
 
-    for i, test in enumerate(tests, 1):
-        if run_test(test, i):
+    for i, (group_name, test) in enumerate(tests_to_run, 1):
+        if run_test(test, i, group_name):
             passed += 1
         else:
             failed += 1
-            failed_tests.append(test.name or f"Test {i}")
+            failed_tests.append(f"{group_name} :: {test.name or f'Test {i}'}")
 
     # Print summary
     print(f"\n{'=' * 60}")
     print("TEST SUMMARY")
     print(f"{'=' * 60}")
-    print(f"Total tests: {len(tests)}")
+    print(f"Total tests run: {len(tests_to_run)}")
     print(f"Passed: {passed} ✅")
     print(f"Failed: {failed} ❌")
 
@@ -248,13 +341,12 @@ def main():
 
     print(f"{'=' * 60}\n")
 
-    # Exit with error code if any tests failed
-    sys.exit(0 if failed == 0 else 1)
-
     for cmd in post_test_commands:
         print(f"Running post-test command: {cmd}")
         subprocess.run(cmd, shell=True)
 
+    return 0 if failed == 0 else 1
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
