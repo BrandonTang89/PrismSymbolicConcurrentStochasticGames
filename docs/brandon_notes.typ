@@ -63,6 +63,7 @@
 
 == Todo
 - Deal with regret matching convergence issues
+  - Use discounted RM
 - Until pre-computation optimisation
 - Strategy synthesis
 - Brenchmarks and Evaluation
