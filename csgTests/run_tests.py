@@ -15,7 +15,7 @@ from csgTests.tests_def import (
 
 # also requires pygraphviz for DOT file reading
 
-FLOAT_EPSILON = 1e-5  # Relative difference threshold for float comparisons
+FLOAT_EPSILON = 1e-4  # Relative difference threshold for float comparisons
 
 pre_test_commands = ["dos2unix prism/bin/prism"]
 

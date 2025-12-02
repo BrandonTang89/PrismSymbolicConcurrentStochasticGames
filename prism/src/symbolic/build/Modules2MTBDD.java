@@ -981,7 +981,10 @@ public class Modules2MTBDD
 					deadlock_p = JDD.Apply(JDD.TIMES, deadlock_p, JDD.Not(available.get(actionIdx))); // consume available[actionIdx]
 				}
 			}
+			System.out.println("Player " + p + " deadlock states: " + JDD.GetNumMinterms(deadlock_p, allDDRowVars.n()));
+			System.out.println("Player " + p + " module transitions: " + JDD.GetNumMinterms(playerModuleDDs[p], allDDRowVars.n() + allDDColVars.n() + playerActionVars[p].n()));
 			JDDNode idleTransition = JDD.Times(translateAction(0, p), deadlock_p, playerModuleIdentitiesDD[p]); // consume identity, deadlock_p
+			System.out.println("Player " + p + " idle transitions: " + JDD.GetNumMinterms(idleTransition, allDDRowVars.n() + allDDColVars.n() + playerActionVars[p].n()));
 			trans = JDD.Apply(JDD.TIMES, trans, JDD.Apply(JDD.PLUS, playerModuleDDs[p], idleTransition)); // consume playerModuleDDs[p], idleTransition
 		}
 	}

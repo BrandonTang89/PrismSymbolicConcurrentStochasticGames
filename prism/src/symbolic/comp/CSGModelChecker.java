@@ -800,11 +800,17 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode regret_maxi = JDD.Constant(0);
         JDDNode regret_mini = JDD.Constant(0);
 
+        JDDNode ave_strategy_maxi = strategy_maxi.copy();
+        JDDNode ave_strategy_mini = strategy_mini.copy();
+
         boolean done = false;
         int maxIter = 100000; // can be parameterised later
         int iters = 0;
+
+        JDDNode result = JDD.Constant(0);
         while (!done && iters < maxIter) {
-            if (iters % 1000 == 0) System.out.print(".");
+            if (iters % 1000 == 0)
+                System.out.print(".");
             JDDNode util_maxi = JDD.MatrixMultiply(Z.copy(), strategy_mini.copy(), miniVars, JDD.CMU);
             JDDNode util_mini = JDD.Times(JDD.Constant(-1), JDD.MatrixMultiply(Z.copy(), strategy_maxi.copy(), maxiVars, JDD.CMU));
 
@@ -817,16 +823,21 @@ public class CSGModelChecker extends NonProbModelChecker
             JDDNode regret_sum_maxi = JDD.SumAbstract(regret_maxi.copy(), maxiVars);
             JDDNode regret_sum_mini = JDD.SumAbstract(regret_mini.copy(), miniVars);
 
-            JDDNode prev_strategy_maxi = strategy_maxi.copy();
-            JDDNode prev_strategy_mini = strategy_mini.copy();
-
             strategy_maxi = JDD.ITE(JDD.GreaterThan(regret_sum_maxi.copy(), 0.0), JDD.Apply(JDD.DIVIDE, regret_maxi.copy(), regret_sum_maxi), strategy_maxi);
             strategy_mini = JDD.ITE(JDD.GreaterThan(regret_sum_mini.copy(), 0.0), JDD.Apply(JDD.DIVIDE, regret_mini.copy(), regret_sum_mini), strategy_mini);
 
-            done = JDD.EqualSupNorm(prev_strategy_maxi, strategy_maxi, 1e-5) && JDD.EqualSupNorm(prev_strategy_mini, strategy_mini, 1e-5);
-            JDD.Deref(prev_strategy_maxi);
-            JDD.Deref(prev_strategy_mini);
             iters++;
+
+            ave_strategy_maxi = JDD.Plus(JDD.Apply(JDD.DIVIDE, strategy_maxi.copy(), JDD.Constant(iters + 1)),
+                    JDD.Times(ave_strategy_maxi, JDD.Constant((double) iters / (iters + 1))));
+            ave_strategy_mini = JDD.Plus(JDD.Apply(JDD.DIVIDE, strategy_mini.copy(), JDD.Constant(iters + 1)),
+                    JDD.Times(ave_strategy_mini, JDD.Constant((double) iters / (iters + 1))));
+
+            JDDNode prev_result = result;
+            result = JDD.MatrixMultiply(ave_strategy_maxi.copy(), JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars, JDD.CMU);
+            done = JDD.EqualSupNorm(result, prev_result, 1e-9);
+
+            JDD.Deref(prev_result);
         }
         System.out.println("");
 
@@ -834,8 +845,10 @@ public class CSGModelChecker extends NonProbModelChecker
         JDD.Deref(avail_mini);
         JDD.Deref(regret_maxi);
         JDD.Deref(regret_mini);
-
-        JDDNode result = JDD.MatrixMultiply(strategy_maxi, JDD.MatrixMultiply(Z.copy(), strategy_mini, miniVars, JDD.CMU), maxiVars, JDD.CMU);
+        JDD.Deref(strategy_maxi);
+        JDD.Deref(strategy_mini);
+        JDD.Deref(ave_strategy_maxi);
+        JDD.Deref(ave_strategy_mini);
         JDD.Deref(Z);
 
         return result;

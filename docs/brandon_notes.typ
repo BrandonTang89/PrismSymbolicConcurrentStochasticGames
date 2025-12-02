@@ -447,7 +447,7 @@ Now we compute the utility for each player.
 
 $
   u^((t))_A: Act_A -> S -> RR = & MVMult(Z, x_B^((t-1)), Act_B) \
-  u^((t))_B: Act_B -> S -> RR = & - MVMult(Z, x_A^(t-1), Act_A)
+  u^((t))_B: Act_B -> S -> RR = & - MVMult(Z, x_A^((t-1)), Act_A)
 $
 
 _The utility represents the expected payoff for each action given the opponent's strategy, where a player is not able to play an action, the utility for that action is 0. Note that these utilities are not invariant to translation and scaling independently because we must preserve the zero-sum nature of the game._
@@ -464,12 +464,17 @@ $
 $
 _The instanteous regret for an action is the difference between the utility of that action and the expected utility given the player's previous strategy. I.e. we have more positive regret for actions that would have been better to play. The regret we have for actions that we cannot play is always 0, thus we use $Avail_p$ as the identity mask._
 
-And we repeat this for a number of iterations until convergence.
+The output of the algorithm after $T$ iterations is the average strategy for each player:
+
+$ overline(x)_p^T = Constant(1/T) times sum_(t=1)^T x_p^((t)) $
+
+We can compute this iteratively as
+$  overline(x)_p^T = Constant(1/T) times x_p^((T)) + Constant((T-1)/T) times overline(x)_p^((T-1)) $
 
 At which point we can compute the final value as
-$ val(Z, Act_A, Act_B)^T = MVMult(x_A^((T)), MVMult(Z, x_B^((T)), Act_B), Act_A) $
+$ val(Z, Act_A, Act_B)^T = MVMult(overline(x)_A^((T)), MVMult(Z, overline(x)_B^((T)), Act_B), Act_A) $
 
-This can be checked via
+We can check for convergence via:
 
 $ "SupNorm"(val(Z, Act_A, Act_B)^T, val(Z, Act_A, Act_B)^(T-1)) < epsilon $
 Where $"SupNorm"$ takes the maximum of the relative difference between the 2 ADDs in a point-wise manner over $S$.
