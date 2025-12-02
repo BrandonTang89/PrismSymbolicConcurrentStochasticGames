@@ -786,9 +786,9 @@ public class CSGModelChecker extends NonProbModelChecker
             return result;
         }
 
-        // Uses Regret Matching+ Algorithm
+        // Uses Discounted Regret Matching Algorithm
 
-        System.out.print("Using Regret Matching+: ");
+        System.out.print("Using Regret Matching: ");
 
         JDDNode tmp = JDD.SumAbstract(model.getTrans().copy(), allDDColVars);
         JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
@@ -809,13 +809,20 @@ public class CSGModelChecker extends NonProbModelChecker
         boolean done = false;
         int maxIter = 100000; // can be parameterised later
         int iters = 0;
-        double threshold = 1e-6;
+        double threshold = 4e-4;
+
+        double alpha = 1.5;
+        double beta = 0.0;
+        double gamma = 2.0;
+
+        double averaging_factor = 0.0;
 
         JDDNode result = JDD.Constant(0);
         JDDNode finishedResult = JDD.Constant(0);
         while (!done && iters < maxIter) {
             if (iters % 1000 == 0)
                 System.out.print(".");
+            iters++;
 
             JDDNode util_maxi = JDD.Times(JDD.MatrixMultiply(Z.copy(), strategy_mini.copy(), miniVars, JDD.CMU), avail_maxi.copy());
             JDDNode util_mini = JDD.Times(JDD.Constant(-1), JDD.MatrixMultiply(Z.copy(), strategy_maxi.copy(), maxiVars, JDD.CMU), avail_mini.copy());
@@ -823,23 +830,47 @@ public class CSGModelChecker extends NonProbModelChecker
             JDDNode current_payoff_maxi = JDD.Times(JDD.MatrixMultiply(strategy_maxi.copy(), util_maxi.copy(), maxiVars, JDD.CMU), avail_maxi.copy());
             JDDNode current_payoff_mini = JDD.Times(JDD.MatrixMultiply(strategy_mini.copy(), util_mini.copy(), miniVars, JDD.CMU), avail_mini.copy());
 
-            regret_maxi = JDD.Max(JDD.Constant(0), JDD.Apply(JDD.PLUS, regret_maxi, JDD.Apply(JDD.MINUS, util_maxi, current_payoff_maxi)));
-            regret_mini = JDD.Max(JDD.Constant(0), JDD.Apply(JDD.PLUS, regret_mini, JDD.Apply(JDD.MINUS, util_mini, current_payoff_mini)));
+            JDDNode instant_regret_maxi = JDD.Apply(JDD.MINUS, util_maxi, current_payoff_maxi);
+            JDDNode instant_regret_mini = JDD.Apply(JDD.MINUS, util_mini, current_payoff_mini);
 
-            JDDNode regret_sum_maxi = JDD.SumAbstract(regret_maxi.copy(), maxiVars);
-            JDDNode regret_sum_mini = JDD.SumAbstract(regret_mini.copy(), miniVars);
+            // Discount the previous cummulative regret
+            double alpha_weight = Math.pow((double) iters, alpha);
+            double beta_weight = Math.pow((double) iters, beta);
+            JDDNode regret_maxi_disc = JDD.ITE(JDD.GreaterThan(regret_maxi.copy(), 0.0),
+                    JDD.Apply(JDD.TIMES, regret_maxi.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
+                    JDD.Apply(JDD.TIMES, regret_maxi.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
+            JDDNode regret_mini_disc = JDD.ITE(JDD.GreaterThan(regret_mini.copy(), 0.0),
+                    JDD.Apply(JDD.TIMES, regret_mini.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
+                    JDD.Apply(JDD.TIMES, regret_mini.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
+            JDD.Deref(regret_maxi);
+            JDD.Deref(regret_mini);
+
+            // Add instant regret
+            regret_maxi = JDD.Apply(JDD.PLUS, regret_maxi_disc, instant_regret_maxi);
+            regret_mini = JDD.Apply(JDD.PLUS, regret_mini_disc, instant_regret_mini);
+
+            // Compute new strategies based on positive part
+            JDDNode positive_regret_maxi = JDD.Max(JDD.Constant(0), regret_maxi.copy());
+            JDDNode positive_regret_mini = JDD.Max(JDD.Constant(0), regret_mini.copy());
+            JDDNode regret_sum_maxi = JDD.SumAbstract(positive_regret_maxi.copy(), maxiVars);
+            JDDNode regret_sum_mini = JDD.SumAbstract(positive_regret_mini.copy(), miniVars);
 
             JDD.Deref(strategy_maxi);
             JDD.Deref(strategy_mini);
-            strategy_maxi = JDD.ITE(JDD.GreaterThan(regret_sum_maxi.copy(), 0.0), JDD.Apply(JDD.DIVIDE, regret_maxi.copy(), regret_sum_maxi),
+            strategy_maxi = JDD.ITE(JDD.GreaterThan(regret_sum_maxi.copy(), 0.0), JDD.Apply(JDD.DIVIDE, positive_regret_maxi.copy(), regret_sum_maxi),
                     uniform_maxi.copy());
-            strategy_mini = JDD.ITE(JDD.GreaterThan(regret_sum_mini.copy(), 0.0), JDD.Apply(JDD.DIVIDE, regret_mini.copy(), regret_sum_mini),
+            strategy_mini = JDD.ITE(JDD.GreaterThan(regret_sum_mini.copy(), 0.0), JDD.Apply(JDD.DIVIDE, positive_regret_mini.copy(), regret_sum_mini),
                     uniform_mini.copy());
+            JDD.Deref(positive_regret_maxi);
+            JDD.Deref(positive_regret_mini);
 
-            iters++;
-
-            ave_strategy_maxi = JDD.Plus(strategy_maxi.copy(), JDD.Times(ave_strategy_maxi, JDD.Constant(iters)));
-            ave_strategy_mini = JDD.Plus(strategy_mini.copy(), JDD.Times(ave_strategy_mini, JDD.Constant(iters)));
+            // Update average strategy
+            double new_weight = Math.pow((double) (iters + 1), gamma);
+            ave_strategy_maxi = JDD.Plus(JDD.Times(strategy_maxi.copy(), JDD.Constant(new_weight)),
+                    JDD.Times(ave_strategy_maxi, JDD.Constant(averaging_factor)));
+            ave_strategy_mini = JDD.Plus(JDD.Times(strategy_mini.copy(), JDD.Constant(new_weight)),
+                    JDD.Times(ave_strategy_mini, JDD.Constant(averaging_factor)));
+            averaging_factor += new_weight;
 
             // normalise the average strategies
             JDDNode sum_ave_maxi = JDD.SumAbstract(ave_strategy_maxi.copy(), maxiVars);
@@ -847,43 +878,45 @@ public class CSGModelChecker extends NonProbModelChecker
             ave_strategy_maxi = JDD.Apply(JDD.DIVIDE, ave_strategy_maxi, sum_ave_maxi);
             ave_strategy_mini = JDD.Apply(JDD.DIVIDE, ave_strategy_mini, sum_ave_mini);
 
-            JDDNode upperBound = JDD.MaxAbstract(JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars);
+            if (iters % 1000 == 1) {
+                // check convergence
 
-            JDDNode mini_ave_util = JDD.MatrixMultiply(Z.copy(), ave_strategy_maxi.copy(), maxiVars, JDD.CMU);
-            JDDNode mini_ave_util_masked = JDD.Plus(JDD.Not(avail_mini.copy()), mini_ave_util);
-            JDDNode lowerBound = JDD.Times(JDD.MaxAbstract(avail_mini.copy(), miniVars), JDD.MinAbstract(mini_ave_util_masked.copy(), miniVars));
-            JDD.Deref(mini_ave_util_masked);
+                JDDNode upperBound = JDD.MaxAbstract(JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars);
+                JDDNode mini_ave_util = JDD.MatrixMultiply(Z.copy(), ave_strategy_maxi.copy(), maxiVars, JDD.CMU);
+                JDDNode mini_ave_util_masked = JDD.Plus(JDD.Not(avail_mini.copy()), mini_ave_util);
+                JDDNode lowerBound = JDD.Times(JDD.MaxAbstract(avail_mini.copy(), miniVars), JDD.MinAbstract(mini_ave_util_masked.copy(), miniVars));
+                JDD.Deref(mini_ave_util_masked);
 
-            JDDNode diff = JDD.Apply(JDD.MINUS, upperBound, lowerBound);
-            // if (iters % 1000 == 1) {
-            //     System.out.println("Max diff : " + JDD.FindMax(diff));
-            //     JDD.PrintTerminals(ave_strategy_mini);
-            //     JDD.PrintTerminals(ave_strategy_maxi);
-            // }
+                JDDNode diff = JDD.Apply(JDD.MINUS, upperBound, lowerBound);
+                System.out.println("Max diff : " + JDD.FindMax(diff));
+                JDD.PrintTerminals(ave_strategy_mini);
+                JDD.PrintTerminals(ave_strategy_maxi);
 
-            JDD.Deref(result);
-            result = JDD.MatrixMultiply(ave_strategy_maxi.copy(), JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars, JDD.CMU);
-            done = JDD.FindMax(diff) < threshold;
+                JDD.Deref(result);
+                result = JDD.MatrixMultiply(ave_strategy_maxi.copy(), JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars,
+                        JDD.CMU);
+                done = JDD.FindMax(diff) < threshold;
 
-            if (!done) {
-                JDDNode finishedStates = JDD.LessThanEquals(diff.copy(), threshold);
+                if (!done) {
+                    JDDNode finishedStates = JDD.LessThanEquals(diff.copy(), threshold);
 
-                if (JDD.GetNumPaths(finishedStates) > 0) {
-                    finishedResult = JDD.Plus(finishedResult, JDD.Times(result.copy(), finishedStates.copy()));
-                    uniform_maxi = JDD.Times(uniform_maxi, JDD.Not(finishedStates.copy()));
-                    uniform_mini = JDD.Times(uniform_mini, JDD.Not(finishedStates.copy()));
-                    avail_maxi = JDD.Times(avail_maxi, JDD.Not(finishedStates.copy()));
-                    avail_mini = JDD.Times(avail_mini, JDD.Not(finishedStates.copy()));
-                    regret_maxi = JDD.Times(regret_maxi, JDD.Not(finishedStates.copy()));
-                    regret_mini = JDD.Times(regret_mini, JDD.Not(finishedStates.copy()));
-                    strategy_maxi = JDD.Times(strategy_maxi, JDD.Not(finishedStates.copy()));
-                    strategy_mini = JDD.Times(strategy_mini, JDD.Not(finishedStates.copy()));
-                    ave_strategy_maxi = JDD.Times(ave_strategy_maxi, JDD.Not(finishedStates.copy()));
-                    ave_strategy_mini = JDD.Times(ave_strategy_mini, JDD.Not(finishedStates.copy()));
+                    if (JDD.GetNumPaths(finishedStates) > 0) {
+                        finishedResult = JDD.Plus(finishedResult, JDD.Times(result.copy(), finishedStates.copy()));
+                        uniform_maxi = JDD.Times(uniform_maxi, JDD.Not(finishedStates.copy()));
+                        uniform_mini = JDD.Times(uniform_mini, JDD.Not(finishedStates.copy()));
+                        avail_maxi = JDD.Times(avail_maxi, JDD.Not(finishedStates.copy()));
+                        avail_mini = JDD.Times(avail_mini, JDD.Not(finishedStates.copy()));
+                        regret_maxi = JDD.Times(regret_maxi, JDD.Not(finishedStates.copy()));
+                        regret_mini = JDD.Times(regret_mini, JDD.Not(finishedStates.copy()));
+                        strategy_maxi = JDD.Times(strategy_maxi, JDD.Not(finishedStates.copy()));
+                        strategy_mini = JDD.Times(strategy_mini, JDD.Not(finishedStates.copy()));
+                        ave_strategy_maxi = JDD.Times(ave_strategy_maxi, JDD.Not(finishedStates.copy()));
+                        ave_strategy_mini = JDD.Times(ave_strategy_mini, JDD.Not(finishedStates.copy()));
+                    }
+                    JDD.Deref(finishedStates);
                 }
-                JDD.Deref(finishedStates);
+                JDD.Deref(diff);
             }
-            JDD.Deref(diff);
 
         }
         System.out.println("");

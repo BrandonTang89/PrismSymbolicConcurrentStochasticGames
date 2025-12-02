@@ -62,8 +62,9 @@
 #text(weight: 500, 1.1em, [Word Count: #total-words])
 
 == Todo
+- Re-write theory section based on Discounted RM implementation
+  - https://arxiv.org/pdf/1809.04040
 - Deal with regret matching convergence issues
-  - Use discounted RM
 - Until pre-computation optimisation
 - Strategy synthesis
 - Brenchmarks and Evaluation
