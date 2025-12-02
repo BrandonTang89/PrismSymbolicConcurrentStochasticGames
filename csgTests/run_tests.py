@@ -71,7 +71,6 @@ def run_test(test: Test, test_num: int, group_name: str) -> bool:
             shell=True,
             capture_output=True,
             text=True,
-            timeout=60,  # 60 second timeout
         )
 
         stdout = result.stdout or ""

@@ -63,16 +63,17 @@ tests = {
                 )
             ],
         ),
-        # Test(
-        #     name="Aloha Backoff 2 Until",
-        #     command=f"{prism} {example_folder}/aloha/aloha_backoff2.prism {example_folder}/aloha/aloha_backoff2.props -mtbdd 2>&1 -prop 2 -const bcmax=2,D=3,q=0.8 | grep '^Result:'",
-        #     checks=[
-        #         RegexCheck(
-        #             pattern=result_pattern(2),
-        #             matching_groups=[0.64, 0.64],
-        #         )
-        #     ],
-        # ),
+        Test(
+            name="Aloha Backoff 2 Until",
+            command=f"{prism} {example_folder}/aloha/aloha_backoff2.prism {example_folder}/aloha/aloha_backoff2.props -mtbdd 2>&1 -prop 2 -const bcmax=2,D=2,q=0.8 | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(2),
+                    matching_groups=[0.5576923076923076],
+                )
+            ],
+            level=2,
+        ),
         Test(
             name="Jamming 4 Until",
             command=f"{prism} {example_folder}/jamming/jamming4.prism {example_folder}/jamming/jamming.props -mtbdd 2>&1 -prop 1 -const slots=2 | grep '^Result:'",

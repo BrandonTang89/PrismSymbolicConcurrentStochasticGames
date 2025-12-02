@@ -820,8 +820,6 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode result = JDD.Constant(0);
         JDDNode finishedResult = JDD.Constant(0);
         while (!done && iters < maxIter) {
-            if (iters % 1000 == 0)
-                System.out.print(".");
             iters++;
 
             JDDNode util_maxi = JDD.Times(JDD.MatrixMultiply(Z.copy(), strategy_mini.copy(), miniVars, JDD.CMU), avail_maxi.copy());
@@ -879,6 +877,7 @@ public class CSGModelChecker extends NonProbModelChecker
             ave_strategy_mini = JDD.Apply(JDD.DIVIDE, ave_strategy_mini, sum_ave_mini);
 
             if (iters % 1000 == 1) {
+                System.out.print(".");
                 // check convergence
 
                 JDDNode upperBound = JDD.MaxAbstract(JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars);
@@ -888,9 +887,9 @@ public class CSGModelChecker extends NonProbModelChecker
                 JDD.Deref(mini_ave_util_masked);
 
                 JDDNode diff = JDD.Apply(JDD.MINUS, upperBound, lowerBound);
-                System.out.println("Max diff : " + JDD.FindMax(diff));
-                JDD.PrintTerminals(ave_strategy_mini);
-                JDD.PrintTerminals(ave_strategy_maxi);
+                // System.out.println("Max diff : " + JDD.FindMax(diff));
+                // JDD.PrintTerminals(ave_strategy_mini);
+                // JDD.PrintTerminals(ave_strategy_maxi);
 
                 JDD.Deref(result);
                 result = JDD.MatrixMultiply(ave_strategy_maxi.copy(), JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars,
