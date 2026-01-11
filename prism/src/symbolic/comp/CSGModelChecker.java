@@ -39,9 +39,9 @@ public class CSGModelChecker extends NonProbModelChecker
     // protected double termCritParam = 1e-9;
 
     // Use Precomputation Algorithms?
-    protected boolean precomp;
-    protected boolean prob0;
-    protected boolean prob1;
+    protected boolean precomp = true;
+    protected boolean prob0 = true;
+    protected boolean prob1 = true;
 
     // Max iterations for value iteration of Until
     protected int maxIters;
@@ -70,11 +70,11 @@ public class CSGModelChecker extends NonProbModelChecker
         }
         // // P operator
         // else if (expr instanceof ExpressionProb) {
-        // 	res = checkExpressionProb((ExpressionProb) expr, statesOfInterest);
+        //     res = checkExpressionProb((ExpressionProb) expr, statesOfInterest);
         // }
         // // R operator
         // else if (expr instanceof ExpressionReward) {
-        // 	res = checkExpressionReward((ExpressionReward) expr, statesOfInterest);
+        //     res = checkExpressionReward((ExpressionReward) expr, statesOfInterest);
         // }
 
         // Multi-objective
@@ -381,114 +381,6 @@ public class CSGModelChecker extends NonProbModelChecker
         return result;
     }
 
-    // ==== Precomputation Methods ====
-
-    // /**
-    //  * <br>[ REFS: <i>result</i>; DEREFS: target, remain ]	 
-    //  * @param remain
-    //  * @param target
-    //  * @return
-    //  */
-    // protected JDDNode prob1(JDDNode remain, JDDNode target, boolean min1, boolean min2)
-    // {
-    //     JDDNode u, v, tmp, tmp1, tmp2;
-    //     long timer;
-    //     int iters = 0;
-    //     boolean u_done = false;
-
-    //     // Start precomputation
-    //     mainLog.println("Starting Prob1...");
-    //     timer = System.currentTimeMillis();
-
-    //     // Greatest fixed point
-    //     u = reach.copy();
-    //     while (!u_done) {
-    //         boolean v_done = false;
-    //         // Least fixed point
-    //         v = JDD.Constant(0);
-    //         while (!v_done) {
-    //             iters++;
-    //             // Find all-to-u, some-to-v
-    //             tmp1 = JDD.SwapVariables(u.copy(), allDDRowVars, allDDColVars);
-    //             tmp1 = JDD.ForAll(JDD.Implies(trans01.copy(), tmp1), allDDColVars);
-    //             tmp2 = JDD.SwapVariables(v.copy(), allDDRowVars, allDDColVars);
-    //             tmp2 = JDD.ThereExists(JDD.And(tmp2, trans01.copy()), allDDColVars);
-    //             tmp = JDD.And(tmp1, tmp2);
-    //             // Exists/forall
-    //             tmp = computeExistsForall(tmp, !min1, !min2);
-    //             // Add/remove target/non-remain
-    //             tmp = JDD.And(remain.copy(), tmp);
-    //             tmp = JDD.Or(target.copy(), tmp);
-    //             // Check termination (inner)
-    //             v_done = (tmp.equals(v));
-    //             JDD.Deref(v);
-    //             v = tmp;
-    //         }
-    //         // Check termination (outer)
-    //         u_done = (v.equals(u));
-    //         JDD.Deref(u);
-    //         u = v;
-    //     }
-    //     // Derefs
-    //     JDD.Deref(remain);
-    //     JDD.Deref(target);
-
-    //     timer = System.currentTimeMillis() - timer;
-    //     mainLog.println("Prob1 took " + iters + " iterations and " + timer / 1000.0 + " seconds.");
-
-    //     return u;
-    // }
-
-    // /**
-    //  * <br>[ REFS: <i>result</i>; DEREFS: target ]
-    //  * @param b
-    //  * @return
-    //  */
-    // protected JDDNode prob0(JDDNode remain, JDDNode target, boolean min1, boolean min2)
-    // {
-    //     JDDNode u, tmp;
-    //     boolean u_done;
-    //     long timer;
-    //     int iters = 0;
-
-    //     // Start precomputation
-    //     mainLog.println("Starting Prob0...");
-    //     timer = System.currentTimeMillis();
-
-    //     if (target.equals(JDD.ZERO)) {
-    //         return reach.copy();
-    //     }
-
-    //     u_done = false;
-    //     u = target.copy();
-    //     while (!u_done) {
-    //         iters++;
-    //         // Find some-to-u
-    //         tmp = JDD.SwapVariables(u.copy(), allDDRowVars, allDDColVars);
-    //         tmp = JDD.ThereExists(JDD.And(tmp, trans01.copy()), allDDColVars);
-    //         // Exists/forall
-    //         tmp = computeExistsForall(tmp, !min1, !min2);
-    //         // Add/remove target/non-remain
-    //         tmp = JDD.And(remain.copy(), tmp);
-    //         tmp = JDD.Or(target.copy(), tmp);
-    //         // Check termination
-    //         u_done = (u.equals(tmp));
-    //         JDD.Deref(u);
-    //         u = tmp;
-    //     }
-    //     JDD.Ref(reach);
-    //     JDD.Ref(target);
-    //     u = JDD.And(JDD.Not(u), JDD.Not(target), reach);
-    //     // Derefs
-    //     JDD.Deref(remain);
-    //     JDD.Deref(target);
-
-    //     timer = System.currentTimeMillis() - timer;
-    //     mainLog.println("Prob0 took " + iters + " iterations and " + timer / 1000.0 + " seconds.");
-
-    //     return u;
-    // }
-
     // ==== Individual Path Operator Methods ====
     // compute probabilities for next
 
@@ -602,6 +494,113 @@ public class CSGModelChecker extends NonProbModelChecker
         return result;
     }
 
+    // ==== Precomputation Methods ====
+    protected JDDNode prob1(JDDNode remain, JDDNode target, boolean min1, boolean min2)
+    {
+        if (min1) {
+            // c2 is the maximising coalition
+            return prob1(remain, target, c2ActVars, c1ActVars);
+        } else {
+            return prob1(remain, target, c1ActVars, c2ActVars);
+        }
+    }
+
+    protected JDDNode prob1(JDDNode remain, JDDNode target, JDDVars maxiVars, JDDVars miniVars)
+    {
+        JDDNode p1, tmp, tmp1;
+        long timer;
+        int iters = 0;
+        boolean done = false;
+
+        // Start precomputation
+        mainLog.println("Starting Prob1...");
+        timer = System.currentTimeMillis();
+
+        tmp = JDD.SumAbstract(model.getTrans().copy(), allDDColVars);
+        JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
+        JDDNode avail_mini = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), maxiVars), 0.5);
+        JDD.Deref(tmp);
+
+        p1 = target.copy();
+        while (!done) {
+            iters++;
+            // Where the maximising coalition can guarantee to stay in p1 via dominant strategy
+            // Check: exists maxi_action. forall mini_action. forall successor. trans(s,maxi,mini,s') -> s' in p1
+            tmp1 = JDD.SwapVariables(p1.copy(), allDDRowVars, allDDColVars);
+            tmp1 = JDD.Or(JDD.Not(trans01.copy()), tmp1); // trans01(s,maxi,mini,s') -> s' in p1
+            tmp1 = JDD.ForAll(tmp1, allDDColVars); // forall s': trans -> s' in p1
+            tmp1 = JDD.ForAll(JDD.Or(JDD.Not(avail_mini.copy()), tmp1), miniVars); // forall available mini actions
+            tmp1 = JDD.ThereExists(JDD.And(tmp1, avail_maxi.copy()), maxiVars); // exists maxi action
+            tmp1 = JDD.Or(p1.copy(), JDD.And(remain.copy(), tmp1));
+            done = p1.equals(tmp1);
+            JDD.Deref(p1);
+            p1 = tmp1;
+        }
+        // Derefs
+        JDD.Deref(remain);
+        JDD.Deref(target);
+        JDD.Deref(avail_maxi);
+        JDD.Deref(avail_mini);
+
+        timer = System.currentTimeMillis() - timer;
+        mainLog.println("Prob1 took " + iters + " iterations and " + timer / 1000.0 + " seconds.");
+
+        return p1;
+    }
+
+    protected JDDNode prob0(JDDNode remain, JDDNode target, boolean min1, boolean min2)
+    {
+        if (min1) {
+            // c1 is the minimising coalition
+            return prob0(remain, target, c2ActVars, c1ActVars);
+        } else {
+            return prob0(remain, target, c1ActVars, c2ActVars);
+        }
+    }
+
+    protected JDDNode prob0(JDDNode remain, JDDNode target, JDDVars maxiVars, JDDVars miniVars)
+    {
+        JDDNode p0, tmp, tmp1;
+        long timer;
+        int iters = 0;
+        boolean done = false;
+
+        // Start precomputation
+        mainLog.println("Starting Prob0...");
+        timer = System.currentTimeMillis();
+
+        tmp = JDD.SumAbstract(model.getTrans().copy(), allDDColVars);
+        JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
+        JDDNode avail_mini = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), maxiVars), 0.5);
+        JDD.Deref(tmp);
+
+        p0 = JDD.And(reach.copy(), JDD.Not(target.copy()), JDD.Not(remain.copy()));
+        while (!done) {
+            iters++;
+            // Where the minimising coalition can guarantee to stay in p0 via dominant strategy
+            // Check: exists mini_action. forall maxi_action. forall successor. trans(s,maxi,mini,s') -> s' in p0
+            tmp1 = JDD.SwapVariables(p0.copy(), allDDRowVars, allDDColVars);
+            tmp1 = JDD.Or(JDD.Not(trans01.copy()), tmp1); // trans01(s,maxi,mini,s') -> s' in p0
+            tmp1 = JDD.ForAll(tmp1, allDDColVars); // forall s': trans -> s' in p0
+            tmp1 = JDD.ForAll(JDD.Or(JDD.Not(avail_maxi.copy()), tmp1), maxiVars); // forall available maxi actions
+            tmp1 = JDD.ThereExists(JDD.And(tmp1, avail_mini.copy()), miniVars); // exists mini action
+            tmp1 = JDD.Or(p0.copy(), JDD.And(JDD.Not(target.copy()), tmp1));
+            done = p0.equals(tmp1);
+            JDD.Deref(p0);
+            p0 = tmp1;
+        }
+        // Derefs
+        JDD.Deref(remain);
+        JDD.Deref(target);
+        JDD.Deref(avail_maxi);
+        JDD.Deref(avail_mini);
+
+        timer = System.currentTimeMillis() - timer;
+        mainLog.println("Prob0 took " + iters + " iterations and " + timer / 1000.0 + " seconds.");
+
+        return p0;
+    }
+
     /**
      * Compute probabilities for an (unbounded) until operator (b1 U b2).
      * @param b1 Remain in these states
@@ -634,16 +633,16 @@ public class CSGModelChecker extends NonProbModelChecker
         } else {
             // Precomputation
             long timerPrecomp = System.currentTimeMillis();
-            // if (precomp && prob0) {
-            //     no = prob0(b1.copy(), b2.copy(), min1, min2);
-            // } else {
-            no = JDD.And(reach.copy(), JDD.Not(JDD.Or(b1.copy(), b2.copy())));
-            // }
-            // if (precomp && prob1) {
-            //     yes = prob1(b1.copy(), b2.copy(), min1, min2);
-            // } else {
-            yes = b2.copy();
-            // }
+            if (precomp && prob0) {
+                no = prob0(b1.copy(), b2.copy(), min1, min2);
+            } else {
+                no = JDD.And(reach.copy(), JDD.Not(JDD.Or(b1.copy(), b2.copy())));
+            }
+            if (precomp && prob1) {
+                yes = prob1(b1.copy(), b2.copy(), min1, min2);
+            } else {
+                yes = b2.copy();
+            }
             maybe = JDD.And(reach.copy(), JDD.Not(JDD.Or(yes.copy(), no.copy())));
             timerPrecomp = System.currentTimeMillis() - timerPrecomp;
             mainLog.println("Precomputation took " + timerPrecomp / 1000.0 + " seconds.");
@@ -732,14 +731,14 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // Strategy synthesis
         /*if (done == true && genStrat) {
-        	tmp = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol.copy(), allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
-        	tmp = JDD.Apply(JDD.EQUALS, tmp, sol.copy());
-        	JDDVars newAllNondetVars = new JDDVars();
-        	for (int v = 0; v < allDDNondetVars.n(); v++) {
-        		newAllNondetVars.addVar(model.getModelVariables().allocateVariable("newact" + v));
-        	}
-        	JDDNode strat = JDD.SwapVariables(tmp, allDDNondetVars, newAllNondetVars);
-        	newAllNondetVars.derefAll();
+            tmp = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol.copy(), allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
+            tmp = JDD.Apply(JDD.EQUALS, tmp, sol.copy());
+            JDDVars newAllNondetVars = new JDDVars();
+            for (int v = 0; v < allDDNondetVars.n(); v++) {
+                newAllNondetVars.addVar(model.getModelVariables().allocateVariable("newact" + v));
+            }
+            JDDNode strat = JDD.SwapVariables(tmp, allDDNondetVars, newAllNondetVars);
+            newAllNondetVars.derefAll();
         }*/
 
         if (!done) {
@@ -971,31 +970,5 @@ public class CSGModelChecker extends NonProbModelChecker
             }
         }
     }
-
-    /**
-     * Perform the exists/forall over actions for a state-action set
-     * (if exists1 is true, exists for player 1 and forall for player 2; otherwise reverse)
-     * <br>[ REFS: <i>result</i>; DEREFS: set ]
-     */
-    // protected JDDNode computeExistsForall(JDDNode set, boolean exists1, boolean exists2)
-    // {
-    // 	// Exists/forall for player 1
-    // 	JDDNode res1 = JDD.And(set.copy(), ddc1.copy());
-    // 	if (exists1) {
-    // 		res1 = JDD.ThereExists(res1, allDDNondetVars);
-    // 	} else {
-    // 		res1 = JDD.ForAll(JDD.Or(res1, nondetMask.copy()), allDDNondetVars);
-    // 	}
-    // 	// Exists/forall for player 2
-    // 	JDDNode res2 = JDD.And(set.copy(), ddc2.copy());
-    // 	if (exists2) {
-    // 		res2 = JDD.ThereExists(res2, allDDNondetVars);
-    // 	} else {
-    // 		res2 = JDD.ForAll(JDD.Or(res2, nondetMask.copy()), allDDNondetVars);
-    // 	}
-    // 	// Combine/return
-    // 	JDD.Deref(set);
-    // 	return JDD.Or(res1, res2);
-    // }
 
 }

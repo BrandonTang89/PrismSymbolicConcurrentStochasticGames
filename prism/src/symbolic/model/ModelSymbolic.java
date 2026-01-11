@@ -84,7 +84,7 @@ public abstract class ModelSymbolic implements Model
 
 	/** Transition matrix DD */
 	protected JDDNode trans;
-	/** 0-1 transition matrix BDD underlying graph structure) */
+	/** 0-1 transition matrix BDD (underlying graph structure) */
 	protected JDDNode trans01;
 	/** Initial states BDD */
 	protected JDDNode start; //

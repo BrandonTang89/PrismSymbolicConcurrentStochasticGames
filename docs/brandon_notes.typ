@@ -333,7 +333,7 @@ A state satisfies a formula $cl C cr mono(P)_(~q)[psi]$ if the coalition of play
 C can ensure that the probability of the path formula $psi$ being satisfied is $~q$,
 regardless of the actions of the other players ($N \\ C$) in the game.
 
-A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ can ensure that the expected value of the reward formula $rho$ for reward structure $r$ is $~x$, whatever the other players do.
+// A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ can ensure that the expected value of the reward formula $rho$ for reward structure $r$ is $~x$, whatever the other players do.
 
 
 == Zero Sum Property Solutions
@@ -484,7 +484,7 @@ Where $"SupNorm"$ takes the maximum of the relative difference between the 2 ADD
 === Dealing with Coalitions
 To deal with 2 (non-empty) coalitions of players $C$ and $N \\ C$, we observe that
 $
-  T: product_(i=1)^N Act_i times S times S' = (product_(i in C) Act_i) times (product_(i in N \\ C) Act_i) times S times S'
+  T: product_(i=1)^N Act_i times S times S' -> [0, 1] = (product_(i in C) Act_i) times (product_(i in N \\ C) Act_i) times S times S' ->[0, 1]
 $
 
 We see that any valid tuple of actions from players in $C$ corresponds to a valid action for player A, and any valid tuple of actions from players in $N \\ C$ corresponds to a valid action for player B in a corresponding 2-player zero-sum game.

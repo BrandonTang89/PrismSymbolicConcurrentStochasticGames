@@ -36,6 +36,26 @@ prism = "prism/bin/prism"
 tests = {
     "UntilPropertyChecks": [
         Test(
+            name="Precomputation Prob 1 Test",
+            command=f"{prism} {test_folder}/csg_precomp1_test.prism {test_folder}/csg_precomp1_test.props -mtbdd 2>&1 | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(1),
+                    matching_groups=[1.0],
+                )
+            ],
+        ),
+        Test(
+            name="Precomputation Prob 0 Test",
+            command=f"{prism} {test_folder}/csg_precomp0_test.prism {test_folder}/csg_precomp0_test.props -mtbdd 2>&1 | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(1),
+                    matching_groups=[0.0],
+                )
+            ],
+        ),
+        Test(
             name="Rock Paper Scissors Until",
             command=f"{prism} {example_folder}/simple/rps2.prism {example_folder}/simple/rps2.props -mtbdd 2>&1 -prop 1,2,3,4 | grep '^Result:'",
             checks=[
@@ -68,7 +88,7 @@ tests = {
             command=f"{prism} {example_folder}/aloha/aloha_backoff2.prism {example_folder}/aloha/aloha_backoff2.props -mtbdd 2>&1 -prop 2 -const bcmax=2,D=2,q=0.8 | grep '^Result:'",
             checks=[
                 RegexCheck(
-                    pattern=result_pattern(2),
+                    pattern=result_pattern(1),
                     matching_groups=[0.5576923076923076],
                 )
             ],
