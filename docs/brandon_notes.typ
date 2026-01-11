@@ -65,7 +65,6 @@
 - Re-write theory section based on Discounted RM implementation
   - https://arxiv.org/pdf/1809.04040
 - Deal with regret matching convergence issues
-- Until pre-computation optimisation
 - Strategy synthesis
 - Brenchmarks and Evaluation
 
@@ -337,7 +336,7 @@ regardless of the actions of the other players ($N \\ C$) in the game.
 
 
 == Zero Sum Property Solutions
-The solution to a state property $phi$ with respect to a game $G$ and coalition $C$ is $V_(G, C)(phi) : S -> {0, 1]$ where $V_(G, C)(phi) (s)$ is 1 iff $s$ satisfies the property $phi$. Where $G$ and $C$ are fixed, we drop the subscripts for clarity.
+The solution to a state property $phi$ with respect to a game $G$ and coalition $C$ is $V_(G, C)(phi) : S -> {0, 1}$ where $V_(G, C)(phi) (s)$ is 1 iff $s$ satisfies the property $phi$. Where $G$ and $C$ are fixed, we drop the subscripts for clarity.
 
 We compute $V(phi)$ recursively over the structure of $phi$ where each $V(phi)$ is represented by a BDD $v(phi): S -> {0, 1}$.
 
@@ -392,10 +391,52 @@ _We have $Z(s)(a, b) = sum_(s' in S) (P(s, (a, b), s') v_(n-1)(s))$, and we have
 ==== Until
 The infinite horizon until can be solved by doing the bounded until iteratively until convergence.
 
-This can also be sped up by reachability checks which are standard graph algorithms.
+This can also be sped up in some specific cases with precomputation algorithms for finding expanded sets of states that have probability of 0 or 1 of satisfying the until property.
 
+We first discuss the precomputation algorithm for finding a set of states that have probability 1 of satisfying the property $psi = phi_1 until() phi_2$.
 
-= Symbolic Regret Matching+
+Observe that the following least fixed point computation will give us the set of states that have probability 1 of satisfying the until property:
+
+$ P_1^0 = V(phi_2) $
+$
+  P_1^(n) = P_1^(n-1) union (V(phi_1) inter {s | exists a_C forall a_(N\\C) forall_(s' in S) (delta(cl a_C, a_(N\\C) cr, s, s') > 0 -> s in P_1^(n-1)) })
+$
+
+This works as $P_1^n$ always contains states that have probability 1 of satisfying the until property. Initially only states satisfying $phi_2$ are included. Then at each iteration, we add states that satisfy $phi_1$ and where players in $C$ have a strategy to force the next state to be in $P_1^(n-1)$ regardless of what the players of the other coalition do.
+
+This can be translated to be done symbolically as:
+
+$ p_1^0 = v(phi_2) $
+$
+  p_1^n = p_1^(n-1) or [v(phi_1) and & "ThereExists"(Act_C, Avail_C and \
+                                     & "ForAll"(Act_(N\\C), not Avail_(N\\C) or \
+                                     & "ForAll"(S', \
+                                     & "Implies"(T_det, Rename(S |-> S', p_1^(n-1)))))]
+$
+
+Note that generally for all the quantifications done, we need to restrict them to the available actions / actively used nodes only. For the state quantification, we don't need to include this because any states that are not reachable satisfy the inner implication and not affect the result of the "ForAll" operation.
+
+For the set of states that have probability 0 of satisfying the until property, we can do a similar least fixed point computation based on the opposition coalition being able to force a transition to states that we know are not satisfying the until property.
+
+$ P_0^0 = S_uni - V(phi_1) - V(phi_2) $
+$
+  P_0^(n) = P_0^(n-1) union ((S_uni \\ V(phi_2)) inter {s | exists a_(N\\C) forall a_C forall_(s' in S) (delta(cl a_C, a_(N\\C) cr, s, s') > 0 -> s in P_0^(n-1)) })
+$
+
+This can be translated to be done symbolically as:
+$ p_0^0 = S_uni - v(phi_1) - v(phi_2) $
+$
+  p_0^n = p_0^(n-1) or [not v(phi_2) and & "ThereExists"(Act_(N\\C), Avail_(N\\C) and \
+                                         & "ForAll"(Act_C, not Avail_C or \
+                                         & "ForAll"(S', \
+                                         & "Implies"(T_det, Rename(S |-> S', p_0^(n-1)))))]
+$
+
+Note that this is a sound but not complete method for finding states with probability 0 or 1. For a counterexample, consider a markov decision process with states $s_0, s_1, s_2$ and for each state, there is only 1 action that leads to each of the other states with probability 0.5. If we start at $s_0$, the probability of reaching $s_2$ is 1, but this method will not be able to detect this, instead, it will terminate with only $s_2$ being in the probability 1 set.
+
+Since the precomputation algorithms operate on sets of states, they each can only run "number of states" iteratations before termination.
+
+= Symbolic Discounted Regret Matching
 A critical part of the model checking algorithm is the symbolic computation of the minimax value of a 2-player zero-sum game defined by an ADD $Z$ where
 
 $ Z : Act_A times Act_B -> S -> RR $
@@ -471,7 +512,7 @@ The output of the algorithm after $T$ iterations is the average strategy for eac
 $ overline(x)_p^T = Constant(1/T) times sum_(t=1)^T x_p^((t)) $
 
 We can compute this iteratively as
-$  overline(x)_p^T = Constant(1/T) times x_p^((T)) + Constant((T-1)/T) times overline(x)_p^((T-1)) $
+$ overline(x)_p^T = Constant(1/T) times x_p^((T)) + Constant((T-1)/T) times overline(x)_p^((T-1)) $
 
 At which point we can compute the final value as
 $ val(Z, Act_A, Act_B)^T = MVMult(overline(x)_A^((T)), MVMult(Z, overline(x)_B^((T)), Act_B), Act_A) $
