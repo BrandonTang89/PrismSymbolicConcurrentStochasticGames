@@ -804,8 +804,8 @@ public class CSGModelChecker extends NonProbModelChecker
 
         JDDNode ave_strategy_maxi = strategy_maxi.copy();
         JDDNode ave_strategy_mini = strategy_mini.copy();
-        JDDNode total_strategy_maxi = strategy_maxi.copy();
-        JDDNode total_strategy_mini = strategy_mini.copy();
+        JDDNode total_strategy_maxi = JDD.Constant(0);
+        JDDNode total_strategy_mini = JDD.Constant(0);
 
         boolean done = false;
         int maxIter = 100000; // can be parameterised later
@@ -879,10 +879,12 @@ public class CSGModelChecker extends NonProbModelChecker
                 ave_strategy_mini = JDD.Apply(JDD.DIVIDE, total_strategy_mini.copy(), sum_ave_mini);
 
                 // Check Convergence
-                JDDNode upperBound = JDD.MaxAbstract(JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars);
+                JDDNode upperBound = JDD.MaxAbstract(JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars); // valid if all entries in Z are >= 0
+
                 JDDNode mini_ave_util = JDD.MatrixMultiply(Z.copy(), ave_strategy_maxi.copy(), maxiVars, JDD.CMU);
                 JDDNode mini_ave_util_masked = JDD.Plus(JDD.Not(avail_mini.copy()), mini_ave_util);
-                JDDNode lowerBound = JDD.Times(JDD.MaxAbstract(avail_mini.copy(), miniVars), JDD.MinAbstract(mini_ave_util_masked.copy(), miniVars));
+                JDDNode lowerBound = JDD.MinAbstract(mini_ave_util_masked.copy(), miniVars);
+                
                 JDD.Deref(mini_ave_util_masked);
 
                 JDDNode diff = JDD.Apply(JDD.MINUS, upperBound, lowerBound);
@@ -916,6 +918,9 @@ public class CSGModelChecker extends NonProbModelChecker
                 JDD.Deref(diff);
             }
 
+        }
+        if (iters == maxIter) {
+            mainLog.print("|");
         }
         mainLog.println("");
 

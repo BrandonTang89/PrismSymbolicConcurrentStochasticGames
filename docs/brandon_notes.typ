@@ -45,6 +45,13 @@
 #let Rename = "Rename"
 #let cl = $chevron.l.double$
 #let cr = $chevron.r.double$
+#let uni = "U"
+#let old = "old"
+#let new = "new"
+#let tru = "true"
+#let fal = "false"
+#let Max = "Max"
+#let Min = "Min"
 
 #let until(..args) = {
   let k = args.pos().at(0, default: none)
@@ -201,10 +208,7 @@ To construct the transition ADD, we will translate each command in each module s
 
 For the command $i$th command of module $M$, $ kappa_i^M := [alpha^M_(i,1), alpha^M_(i,2), ..., alpha^M_(i,n)]" " gamma^M_i -> lambda^M_(i,1): mu^M_(i,1) + ... + lambda^M_(i,m): mu^M_(i,m) $
 
-#let old = "old"
-#let new = "new"
-#let tru = "true"
-#let fal = "false"
+
 
 We drop the $M$ superscript when only talking about a single module.
 
@@ -341,7 +345,6 @@ The solution to a state property $phi$ with respect to a game $G$ and coalition 
 We compute $V(phi)$ recursively over the structure of $phi$ where each $V(phi)$ is represented by a BDD $v(phi): S -> {0, 1}$.
 
 There are some basic BDD that we should construct, including
-#let uni = "U"
 - $S_uni: S -> {0, 1}$ which represents the set of all relevant reachable states from the initial states
 
 The basic cases are as such:
@@ -437,115 +440,269 @@ Note that this is a sound but not complete method for finding states with probab
 Since the precomputation algorithms operate on sets of states, they each can only run "number of states" iteratations before termination.
 
 = Symbolic Discounted Regret Matching
-A critical part of the model checking algorithm is the symbolic computation of the minimax value of a 2-player zero-sum game defined by an ADD $Z$ where
+== 2 Player Zero Sum Games in Normal Form
+A 2-player zero-sum game in normal form can be represented by a payoff matrix $M in RR^(n times m)$ where player A has $n$ actions and player B has $m$ actions. The entry $M(i, j)$ represents the utility that player A receives when player A plays action $i$ and player B plays action $j$. Since this is a zero-sum game, player B receives utility $-M(i, j)$.
+
+Solving a 2-player zero-sum game involves finding a Nash equilibrium, which is a pair of mixed strategies $(x_A in RR^n, x_B in RR^m)$ for players A and B respectively such that neither player can improve their expected utility by unilaterally changing their strategy.
+
+This is equivalent to solving the minimax problem:
+$ max_(x_A) min_(x_B) x_A^top M x_B $
+
+Where $x_A$ and $x_B$ are probability distributions over the action sets of players A and B respectively.
+
+The strategies $x_A$ and $x_B$ can be found using various algorithms, including linear programming, the Lemke-Howson algorithm, and iterative methods like fictitious play and regret matching. To facilitate translation into a symbolic version, we focus on regret matching, which has control flow independent of the entries of the payoff matrix.
+
+== (Discounted) Regret Matching
+Regret matching and its variants are a class of algorithms that can be used to compute correlated equilibria in normal form games. Since in 2-player zero-sum games, all correlated equilibria are equivalent to the Nash equilibrium, we can use regret matching to compute Nash equilibria in these games.
+
+There are various forms of regret matching, including regret matching, regret matching+, and discounted regret matching, along with several more advanced variants. We choose to focus on discounted regret matching as it has been shown to have similar if not better convergence properties compared to other variants in practise.
+
+All regret matching algorithm algorithms work iteratively to produce a series of strategies for each player, based on playing actions that have high regret (of not being played) in the past. The (weighted) average of these strategies over time converges to a Nash equilibrium.
+
+Here, we describe the discounted regret matching algorithm in a form that is suitable for use on 2-player matrix games and can be translated into a symbolic version.
+
+Suppose we are solving a single 2-player zero-sum game $ max_(x_A) min_(x_B) x_A^top M x_B $ with $M in RR^(n times m)$, $x_A in RR^n$, $x_B in RR^m$, the algorithm works as follows:
+
+*Initialization*:
+0.
+We select discounting parameters $alpha, beta, gamma in RR$ that control how quickly past regrets and strategies are discounted.
+
+In particular, the original paper recommends using $alpha = 1.5, beta = 0, gamma = 2$.
+
+1.
+We initialise a uniform strategy for each player $x_A^0 in [0, 1]^n$ and $x_B^0 in [0, 1]^m$ over their respective action sets:
+$
+  x_A^0 in [0, 1]^n = 1/n bold(1)\
+  x_B^0 in [0, 1]^m = 1/m bold(1)
+$
+
+2.
+We initialise the cumulative discounted regret for each action for each player to be 0:
+$
+  r_A^0 in RR^n & = bold(0) \
+  r_B^0 in RR^m & = bold(0)
+$
+
+3.
+We initialise a vector to keep track of the (un-normalised) average strategy for each player:
+$
+  sigma^0_a in RR^n = bold(0) \
+  sigma^0_b in RR^m = bold(0)
+$
+
+*For each iteration $t >= 1$*:
+
+1. Compute the utility vector for each player based on the opponent's previous strategy:
+$
+  u_A^t in RR^n & = M x_B^(t-1) \
+  u_B^t in RR^m & = -M^top x_A^(t-1)
+$
+
+The utility represents the payoff for each action assuming the opponent plays his last strategy
+
+2. Compute the payoff value for each player $p in {A, B}$ assuming they each play their previous strategy:
+$
+  c_p^t in RR & = (x_p^(t-1))^top u_p^t \
+$
+
+3. Compute the instantaneous regret for each action for each player:
+
+$
+  i^t_A in RR^n & = u^t_A - bold(1) c_A^t \
+  i^t_B in RR^m & = u^t_B - bold(1) c_B^t
+$
+
+The instanteous regret for an action is the difference between the utility of that action and the expected utility given the player's previous strategy. I.e. we have more positive regret for actions that would have been better to play.
+
+4. Discount and accumulate the regret for each action for each player:
+$
+  r^t_A (j) in RR & = cases(
+                      "if" r^(t-1)_A (j) >= 0 "then" & (t^alpha)/(1+ t^alpha) r^(t-1)_A (j)+ i^t_A (j),
+                      "else " & (t^beta)/(1+ t^beta) r^(t-1)_A (j)+ i^t_A (j)
+                    ) "for" j in 1..n \
+  r^t_B (j) in RR & = cases(
+                      "if" r^(t-1)_B (j) >= 0 "then" & (t^alpha)/(1+ t^alpha) r^(t-1)_B (j)+ i^t_B (j),
+                      "else " & (t^beta)/(1+ t^beta) r^(t-1)_B (j)+ i^t_B (j)
+                    ) "for" j in 1..m
+$
+
+5. Compute the new strategy for each player by normalising the positive cumulative regret:
+$
+    y^t_A (j) in RR & = cases(
+                        "if" r^t_A (j) >= 0 "then" & r^t_A (j),
+                        "else" & 0
+                      ) "for" j in 1..n \
+  x^t_A in [0, 1]^n & = cases(
+                        "if" sum_(j=1)^n y^t_A (j) > 0 "then" & y^t_A div sum_(j=1)^n y^t_A (j),
+                        "else" & x^(0)_A
+                      ) \
+    y^t_B (j) in RR & = cases(
+                        "if" r^t_B (j) >= 0 "then" & r^t_B (j),
+                        "else" & 0
+                      ) "for" j in 1..m \
+  x^t_B in [0, 1]^m & = cases(
+                        "if" sum_(j=1)^m y^t_B (j) > 0 "then" & y^t_B div sum_(j=1)^m y^t_B (j),
+                        "else" & x^(0)_B
+                      ) \
+$
+
+6. Accumulate the average strategy for each player:
+$
+  sigma^t_a in RR^n = (t / (t+1))^gamma sigma^t_a + x_a^t \
+  sigma^t_b in RR^m = (t / (t+1))^gamma sigma^t_b + x_b^t \
+$
+
+7. Compute the average strategy for each player by normalising the accumulated strategy#footnote[After the first iteration, the accumulated strategy should never be 0, so no need to check for that case.]:
+$
+  overline(x)^t_a in [0, 1]^n = sigma^t_a div sum_(j=1)^n sigma^t_a (j) \
+  overline(x)^t_b in [0, 1]^m
+  = sigma^t_b div sum_(j=1)^m sigma^t_b (j) \
+$
+
+8. Check for termination:
+We can compute an upperbound for the minimax value at iteration $t$
+$ max_(x_a) (x_a)^top M (overline(x)_b^t) $
+
+and a lowerbound as
+$ min_(x_b) (overline(x)_a^t)^top M (x_b) $
+
+And we can thus terminate when the difference between the upperbound and lowerbound is less than some threshold $epsilon$.
+
+9. When we terminate, we will return the final result
+$ val(M) = (overline(x)_a^t)^top M (overline(x)_b^t) $
+
+== Discounted Regret Matching with ADDs
+A critical part of the model checking algorithm is the computation of the nash equlibrium value of a 2-player zero-sum game at each state. We can represent the payoff matrices for all states as a single ADD:
 
 $ Z : Act_A times Act_B -> S -> RR $
 
-This can be viewed as a set of matrix games, where $Z_(a, b) : S -> [0, 1]$ is the payoff value for action profile $(a, b)$ at each state $s$.
+Here, $Z(s) : Act_A times Act_B -> RR$ represents the payoff matrix for the 2-player zero-sum game at state $s$. Specifically, $Z(s)(a_A, a_B)$ gives the utility that player A receives when player A plays action $a_A$ and player B plays action $a_B$ at state $s$.
 
-When we think of $Z$ as a matrix and $x_A$ and $x_B$ being the state strategies for players A and B respectively, the quantity we are looking for at each state $s in S$ is the minimax value:
-$ max_(x_A) min_(x_B) (x_A (s))^top Z(s) (x_B (s)) $
+Our aim is then to find a state-index ADD of minimax values:  $val(Z, Act_A, Act_B): S -> RR$ where $val(Z, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$.
 
-We call the state-indexed ADD of minimax values $val(Z, Act_A, Act_B): S -> RR$.
+We modify the above discounted regret matching algorithm to solve all games represented in $Z$ simultaneously using ADD operations. A crucial part to be careful of is the fact that not all actions are available to all players at all states. We note that $Z(s)(a, b) = 0$ if $a$ or $b$ are not available to their respective players at state $s$.
 
-Note that for a 2-player zero-sum game, the minimax value is equivalent to the outcome of each player for any Nash equilibrium. We thus compute this value using regret matching+, which converges to a Nash equilibrium on zero-sum games.
-
-The idea is to iteratively construct strategies that should converge
+The goal is to generate strategies for each player at each state:
 $ x_A: Act_A -> S -> [0, 1]\ x_B: Act_B -> S -> [0, 1] $
 - We ensure that $x_p (a, s) = 0$ if action $a$ is not available in state $s$ for player $p$
 - We ensure that $sum_(a in Act_p) x_p (a, s) = 1$ for every $s in S$, note that this is always possible because the idle actions ensure no states can be deadlocked.
-// - Otherwise $sum_(a in Act_p) x_p (a, s) = 0$
 
-Observe that the following is a mask for what actions are available to player $p$ at state $s$.
+*Initialization*:
+
+We generate the following BDD to represent for what actions are available to player $p$ at state $s$.
 $ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) > Constant(0.5) $
 - Abstracting over $S'$ gives a ADD of type $S -> Act_a times Act_b -> {0, 1}$ since all the probabilities of transitions from $s$ to any $s'$ must sum to 1 for valid action tuples and 0 otherwise.
-- For each state $s$ and action $a$, if there is at least 1 action for the other player that results in an active assignment, then $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max
-- We use $> 0.5$ to convert the ADD to a boolean mask since the double values should either be 0 or 1.
+- For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a transition, then $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max
+- We use $> 0.5$ to convert the ADD to a BDD since the double values should either be 0 or 1.
 
 
-We start the algorithm with the following initialization:
+We do the uniform initialisation of current/accumulated strategies and zero initialisation of regrets as follows:
 $
   x_p^((0)): Act_p -> S -> [0, 1] = & Avail_p div Abstract(+, Avail_p, Act_p) \
-  r_p^((0)): Act_p -> S -> RR^+_0 = & Constant(0)
+      r_p^((0)): Act_p -> S -> RR = & Constant(0) \
+  sigma_p^((0)): Act_p -> S -> RR = & Constant(0) \
 $
-- $x_p^((0))$ is the uniform random strategy over available actions for player $p$ at each state $s$
 
-- $r_p^((0))$ is initialized to 0 since it is the cumulative regret
+*For each iteration $t >= 1$*:
 
-At each iteration $t$, we do the following updates for each player $p$:
-
-$
-  h^((t))_p: S -> RR^+_0 = & Abstract(+, r^((t-1))_p, Act_p) \
-               x^((t))_p = & IfThenElse(
-                               h^((t))_p > 0,
-                               r^((t-1))_p div h^((t))_p,
-                               x^((t-1))_p
-                             )
-$
-_For each state, if the sum of the regrets over actions is 0, we use the previous strategy.
-Otherwise, we normalise over the actions for the state. $h(s)$ gives us the sum of regrets for each state._
-
-
-Now we compute the utility for each player.
+1. We compute the utility for each player.
 
 $
   u^((t))_A: Act_A -> S -> RR = & MVMult(Z, x_B^((t-1)), Act_B) \
   u^((t))_B: Act_B -> S -> RR = & - MVMult(Z, x_A^((t-1)), Act_A)
 $
 
-_The utility represents the expected payoff for each action given the opponent's strategy, where a player is not able to play an action, the utility for that action is 0. Note that these utilities are not invariant to translation and scaling independently because we must preserve the zero-sum nature of the game._
+Where a player is not able to play an action, the utility for that action is 0. This is good since it ensures that the regret for that action is always 0 later on.
 
+Note that these utilities are not invariant to translation and scaling independently because we must preserve the zero-sum nature of the game.
 
-The current expected payoff value for each player with the current strategies is then computed as
+2. We compute the payoff value for each player with the current strategies.
+
 $
   c_p^((t)): Act_p -> S -> RR = & MVMult(x_p^((t-1)), u^((t))_p, Act_p) times Avail_p
 $
 
-We then compute the updated cumulative regret.
+Similarly, the payoff value for actions that are not available is 0.
+
+3.
+We then compute the instantaneous regret.
+
+$ i_p^((t)): Act_p -> S -> RR = u^((t))_p - c_p^((t)) $
+
+Which is also 0 for actions that are not available.
+
+4. We discount and accumulate the regret for each action for each player.
+
 $
-  r_p^((t)) = max(Constant(0), r_p^((t-1)) + u^((t))_p - c_p^((t)))
+  r_p^((t)): Act_p -> S -> RR = IfThenElse(r_p^((t-1)) > 0, (alpha^t)/(1 + alpha^t) r_p^((t-1)), (beta^t)/(1 + beta^t) r_p^((t-1)))
+  + i_p^((t))
 $
-_The instanteous regret for an action is the difference between the utility of that action and the expected utility given the player's previous strategy. I.e. we have more positive regret for actions that would have been better to play. The regret we have for actions that we cannot play is always 0, thus we use $Avail_p$ as the identity mask._
 
-The output of the algorithm after $T$ iterations is the average strategy for each player:
+5. We compute the new strategy for each player by normalising the positive cumulative regret.
 
-$ overline(x)_p^T = Constant(1/T) times sum_(t=1)^T x_p^((t)) $
+$
+  y_p^((t)): Act_p -> S -> RR^+_0 = & Max(r_p^((t)), 0)\
+  x_p^((t)): Act_p -> S -> [0, 1] = & IfThenElse(Abstract(+, y_p^(t), Act_p) > 0, \ & y_p^((t)) div Abstract(+, y_p^(t), Act_p), x_p^(0))
+$
 
-We can compute this iteratively as
-$ overline(x)_p^T = Constant(1/T) times x_p^((T)) + Constant((T-1)/T) times overline(x)_p^((T-1)) $
+6. We discount and update the accumulated strategies for each player.
 
-At which point we can compute the final value as
-$ val(Z, Act_A, Act_B)^T = MVMult(overline(x)_A^((T)), MVMult(Z, overline(x)_B^((T)), Act_B), Act_A) $
+$
+  sigma_p^((t)): Act_p -> S -> RR^+_0 = (t / (t+1))^gamma sigma_p^((t-1)) + x_p^((t))
+$
 
-We can check for convergence via:
+7. We compute the average strategy for each player.
 
-$ "SupNorm"(val(Z, Act_A, Act_B)^T, val(Z, Act_A, Act_B)^(T-1)) < epsilon $
-Where $"SupNorm"$ takes the maximum of the relative difference between the 2 ADDs in a point-wise manner over $S$.
+$ overline(x)_p^t: Act_p -> S -> [0, 1] = sigma_p^((t)) div Abstract(+, sigma_p^((t)), Act_p) $
 
-=== Dealing with Coalitions
+8. We can check for convergence via:
+
+$
+  "UpperBound"^((t)): S -> RR = & Abstract(max, MVMult(Z, overline(x)_B^((t)), Act_B) - m times (1 - Avail_A), Act_A) \
+  "LowerBound"^((t)): S -> RR = & Abstract(min, MVMult(overline(x)_A^((t)), Z, Act_A) + m times (1 - Avail_B), Act_B)
+$
+
+Where $m in RR^+$ is a sufficiently large positive constant to ensure that unavailable actions for player A do not affect maximisation and unavailable actions for player B do not affect minimisation. Generally $m = Abstract(max, "Abs"(Z), Act_A union Act_B union S)$ will work, but if we only using $Z$ to represent probabilities, then $m = 1$ will always work since probabilities are always in $[0, 1]$.
+
+From here, we can compute the difference as $"UpperBound" - "LowerBound"$. We can then prune away states that have converged, which can be represented by the ADD $ "Finished"^((t)) : S -> {0, 1} = "UpperBound" - "LowerBound" < epsilon $
+
+We can then accumulate the finished results in an ADD $ "Result"^((t)) : S -> RR = & MVMult(overline(x)_A^((T)), MVMult(Z, overline(x)_B^((T)), Act_B), Act_A) \
+   val(Z)^((0)): S -> RR = & Constant(0) \
+   val(Z)^((t)): S -> RR = & val(Z)^((t-1)) + "Result"^((t)) times "Finished"^((t)) \ $
+
+9. To return the final minimax values, we simply return $val(Z)^((T))$
+
+== Dealing with Coalitions
 To deal with 2 (non-empty) coalitions of players $C$ and $N \\ C$, we observe that
 $
-  T: product_(i=1)^N Act_i times S times S' -> [0, 1] = (product_(i in C) Act_i) times (product_(i in N \\ C) Act_i) times S times S' ->[0, 1]
+  product_(i=1)^N Act_i = (product_(i in C) Act_i) times (product_(i in N \\ C) Act_i) = Act_C times Act_(N \\ C)
 $
 
-We see that any valid tuple of actions from players in $C$ corresponds to a valid action for player A, and any valid tuple of actions from players in $N \\ C$ corresponds to a valid action for player B in a corresponding 2-player zero-sum game.
+This means that we can just use $Z$ directly without modification
 
-This works because the encoding of actions $Act_A$ and $Act_B$ as ADD variables in the 2-player zero-sum game are independent of the algorithm's operations.
+$ Z : product_(i=1)^N Act_i times S -> RR = Act_C times Act_(N \\ C) times S -> RR $
+
+Furthermore, we can view $T$ just as a transition relation for 2 players as well:
+
+$ T: product_(i=1)^N Act_i times S times S' -> [0, 1] = Act_C times Act_(N \\ C) times S times S' -> [0, 1] $
+
+
+Thus, all the above regarding 2 player games, can be generalised to 2 coalition games with no modification. This works because the encoding of actions $Act_A$ and $Act_B$ as ADD variables in the 2-player zero-sum game are independent of the algorithm's operations.
 
 The case of an total coalition is not handled correctly by this method but such coalitions reduce mini-max problem to a simple max or min problem which can be solved directly.
 
 $
-  val(Z, Act_C, emptyset) & = Abstract(max, Z, Act_C) \
-  val(Z, emptyset, Act_C) & = Abstract(min, Z, Act_C)
+       val(Z, Act_C, emptyset) & = Abstract(max, Z, Act_C) \
+  val(Z, emptyset, Act_(N\\C)) & = Abstract(min, Z, Act_(N\\C))
 $
 
-=== Getting Strategy
+== Getting Optimal Strategy
 In addition to getting the value of the game, we may also want to get the strategy for each player. Since this has already been calculated during the algorithm, we can just return the final strategies $x_A^((T))$ and $x_B^((T))$.
 
 _This strategy should also be the strategies of the players in the relevant property that is being checked._
 
-=== Reference Figure
-#figure(image("RM+_algo.png", width: 60%))
+// === Reference Figure
+// #figure(image("RM+_algo.png", width: 60%))
 
 == References
 - https://www.cs.ox.ac.uk/people/david.parker/papers/arcras-pmc.pdf
