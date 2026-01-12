@@ -4,24 +4,9 @@
 #set document(title: title, author: author)
 #set par(justify: true)
 #set page(numbering: "1/1", number-align: right)
-#let tut(x) = [#block(x, stroke: blue, radius: 1em, inset: 1.5em, width: 100%)]
-#let pblock(x) = [#block(
-  x,
-  stroke: rgb("#e6c5fc") + 0.03em,
-  fill: rgb("#fbf5ff"),
-  radius: 0.3em,
-  inset: 1.5em,
-  width: 100%,
-)]
-#let gblock(x) = [#block(
-  x,
-  stroke: rgb("#5eb575") + 0.03em,
-  fill: rgb("#e3fae9"),
-  radius: 0.3em,
-  inset: 1.5em,
-  width: 100%,
-)]
+
 #pdf.attach("brandon_notes.typ")
+
 #align(center)[
   #text(weight: "bold", 1.6em, title)
   #v(1em, weak: true)
@@ -69,8 +54,6 @@
 #text(weight: 500, 1.1em, [Word Count: #total-words])
 
 == Todo
-- Re-write theory section based on Discounted RM implementation
-  - https://arxiv.org/pdf/1809.04040
 - Deal with regret matching convergence issues
 - Strategy synthesis
 - Brenchmarks and Evaluation
@@ -79,7 +62,6 @@
 - Representation of rewards
 - Do checks during module translations
 
-
 == Running
 ```bash
 dos2unix prism/bin/prism && prism/bin/prism prism/tiny_csg.prism prism/tiny_csg.props -prop 4 -mtbdd
@@ -87,7 +69,7 @@ dos2unix prism/bin/prism && prism/bin/prism prism/tiny_csg.prism prism/tiny_csg.
 
 = Intro
 == Concurrent Stochastic Games
-We formally define a concurent stochastic game as the following 8 tuple:
+We formally define a concurent stochastic game@automaticVerificationOfConcurrentStochasticSystems as the following 8 tuple:
 $ G = (N, S, overline(S), A, Delta, delta, AP, L) $
 Where
 - $N = {1,...,n}$ is a finite set of players
@@ -105,7 +87,7 @@ A concurrent stochastic game starts from some $s in overline(S)$. Each state, ea
 The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the action tuple selected, which will result in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
 
 == Algebraic Decision Diagrams
-Algebraic Decision Diagrams (ADDs) or Multi-Terminal Binary Decision Diagrams (MTBDDs) are a generalization of Binary Decision Diagrams (BDDs) where the terminal nodes can take values from some algebraic set rather than just {0, 1}. In our case, we will mostly be using ADDs where the terminal nodes take values from [0, 1] representing probabilities.
+Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams (MTBDDs) are a generalization of Binary Decision Diagrams (BDDs) where the terminal nodes can take values from some algebraic set rather than just {0, 1}. In our case, we will mostly be using ADDs where the terminal nodes take values from [0, 1] representing probabilities.
 
 There are standard operations defined over ADDs that generalize the operations defined over BDDs, including
 - $Apply(op, B_1, B_2)$
@@ -130,7 +112,13 @@ We also define the following operator for convenience:
   - Now $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$.
   - Note that $cal(D)$ can also a set of functions, e.g. $cal(D) = S -> [0, 1]$
 
+== Contributions
+In this paper, we present a theoretical procedure for transforming a CSG defined in the Prism Games @prismGames language into a symbolic representation using ADDs. We also present an algorithm to perform model checking of 2-coalition zero-sum properties on the resulting symbolic representation, including a novel symbolic form of discounted regret matching for solving multiple matrix games concurrently.
+
+These theoretical ideas are implemented in the Prism Games tool, with the ADD operations being performed using Java bindings to the Colorado University Decision Diagram (CUDD) library @cuddLibrary, similar to other symbolic model checking algorithms in Prism.
+
 = Prism Language for CSGs
+
 == Terminology
 A command is valid with respect to a state if its guard is satisfied by that state. A command is active with respect to a state and action tuple if it is valid with respect to that state and its action(s) are a subset of the action tuple.
 
@@ -207,7 +195,6 @@ For our ADD representing the transition of the model, we need to have the follow
 To construct the transition ADD, we will translate each command in each module separately, then compose them together to form ADDs for each module, then finally compose the module ADDs together to form the full transition ADD.
 
 For the command $i$th command of module $M$, $ kappa_i^M := [alpha^M_(i,1), alpha^M_(i,2), ..., alpha^M_(i,n)]" " gamma^M_i -> lambda^M_(i,1): mu^M_(i,1) + ... + lambda^M_(i,m): mu^M_(i,m) $
-
 
 
 We drop the $M$ superscript when only talking about a single module.
@@ -374,6 +361,8 @@ To compute $v(cl C cr P_max (psi))$, we consider the structure of $psi$.
 We define the action set for the coalitions as
 $ Act_C & := union.big_(i in C) Act_i, space Act_(N \\ C) & := union.big_(i in N \\ C) Act_i $
 
+We also define the ADD operation $val: (S -> Act_C -> Act_(N\\C) -> RR) -> (S -> RR)$ such that, $val(Z)(s)$ is the minimax value of the matrix game defined by $Z(s)$. This is computed via symbolic discountd regret matching, described.
+
 ==== Next
 If $psi = next phi$, we recursively compute
 
@@ -453,9 +442,9 @@ Where $x_A$ and $x_B$ are probability distributions over the action sets of play
 The strategies $x_A$ and $x_B$ can be found using various algorithms, including linear programming, the Lemke-Howson algorithm, and iterative methods like fictitious play and regret matching. To facilitate translation into a symbolic version, we focus on regret matching, which has control flow independent of the entries of the payoff matrix.
 
 == (Discounted) Regret Matching
-Regret matching and its variants are a class of algorithms that can be used to compute correlated equilibria in normal form games. Since in 2-player zero-sum games, all correlated equilibria are equivalent to the Nash equilibrium, we can use regret matching to compute Nash equilibria in these games.
+Regret matching @regretMatching and its variants are a class of algorithms that can be used to compute correlated equilibria in normal form games. Since in 2-player zero-sum games, all correlated equilibria are equivalent to the Nash equilibrium, we can use regret matching to compute Nash equilibria in these games.
 
-There are various forms of regret matching, including regret matching, regret matching+, and discounted regret matching, along with several more advanced variants. We choose to focus on discounted regret matching as it has been shown to have similar if not better convergence properties compared to other variants in practise.
+There are various forms of regret matching, including regret matching, regret matching+ @regretMatchingPlus, and discounted regret matching @discountedRegretMatching, along with several more advanced variants. We choose to focus on discounted regret matching as it has been shown to have similar if not better convergence properties compared to other variants in practise.
 
 All regret matching algorithm algorithms work iteratively to produce a series of strategies for each player, based on playing actions that have high regret (of not being played) in the past. The (weighted) average of these strategies over time converges to a Nash equilibrium.
 
@@ -703,12 +692,15 @@ _This strategy should also be the strategies of the players in the relevant prop
 
 // === Reference Figure
 // #figure(image("RM+_algo.png", width: 60%))
+== Furtherwork
+Consider working towards support for general-sum properties and more than 2 coalitions, as described in @correlatedEquilibriaAndFairnessInCSGs.
+
+Consider more advanced versions of regret matching such as @scalaInvariantRM
+
+#pagebreak()
+#bibliography("works.bib")
 
 == References
 - https://www.cs.ox.ac.uk/people/david.parker/papers/arcras-pmc.pdf
 - https://www.ma.imperial.ac.uk/~dturaev/neller-lanctot.pdf
-- https://www.arxiv.org/pdf/2510.1
-- https://arxiv.org/pdf/2510.04407
 - https://www.cs.cmu.edu/~sandholm/cs15-888F21/L03_regret.pdf
-- https://arxiv.org/pdf/2201.09702
-- https://arxiv.org/pdf/2008.04613
