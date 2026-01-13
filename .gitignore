@@ -13,6 +13,9 @@
 *.jnilib
 *.so
 *.dll
+*.pyc
+__pycache__/
+
 
 # build artefact directories:
 prism/bin/
@@ -44,3 +47,13 @@ out.dot
 out.pdf
 prism/out.dot
 prism/out.pdf
+# Devenv
+.devenv*
+devenv.local.nix
+devenv.local.yaml
+
+# direnv
+.direnv
+
+# pre-commit
+.pre-commit-config.yaml
