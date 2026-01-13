@@ -55,7 +55,7 @@ def compare_dot_files(
         return False, msg
 
 
-def run_test(test: Test, test_num: int, group_name: str) -> bool:
+def run_test(test: Test, test_num: int, group_name: str, show_warnings: bool = False) -> bool:
     """Run a single test and return True if it passes, False otherwise."""
     test_name = test.name or f"Test {test_num}"
     print(f"\n{'=' * 60}")
@@ -82,9 +82,12 @@ def run_test(test: Test, test_num: int, group_name: str) -> bool:
                 line for line in stdout.splitlines() if line.startswith("Warning:")
             ]
             if warning_lines:
-                print("\n⚠️  Warnings detected:")
-                for warning in warning_lines:
-                    print(f"  {warning}")
+                if show_warnings:
+                    print("\n⚠️  Warnings detected:")
+                    for warning in warning_lines:
+                        print(f"  {warning}")
+                else:
+                    print(f"\n⚠️  {len(warning_lines)} warning(s) detected (use -w to show)")
 
         # Check if command succeeded
         if result.returncode != 0:
@@ -252,6 +255,7 @@ def run_test(test: Test, test_num: int, group_name: str) -> bool:
 
 
 UPDATE_DOT_FILES = False  # Overridden by CLI flag when provided
+SHOW_WARNINGS = False  # Overridden by CLI flag when provided
 
 
 def parse_args() -> argparse.Namespace:
@@ -279,6 +283,12 @@ def parse_args() -> argparse.Namespace:
         nargs="+",
         dest="groups",
         help="Test group(s) to run; may be provided multiple times",
+    )
+    parser.add_argument(
+        "-w",
+        "--warnings",
+        action="store_true",
+        help="Show full warning messages (default: only show count)",
     )
     return parser.parse_args()
 
@@ -326,10 +336,11 @@ def collect_tests(
 
 def main():
     """Run all tests and report results."""
-    global UPDATE_DOT_FILES
+    global UPDATE_DOT_FILES, SHOW_WARNINGS
 
     args = parse_args()
     UPDATE_DOT_FILES = args.update
+    SHOW_WARNINGS = args.warnings
 
     if UPDATE_DOT_FILES:
         print(
@@ -355,7 +366,7 @@ def main():
     failed_tests = []
 
     for i, (group_name, test) in enumerate(tests_to_run, 1):
-        if run_test(test, i, group_name):
+        if run_test(test, i, group_name, show_warnings=SHOW_WARNINGS):
             passed += 1
         else:
             failed += 1
