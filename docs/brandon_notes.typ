@@ -690,8 +690,50 @@ In addition to getting the value of the game, we may also want to get the strate
 
 _This strategy should also be the strategies of the players in the relevant property that is being checked._
 
-// === Reference Figure
-// #figure(image("RM+_algo.png", width: 60%))
+= Evaluation
+== Model Building Statistics
+#pagebreak()
+#table(
+  columns: (auto, auto, auto, auto, auto, auto),
+
+  inset: 10pt,
+  align: horizon,
+  table.header(
+    table.cell(rowspan: 2)[Case Study \ [parameters]],
+    table.cell(rowspan: 2)[Param. Values],
+    table.cell(rowspan: 2)[States],
+    table.cell(rowspan: 2)[MTBDD \ Nodes],
+    table.cell(colspan: 2)[Constr. time(s)],
+    [Symbolic], [Explicit],
+  ),
+
+  table.cell(rowspan: 3)[Jamming 4 \ [slots]],
+  [slots=10], [1195], [1740], [*0.03*], [0.72],
+  [slots=25], [5965], [4249], [*0.03*], [2.04],
+  [slots=50], [21915], [8518], [*0.03*], [6.84],
+  table.cell(rowspan: 3)[Aloha Backoff 3 \ [D, bcmax, q]],
+  [bcmax=3, D=5, q=0.8], [51200], [20308], [*0.19*], [0.92],
+  [bcmax=4, D=5, q=0.8], [227243], [30468], [*0.21*], [2.78],
+  [bcmax=6, D=5, q=0.8], [3725898], [47877], [*0.39*], [N/A],
+  table.cell(rowspan: 3)[Power Control 2 \ [emax, fail, powmax]],
+  [powmax=25, emax=25, fail=0.1], [8047], [12579], [*0.06*], [0.34],
+  [powmax=50, emax=50, fail=0.1], [69386], [41065], [*0.14*], [1.34],
+  [powmax=75, emax=75, fail=0.1], [245979], [83701], [*0.33*], [3.83],
+  table.cell(rowspan: 3)[IDS Simple \ [K, rounds]],
+  [rounds=2500, K=2500], [5001], [230], [0.32], [*0.27*],
+  [rounds=5000, K=5000], [10001], [246], [0.75], [*0.38*],
+  [rounds=10000, K=10000], [20001], [262], [2.61], [*0.56*],
+  table.cell(rowspan: 2)[Robot Coordination 2 \ [l, q]],
+  [q=0.1, l=10], [9802], [1899], [*0.03*], [0.83],
+  [q=0.1, l=20], [159202], [2521], [*0.03*], [N/A],
+  table.cell(rowspan: 2)[Public Good \ [einit, emax, f, kmax]],
+  [kmax=5, emax=5, einit=5, f=1], [1005], [13238], [*0.04*], [0.49],
+  [kmax=10, emax=10, einit=10, f=1], [11457], [100797], [*0.19*], [2.65],
+  table.cell(rowspan: 2)[User Centric \ [K, td]],
+  [K=1, td=1], [1409], [76481], [8.83], [*0.19*],
+  [K=2, td=2], [7825], [325275], [12.94], [*0.46*],
+)
+
 == Furtherwork
 Consider working towards support for general-sum properties and more than 2 coalitions, as described in @correlatedEquilibriaAndFairnessInCSGs.
 

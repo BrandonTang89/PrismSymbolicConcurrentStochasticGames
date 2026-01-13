@@ -3,13 +3,12 @@
 Benchmarking script for CSG model creation.
 Compares MTBDD vs Explicit construction across different examples and parameter sets.
 """
+
 import argparse
 import re
 import subprocess
 import sys
-import time
 from dataclasses import dataclass, field
-from pathlib import Path
 from statistics import mean, stdev
 from typing import Any
 
@@ -35,8 +34,7 @@ class BenchmarkResult:
     constants: str  # String representation of constants
     num_states: int | None = None
     num_transitions: int | None = None
-    num_mtbdd_nodes: int | None = None
-    num_trans_matrix_nodes: int | None = None  # Transition matrix MTBDD nodes
+    num_trans_matrix_nodes: int | None = None  # Number of MTBDD Nodes
     construction_time: float | None = None  # in seconds
     total_time: float | None = None  # in seconds
     runs: int = 1
@@ -134,7 +132,7 @@ def run_benchmark(
             if result.returncode != 0:
                 error = f"Command failed with exit code {result.returncode}"
                 if verbose:
-                    print(f" FAILED")
+                    print(" FAILED")
                     print(f"  Error: {error}")
                     if result.stderr:
                         print(f"  Stderr: {result.stderr[:200]}")
@@ -156,7 +154,7 @@ def run_benchmark(
         except subprocess.TimeoutExpired:
             error = "Command timed out (300s)"
             if verbose:
-                print(f" TIMEOUT")
+                print(" TIMEOUT")
             break
         except Exception as e:
             error = f"Unexpected error: {str(e)}"
@@ -178,7 +176,6 @@ def run_benchmark(
         constants=const_str or "none",
         num_states=last_metrics.get("num_states"),
         num_transitions=last_metrics.get("num_transitions"),
-        num_mtbdd_nodes=last_metrics.get("num_mtbdd_nodes"),
         num_trans_matrix_nodes=last_metrics.get("num_trans_matrix_nodes"),
         construction_time=avg_construction_time,
         total_time=avg_total_time,
@@ -195,17 +192,21 @@ def print_results_table(results: list[BenchmarkResult]):
     """Print results in a formatted table."""
     print("\n" + "=" * 120)
     print("BENCHMARK RESULTS")
-    print("=" * 100)
+    print("=" * 120)
 
     # Header
     header = f"{'Name':<30} {'Mode':<10} {'Constants':<25} {'States':<10} {'Trans':<10} {'NumNodes':<10} {'Constr(s)':<12}"
     print(header)
-    print("-" * 100)
+    print("-" * 120)
 
     for result in results:
         states_str = str(result.num_states) if result.num_states else "N/A"
         trans_str = str(result.num_transitions) if result.num_transitions else "N/A"
-        trans_matrix_str = str(result.num_trans_matrix_nodes) if result.num_trans_matrix_nodes else "N/A"
+        trans_matrix_str = (
+            str(result.num_trans_matrix_nodes)
+            if result.num_trans_matrix_nodes
+            else "N/A"
+        )
 
         if result.error:
             constr_str = f"ERROR: {result.error[:20]}"
@@ -237,12 +238,9 @@ def export_csv(results: list[BenchmarkResult], filename: str):
                 "Constants",
                 "States",
                 "Transitions",
-                "MTBDD_Nodes",
                 "Trans_Matrix_Nodes",
                 "Construction_Time_Avg",
                 "Construction_Time_Std",
-                "Total_Time_Avg",
-                "Total_Time_Std",
                 "Runs",
                 "Error",
             ]
@@ -256,12 +254,9 @@ def export_csv(results: list[BenchmarkResult], filename: str):
                     result.constants,
                     result.num_states or "",
                     result.num_transitions or "",
-                    result.num_mtbdd_nodes or "",
                     result.num_trans_matrix_nodes or "",
                     result.construction_time or "",
                     result.construction_time_std or "",
-                    result.total_time or "",
-                    result.total_time_std or "",
                     result.runs,
                     result.error or "",
                 ]
@@ -273,60 +268,98 @@ def export_csv(results: list[BenchmarkResult], filename: str):
 # Define benchmark configurations
 BENCHMARKS = [
     BenchmarkConfig(
-        name="Jamming 4 (slots=2)",
+        name="Jamming 4 (small)",
         model_file="prism-examples/csgs/jamming/jamming4.prism",
-        constants={"slots": 2},
+        constants={"slots": 10},
     ),
     BenchmarkConfig(
-        name="Jamming 4 (slots=3)",
+        name="Jamming 4 (medium)",
         model_file="prism-examples/csgs/jamming/jamming4.prism",
-        constants={"slots": 3},
+        constants={"slots": 25},
+    ),
+    BenchmarkConfig(
+        name="Jamming 4 (big)",
+        model_file="prism-examples/csgs/jamming/jamming4.prism",
+        constants={"slots": 50},
     ),
     BenchmarkConfig(
         name="Aloha Backoff 3 (small)",
         model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
-        constants={"bcmax": 2, "D": 3, "q": 0.8},
+        constants={"bcmax": 3, "D": 5, "q": 0.8},
     ),
     BenchmarkConfig(
         name="Aloha Backoff 3 (medium)",
         model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
-        constants={"bcmax": 3, "D": 4, "q": 0.8},
+        constants={"bcmax": 4, "D": 5, "q": 0.8},
     ),
-    # BenchmarkConfig(
-    #     name="Power Control 2 (small)",
-    #     model_file="prism-examples/csgs/power_control/power_control2.prism",
-    #     constants={"powmax": 2, "emax": 2, "fail": 0.1},
-    # ),
-    # BenchmarkConfig(
-    #     name="Power Control 2 (medium)",
-    #     model_file="prism-examples/csgs/power_control/power_control2.prism",
-    #     constants={"powmax": 3, "emax": 3, "fail": 0.1},
-    # ),
-    # BenchmarkConfig(
-    #     name="IDS Simple (K=1)",
-    #     model_file="prism-examples/csgs/ids/ids_simple.prism",
-    #     constants={"rounds": 2, "K": 1},
-    # ),
-    # BenchmarkConfig(
-    #     name="IDS Simple (K=2)",
-    #     model_file="prism-examples/csgs/ids/ids_simple.prism",
-    #     constants={"rounds": 2, "K": 2},
-    # ),
-    # BenchmarkConfig(
-    #     name="Robot Coordination 2 (small)",
-    #     model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
-    #     constants={"q": 0.1, "l": 2},
-    # ),
-    # BenchmarkConfig(
-    #     name="Robot Coordination 2 (medium)",
-    #     model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
-    #     constants={"q": 0.1, "l": 3},
-    # ),
-    # BenchmarkConfig(
-    #     name="Rock Paper Scissors 2",
-    #     model_file="prism-examples/csgs/simple/rps2.prism",
-    #     constants={},
-    # ),
+    BenchmarkConfig(
+        name="Aloha Backoff 3 (big)",
+        model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
+        constants={"bcmax": 6, "D": 5, "q": 0.8},
+    ),
+    BenchmarkConfig(
+        name="Power Control 2 (small)",
+        model_file="prism-examples/csgs/power_control/power_control2.prism",
+        constants={"powmax": 25, "emax": 25, "fail": 0.1},
+    ),
+    BenchmarkConfig(
+        name="Power Control 2 (medium)",
+        model_file="prism-examples/csgs/power_control/power_control2.prism",
+        constants={"powmax": 50, "emax": 50, "fail": 0.1},
+    ),
+    BenchmarkConfig(
+        name="Power Control 2 (big)",
+        model_file="prism-examples/csgs/power_control/power_control2.prism",
+        constants={"powmax": 75, "emax": 75, "fail": 0.1},
+    ),
+    BenchmarkConfig(
+        name="IDS Simple (small)",
+        model_file="prism-examples/csgs/ids/ids_simple.prism",
+        constants={"rounds": 2500, "K": 2500},
+    ),
+    BenchmarkConfig(
+        name="IDS Simple (medium)",
+        model_file="prism-examples/csgs/ids/ids_simple.prism",
+        constants={"rounds": 5000, "K": 5000},
+    ),
+    BenchmarkConfig(
+        name="IDS Simple (big)",
+        model_file="prism-examples/csgs/ids/ids_simple.prism",
+        constants={"rounds": 10000, "K": 10000},
+    ),
+    # Robot Coordination benchmarks
+    BenchmarkConfig(
+        name="Robot Coordination 2 (small)",
+        model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
+        constants={"q": 0.1, "l": 10},
+    ),
+    BenchmarkConfig(
+        name="Robot Coordination 2 (medium)",
+        model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
+        constants={"q": 0.1, "l": 20},
+    ),
+    # Public Good benchmarks
+    BenchmarkConfig(
+        name="Public Good (small)",
+        model_file="prism-examples/csgs/public_good/public_good_game2.prism",
+        constants={"kmax": 5, "emax": 5, "einit": 5, "f": "1"},
+    ),
+    BenchmarkConfig(
+        name="Public Good (medium)",
+        model_file="prism-examples/csgs/public_good/public_good_game2.prism",
+        constants={"kmax": 10, "emax": 10, "einit": 10, "f": "1"},
+    ),
+    # User Centric benchmarks
+    BenchmarkConfig(
+        name="User Centric (small)",
+        model_file="prism-examples/csgs/user-centric/user-centric.prism",
+        constants={"K": 1, "td": 1},
+    ),
+    BenchmarkConfig(
+        name="User Centric (medium)",
+        model_file="prism-examples/csgs/user-centric/user-centric.prism",
+        constants={"K": 2, "td": 2},
+    ),
 ]
 
 
@@ -395,7 +428,9 @@ def main():
         benchmarks = [
             b
             for b in BENCHMARKS
-            if any(filter_str.lower() in b.name.lower() for filter_str in args.benchmarks)
+            if any(
+                filter_str.lower() in b.name.lower() for filter_str in args.benchmarks
+            )
         ]
 
     if not benchmarks:
@@ -407,7 +442,7 @@ def main():
         bench.runs = args.runs
 
     print(f"Running {len(benchmarks)} benchmark(s) with {args.runs} run(s) each")
-    print(f"Modes: ", end="")
+    print("Modes: ", end="")
     if args.mtbdd_only:
         print("MTBDD only")
     elif args.explicit_only:
