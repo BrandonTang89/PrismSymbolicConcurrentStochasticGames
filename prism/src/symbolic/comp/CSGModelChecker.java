@@ -1,11 +1,20 @@
 package symbolic.comp;
 
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.TreeSet;
+import common.SafeCast;
 
 import explicit.MinMax;
 import jdd.JDD;
 import jdd.JDDNode;
 import jdd.JDDVars;
+import lpsolve.LpSolve;
+import lpsolve.LpSolveException;
 import parser.ast.Coalition;
 import parser.ast.Expression;
 import parser.ast.ExpressionFunc;
@@ -763,9 +772,9 @@ public class CSGModelChecker extends NonProbModelChecker
         // min1 means coalition 1 is minimizing, max otherwise
         assert (min1 && !min2) || (!min1 && min2) : "1 Coalition is min, other max";
         if (!min1 && min2) {
-            return valMaxMin(Z, tr, c1ActVars, c2ActVars);
+            return valMinMaxHybrid(Z, tr, c1ActVars, c2ActVars);
         } else {
-            return valMaxMin(Z, tr, c2ActVars, c1ActVars);
+            return valMinMaxHybrid(Z, tr, c2ActVars, c1ActVars);
         }
     }
 
@@ -942,6 +951,195 @@ public class CSGModelChecker extends NonProbModelChecker
         finishedResult = JDD.Plus(finishedResult, result);
 
         return finishedResult;
+    }
+
+    /**
+     * Hybrid solver: split Z over action variables, solve each state's matrix via LP,
+     * and return a vector MTBDD with constant values per state.
+     */
+    JDDNode valMinMaxHybrid(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+    {
+        if (miniVars.getNumVars() == 0) {
+            JDDNode result = JDD.MaxAbstract(Z.copy(), maxiVars);
+            JDD.Deref(Z);
+            return result;
+        } else if (maxiVars.getNumVars() == 0) {
+            JDDNode result = JDD.MinAbstract(Z.copy(), miniVars);
+            JDD.Deref(Z);
+            return result;
+        }
+
+        
+        // Gather Top of Action Subgraph Nodes
+        HashSet<Integer> actVariableIndices = new HashSet<>();
+        JDDVars actVars = model.getAllActDDVars();
+        for (int v = 0; v < actVars.n(); v++) {
+            actVariableIndices.add(actVars.getVar(v).getIndex());
+        }
+        
+        Map<JDDNode, Double> vals; // map from top of action subgraphs to computed values
+        gatherNodesRec(Z, vals, actVariableIndices);
+
+        // For each Action Subgraph, build Matrix
+
+
+        // Build result MTBDD
+        JDDNode result = JDD.Constant(0);
+        mainLog.println("valMinMaxHybrid: perState entries=" + perState.size());
+        if (perState.containsKey(0)) {
+            Map<Long, Double> mm = perState.get(0);
+            mainLog.println("Initial state 0 has " + mm.size() + " matrix entries (unique action-pairs)");
+            TreeSet<Integer> rows0 = new TreeSet<>();
+            TreeSet<Integer> cols0 = new TreeSet<>();
+            for (Long key : mm.keySet()) {
+                int maxIdx = (int) (key >> 32);
+                int minIdx = (int) key.longValue();
+                rows0.add(maxIdx);
+                cols0.add(minIdx);
+            }
+            ArrayList<Integer> r0 = new ArrayList<>(rows0);
+            ArrayList<Integer> c0 = new ArrayList<>(cols0);
+            for (int ri = 0; ri < r0.size(); ri++) {
+                StringBuilder sb = new StringBuilder();
+                sb.append("row " + ri + ":");
+                for (int cj = 0; cj < c0.size(); cj++) {
+                    long key = (((long) r0.get(ri)) << 32) | (c0.get(cj) & 0xffffffffL);
+                    Double v = mm.get(key);
+                    sb.append(" " + (v == null ? 0.0 : v));
+                }
+                mainLog.println(sb.toString());
+            }
+        }
+        for (Map.Entry<Integer, Map<Long, Double>> sEntry : perState.entrySet()) {
+            int s = sEntry.getKey();
+            Map<Long, Double> m = sEntry.getValue();
+            TreeSet<Integer> rows = new TreeSet<>();
+            TreeSet<Integer> cols = new TreeSet<>();
+            for (Long key : m.keySet()) {
+                int maxIdx = (int) (key >> 32);
+                int minIdx = (int) key.longValue();
+                rows.add(maxIdx);
+                cols.add(minIdx);
+            }
+            ArrayList<Integer> rowList = new ArrayList<>(rows);
+            ArrayList<Integer> colList = new ArrayList<>(cols);
+            ArrayList<ArrayList<Double>> mgame = new ArrayList<>();
+            for (int ri = 0; ri < rowList.size(); ri++) {
+                mgame.add(ri, new ArrayList<>());
+                for (int cj = 0; cj < colList.size(); cj++) {
+                    long key = (((long) rowList.get(ri)) << 32) | (colList.get(cj) & 0xffffffffL);
+                    Double v = m.get(key);
+                    mgame.get(ri).add((v == null) ? 0.0 : v);
+                }
+            }
+            double val = 0.0;
+            if (!rowList.isEmpty() && !colList.isEmpty()) {
+                val = solveMatrixGame(mgame);
+            }
+            JDDNode single = JDD.SetVectorElement(JDD.Constant(0), allDDRowVars, s, val);
+            JDDNode tmp = JDD.Plus(result, single);
+            JDD.Deref(result);
+            JDD.Deref(single);
+            result = tmp;
+        }
+
+        JDD.Deref(Z);
+        return result;
+    }
+
+    private void gatherNodesRec(JDDNode node, Map<JDDNode, Double> vals, HashSet<Integer> actVariableIndices) {
+        if (node.isConstant()) {
+            return;
+        }
+        if (vals.containsKey(node)) {
+            return;
+        }
+        
+        int variable = node.getIndex();
+        if (actVariableIndices.contains(variable)) {
+            // Top of action subgraph
+            vals.put(node, null); // value to be filled later
+            return;
+        }
+
+        gatherNodesRec(node.getThen(), vals, actVariableIndices);
+        gatherNodesRec(node.getElse(), vals, actVariableIndices);
+    }
+
+    private double solveMatrixGame(ArrayList<ArrayList<Double>> mgame) throws PrismException
+    {
+        int nrows = mgame.size();
+        int ncols = mgame.get(0).size();
+        // Special cases
+        if (nrows == 0 || ncols == 0)
+            return 0.0;
+        if (nrows == 1) {
+            double res = Double.POSITIVE_INFINITY;
+            for (int col = 0; col < ncols; col++) {
+                if (res > mgame.get(0).get(col))
+                    res = mgame.get(0).get(col);
+            }
+            return res;
+        }
+        if (ncols == 1) {
+            double res = Double.NEGATIVE_INFINITY;
+            for (int row = 0; row < nrows; row++) {
+                if (res < mgame.get(row).get(0))
+                    res = mgame.get(row).get(0);
+            }
+            return res;
+        }
+
+        LpSolve lp = null;
+        try {
+            lp = LpSolve.makeLp(0, nrows + 1); // v + p1..pn
+            // Bounds
+            lp.setBounds(1, 0.0, 1.0); // v in [0,1]
+            for (int i = 0; i < nrows; i++) {
+                lp.setBounds(i + 2, 0.0, 1.0); // p_i in [0,1]
+            }
+            lp.setAddRowmode(true);
+            int kvars = nrows + 1;
+            int[] vari = new int[kvars];
+            double[] row = new double[kvars];
+            // For each column: -v + sum_i p_i * a_ij >= 0
+            for (int j = 0; j < ncols; j++) {
+                vari[0] = 1;
+                row[0] = -1.0;
+                for (int i = 0; i < nrows; i++) {
+                    vari[i + 1] = i + 2;
+                    row[i + 1] = mgame.get(i).get(j);
+                }
+                lp.addConstraintex(kvars, row, vari, LpSolve.GE, 0.0);
+            }
+            // sum p_i = 1
+            for (int i = 0; i < kvars; i++) {
+                vari[i] = i + 1;
+                row[i] = (i == 0) ? 0.0 : 1.0;
+            }
+            lp.addConstraintex(kvars, row, vari, LpSolve.EQ, 1.0);
+            lp.setAddRowmode(false);
+            // Objective: maximize v
+            for (int i = 0; i < kvars; i++) {
+                vari[i] = i + 1;
+                row[i] = (i == 0) ? 1.0 : 0.0;
+            }
+            lp.setObjFnex(kvars, row, vari);
+            lp.setMaxim();
+            int status = lp.solve();
+            if (status == LpSolve.OPTIMAL) {
+                double res = lp.getObjective();
+                lp.deleteLp();
+                return res;
+            } else {
+                lp.deleteLp();
+                throw new PrismException("lpSolve could not find an optimal solution");
+            }
+        } catch (LpSolveException e) {
+            if (lp != null)
+                lp.deleteLp();
+            throw new PrismException("Exception from lpSolve: " + e.getMessage());
+        }
     }
 
     // Auxiliary functions
