@@ -16,9 +16,7 @@ from csgTests.tests_def import (
 # also requires pygraphviz for DOT file reading
 
 FLOAT_EPSILON = 1e-4  # Relative difference threshold for float comparisons
-
-pre_test_commands = ["dos2unix prism/bin/prism"]
-
+pre_test_commands = []  # ["dos2unix prism/bin/prism"]
 post_test_commands = ["rm -f out.dot"]
 
 
@@ -55,7 +53,9 @@ def compare_dot_files(
         return False, msg
 
 
-def run_test(test: Test, test_num: int, group_name: str, show_warnings: bool = False) -> bool:
+def run_test(
+    test: Test, test_num: int, group_name: str, show_warnings: bool = False
+) -> bool:
     """Run a single test and return True if it passes, False otherwise."""
     test_name = test.name or f"Test {test_num}"
     print(f"\n{'=' * 60}")
@@ -87,7 +87,9 @@ def run_test(test: Test, test_num: int, group_name: str, show_warnings: bool = F
                     for warning in warning_lines:
                         print(f"  {warning}")
                 else:
-                    print(f"\n⚠️  {len(warning_lines)} warning(s) detected (use -w to show)")
+                    print(
+                        f"\n⚠️  {len(warning_lines)} warning(s) detected (use -w to show)"
+                    )
 
         # Check if command succeeded
         if result.returncode != 0:

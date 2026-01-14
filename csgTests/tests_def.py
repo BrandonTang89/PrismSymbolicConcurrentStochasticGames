@@ -27,7 +27,9 @@ class Test:
 
 def result_pattern(count: int) -> str:
     """Generates a regex pattern for matching result lines."""
-    return r"Result: ([\d.]+(?:[eE][-+]?\d+)?)" + (r"\nResult: ([\d.]+(?:[eE][-+]?\d+)?)" * (count - 1))
+    return r"Result: ([\d.]+(?:[eE][-+]?\d+)?)" + (
+        r"\nResult: ([\d.]+(?:[eE][-+]?\d+)?)" * (count - 1)
+    )
 
 
 test_folder = "csgTests"

@@ -36,10 +36,8 @@ class BenchmarkResult:
     num_transitions: int | None = None
     num_trans_matrix_nodes: int | None = None  # Number of MTBDD Nodes
     construction_time: float | None = None  # in seconds
-    total_time: float | None = None  # in seconds
     runs: int = 1
     construction_time_std: float | None = None
-    total_time_std: float | None = None
     error: str | None = None
 
 
@@ -64,11 +62,6 @@ def extract_metrics(output: str) -> dict[str, Any]:
     if trans_match:
         metrics["num_transitions"] = int(trans_match.group(1))
 
-    # Extract MTBDD nodes
-    mtbdd_match = re.search(r"MTBDD nodes:\s+(\d+)", output)
-    if mtbdd_match:
-        metrics["num_mtbdd_nodes"] = int(mtbdd_match.group(1))
-
     # Extract transition matrix nodes (e.g., "Transition matrix: 19 nodes (2 terminal)")
     trans_matrix_match = re.search(r"Transition matrix:\s+(\d+)\s+nodes?", output)
     if trans_matrix_match:
@@ -82,11 +75,6 @@ def extract_metrics(output: str) -> dict[str, Any]:
     )
     if constr_time_match:
         metrics["construction_time"] = float(constr_time_match.group(1))
-
-    # Extract total time
-    total_time_match = re.search(r"Total time:\s+([\d.]+)\s+seconds?", output)
-    if total_time_match:
-        metrics["total_time"] = float(total_time_match.group(1))
 
     return metrics
 
@@ -112,7 +100,6 @@ def run_benchmark(
         print(f"Runs: {config.runs}")
 
     construction_times = []
-    total_times = []
     last_metrics = {}
     error = None
 
@@ -145,8 +132,6 @@ def run_benchmark(
 
             if metrics.get("construction_time") is not None:
                 construction_times.append(metrics["construction_time"])
-            if metrics.get("total_time") is not None:
-                total_times.append(metrics["total_time"])
 
             if verbose and config.runs > 1:
                 print(f" done ({metrics.get('construction_time', '?')}s)")
@@ -164,11 +149,9 @@ def run_benchmark(
 
     # Calculate averages and std dev
     avg_construction_time = mean(construction_times) if construction_times else None
-    avg_total_time = mean(total_times) if total_times else None
     std_construction_time = (
         stdev(construction_times) if len(construction_times) > 1 else None
     )
-    std_total_time = stdev(total_times) if len(total_times) > 1 else None
 
     result = BenchmarkResult(
         name=config.name,
@@ -178,10 +161,8 @@ def run_benchmark(
         num_transitions=last_metrics.get("num_transitions"),
         num_trans_matrix_nodes=last_metrics.get("num_trans_matrix_nodes"),
         construction_time=avg_construction_time,
-        total_time=avg_total_time,
         runs=len(construction_times),
         construction_time_std=std_construction_time,
-        total_time_std=std_total_time,
         error=error,
     )
 
