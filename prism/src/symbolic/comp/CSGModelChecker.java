@@ -407,7 +407,7 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
 
         // Max (P1) and min (P2)
-        sol = val(sol, min1, min2);
+        sol = val(sol, trans, min1, min2);
 
         timer = System.currentTimeMillis() - timer;
         mainLog.println("Computation took " + timer / 1000.0 + " seconds.");
@@ -574,7 +574,7 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode avail_mini = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), maxiVars), 0.5);
         JDD.Deref(tmp);
 
-        p0 = JDD.And(reach.copy(), JDD.Not(target.copy()), JDD.Not(remain.copy()));
+        p0 = JDD.And(reach.copy(), JDD.Not(target.copy()));
         while (!done) {
             iters++;
             // Where the minimising coalition can guarantee to stay in p0 via dominant strategy
@@ -584,11 +584,12 @@ public class CSGModelChecker extends NonProbModelChecker
             tmp1 = JDD.ForAll(tmp1, allDDColVars); // forall s': trans -> s' in p0
             tmp1 = JDD.ForAll(JDD.Or(JDD.Not(avail_maxi.copy()), tmp1), maxiVars); // forall available maxi actions
             tmp1 = JDD.ThereExists(JDD.And(tmp1, avail_mini.copy()), miniVars); // exists mini action
-            tmp1 = JDD.Or(p0.copy(), JDD.And(JDD.Not(target.copy()), tmp1));
+            tmp1 = JDD.And(p0.copy(), JDD.And(JDD.Not(target.copy()), tmp1));
             done = p0.equals(tmp1);
             JDD.Deref(p0);
             p0 = tmp1;
         }
+        p0 = JDD.Or(p0, JDD.And(reach.copy(), JDD.Not(target.copy()), JDD.Not(remain.copy())));
         // Derefs
         JDD.Deref(remain);
         JDD.Deref(target);
@@ -708,9 +709,9 @@ public class CSGModelChecker extends NonProbModelChecker
         while (!done) {
             tmp = sol.copy();
             // Matrix multiply: trans * target
-            sol = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol, allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
+            JDDNode Z = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol, allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
-            sol = val(sol, min1, min2);
+            sol = val(Z, tr, min1, min2);
             // Yes states
             sol = JDD.Max(sol, yes.copy());
             // Check convergence
@@ -754,21 +755,22 @@ public class CSGModelChecker extends NonProbModelChecker
 
     /**
      * Function to symbolically solve Z: Act_C1 X Act_C2 -> (S -> [0,1])
+     * tr is the transition relation limited to the states in maybe
      * <br>[ REFS: <i>result</i>; DEREFS: Z ]
      */
-    JDDNode val(JDDNode Z, boolean min1, boolean min2) throws PrismException
+    JDDNode val(JDDNode Z, JDDNode tr, boolean min1, boolean min2) throws PrismException
     {
         // 
         // min1 means coalition 1 is minimizing, max otherwise
         assert (min1 && !min2) || (!min1 && min2) : "1 Coalition is min, other max";
         if (!min1 && min2) {
-            return valMaxMin(Z, c1ActVars, c2ActVars);
+            return valMaxMin(Z, tr, c1ActVars, c2ActVars);
         } else {
-            return valMaxMin(Z, c2ActVars, c1ActVars);
+            return valMaxMin(Z, tr, c2ActVars, c1ActVars);
         }
     }
 
-    JDDNode valMaxMin(JDDNode Z, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+    JDDNode valMaxMin(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
         // Function to symbolically solve for the minimax value of
         // Z: Act_maxi X Act_mini -> (S -> [0,1])
@@ -789,7 +791,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
         mainLog.print("Using Regret Matching: ");
 
-        JDDNode tmp = JDD.SumAbstract(model.getTrans().copy(), allDDColVars);
+        JDDNode tmp = JDD.SumAbstract(tr.copy(), allDDColVars);
         JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
         JDDNode avail_mini = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), maxiVars), 0.5);
         JDD.Deref(tmp);

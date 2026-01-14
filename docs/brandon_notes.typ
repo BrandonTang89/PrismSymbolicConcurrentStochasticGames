@@ -389,8 +389,8 @@ We first discuss the precomputation algorithm for finding a set of states that h
 
 Observe that the following least fixed point computation will give us the set of states that have probability 1 of satisfying the until property:
 
-$ P_1^0 = V(phi_2) $
 $
+  P_1^0 = V(phi_2) \
   P_1^(n) = P_1^(n-1) union (V(phi_1) inter {s | exists a_C forall a_(N\\C) forall_(s' in S) (delta(cl a_C, a_(N\\C) cr, s, s') > 0 -> s in P_1^(n-1)) })
 $
 
@@ -398,35 +398,48 @@ This works as $P_1^n$ always contains states that have probability 1 of satisfyi
 
 This can be translated to be done symbolically as:
 
-$ p_1^0 = v(phi_2) $
 $
-  p_1^n = p_1^(n-1) or [v(phi_1) and & "ThereExists"(Act_C, Avail_C and \
-                                     & "ForAll"(Act_(N\\C), not Avail_(N\\C) or \
-                                     & "ForAll"(S', \
-                                     & "Implies"(T_det, Rename(S |-> S', p_1^(n-1)))))]
+  p_1^0 = & v(phi_2)                   && \
+  p_1^n = & p_1^(n-1) or [v(phi_1) and && "ThereExists"(Act_C, Avail_C and \
+          &                            && "ForAll"(Act_(N\\C), not Avail_(N\\C) or \
+          &                            && "ForAll"(S', \
+          &                            && "Implies"(T_det, Rename(S |-> S', p_1^(n-1)))))]
 $
 
 Note that generally for all the quantifications done, we need to restrict them to the available actions / actively used nodes only. For the state quantification, we don't need to include this because any states that are not reachable satisfy the inner implication and not affect the result of the "ForAll" operation.
 
-For the set of states that have probability 0 of satisfying the until property, we can do a similar least fixed point computation based on the opposition coalition being able to force a transition to states that we know are not satisfying the until property.
+For the set of states that have probability 0 of satisfying the until property, we can a greatest fixed point computation to find the set of states where the players in coalition $N \\ C$ can prevent the path from entering a state satisfying $phi_2$ forever.
 
-$ P_0^0 = S_uni - V(phi_1) - V(phi_2) $
 $
-  P_0^(n) = P_0^(n-1) union ((S_uni \\ V(phi_2)) inter {s | exists a_(N\\C) forall a_C forall_(s' in S) (delta(cl a_C, a_(N\\C) cr, s, s') > 0 -> s in P_0^(n-1)) })
+  P_0^0 = S_uni \\ V(phi_2) \
+  P_0^(n) = P_0^(n-1) inter ((S_uni \\ V(phi_2)) inter {s | exists a_(N\\C) forall a_C forall_(s' in S) (delta(cl a_C, a_(N\\C) cr, s, s') > 0 -> s in P_0^(n-1)) })
 $
+
+We should also ensure to exclude anything that is not satisfying either $phi_1$ or $phi_2$ since those states cannot possibly satisfy the until property.
+
+$ P_0 = P_0^N union (S_uni \\ (V(phi_1) union V(phi_2))) $
+
 
 This can be translated to be done symbolically as:
-$ p_0^0 = S_uni - v(phi_1) - v(phi_2) $
 $
-  p_0^n = p_0^(n-1) or [not v(phi_2) and & "ThereExists"(Act_(N\\C), Avail_(N\\C) and \
-                                         & "ForAll"(Act_C, not Avail_C or \
-                                         & "ForAll"(S', \
-                                         & "Implies"(T_det, Rename(S |-> S', p_0^(n-1)))))]
+  p_0^0 = & S_uni - v(phi_1) - v(phi_2)     && \
+  p_0^n = & p_0^(n-1) and [not v(phi_2) and && "ThereExists"(Act_(N\\C), Avail_(N\\C) and \
+          &                                 && "ForAll"(Act_C, not Avail_C or \
+          &                                 && "ForAll"(S', \
+          &                                 && "Implies"(T_det, Rename(S |-> S', p_0^(n-1)))))] \
+$
+and
+$
+  p_0 = & p_0^N or (S_uni - v(phi_1) - v(phi_2)) &&
 $
 
-Note that this is a sound but not complete method for finding states with probability 0 or 1. For a counterexample, consider a markov decision process with states $s_0, s_1, s_2$ and for each state, there is only 1 action that leads to each of the other states with probability 0.5. If we start at $s_0$, the probability of reaching $s_2$ is 1, but this method will not be able to detect this, instead, it will terminate with only $s_2$ being in the probability 1 set.
+Since the precomputation algorithms operate on sets of states which are monotonic, they each can only run "number of states" iterations before termination. It could be possible to implement more advanced qualitative algorithms @concurrentOmegaRegularGames the future.
 
-Since the precomputation algorithms operate on sets of states, they each can only run "number of states" iteratations before termination.
+After doing pre-computation, we will ahve 3 disjoint sets of states: $S_0, S_1, S_?$. These correspond to states that have probability 0, probability 1, and unknown probability of satisfying the until property respectively.
+
+We can then use the bounded-until value iteration algorithm, but only placing into $Z$, matrix games for states in $S_?$ to reduce the computational load.
+
+$ Z = & Abstract(+, min(T, S_?) times Rename(S |-> S', v_(n-1)), S') $
 
 = Symbolic Discounted Regret Matching
 == 2 Player Zero Sum Games in Normal Form
@@ -582,8 +595,7 @@ We generate the following BDD to represent for what actions are available to pla
 $ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) > Constant(0.5) $
 - Abstracting over $S'$ gives a ADD of type $S -> Act_a times Act_b -> {0, 1}$ since all the probabilities of transitions from $s$ to any $s'$ must sum to 1 for valid action tuples and 0 otherwise.
 - For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a transition, then $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max
-- We use $> 0.5$ to convert the ADD to a BDD since the double values should either be 0 or 1.
-
+- We use $> 0.5$ to convert the ADD to a BDD since the double values should either be 0 or 
 
 We do the uniform initialisation of current/accumulated strategies and zero initialisation of regrets as follows:
 $
