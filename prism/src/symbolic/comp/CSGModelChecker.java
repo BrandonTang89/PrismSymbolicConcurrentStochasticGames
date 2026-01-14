@@ -577,7 +577,6 @@ public class CSGModelChecker extends NonProbModelChecker
         p0 = JDD.And(reach.copy(), JDD.Not(target.copy()));
         while (!done) {
             iters++;
-            // Where the minimising coalition can guarantee to stay in p0 via dominant strategy
             // Check: exists mini_action. forall maxi_action. forall successor. trans(s,maxi,mini,s') -> s' in p0
             tmp1 = JDD.SwapVariables(p0.copy(), allDDRowVars, allDDColVars);
             tmp1 = JDD.Or(JDD.Not(trans01.copy()), tmp1); // trans01(s,maxi,mini,s') -> s' in p0
@@ -886,7 +885,7 @@ public class CSGModelChecker extends NonProbModelChecker
                 JDDNode mini_ave_util = JDD.MatrixMultiply(Z.copy(), ave_strategy_maxi.copy(), maxiVars, JDD.CMU);
                 JDDNode mini_ave_util_masked = JDD.Plus(JDD.Not(avail_mini.copy()), mini_ave_util);
                 JDDNode lowerBound = JDD.MinAbstract(mini_ave_util_masked.copy(), miniVars);
-                
+
                 JDD.Deref(mini_ave_util_masked);
 
                 JDDNode diff = JDD.Apply(JDD.MINUS, upperBound, lowerBound);

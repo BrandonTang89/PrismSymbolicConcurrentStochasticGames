@@ -1,5 +1,5 @@
 {
-    "java.format.settings.url": "/home/brandon/playspace/prism-games/prism/etc/prism-eclipse-formatter.xml",
+    "java.format.settings.url": "prism/etc/prism-eclipse-formatter.xml",
     "files.watcherExclude": {
         "**/target": true
     },

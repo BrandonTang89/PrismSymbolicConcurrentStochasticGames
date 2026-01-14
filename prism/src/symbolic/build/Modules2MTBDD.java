@@ -590,20 +590,21 @@ public class Modules2MTBDD
 			for (int player = 0; player < numPlayers; player++) {
 				ddPlayerVars[player] = modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".p");
 			}
-		} else if (modelType == ModelType.CSG) {
-			// Allocate enough variables for binary encoding of player actions
-			// ddPlayerActionVars = new JDDNode[numPlayers][];
-			playerActionVars = new JDDVars[numPlayers];
-			for (int player = 0; player < numPlayers; player++) {
-				TreeSet<Integer> actions = csgHelpers.getPlayerActions(player);
-				assert (actions.size() > 0); // at least idle action
-				int numActionVars = (int) Math.ceil(Math.log(actions.size()) / Math.log(2));
-				playerActionVars[player] = new JDDVars();
-				for (int v = 0; v < numActionVars; v++) {
-					playerActionVars[player].addVar(modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".a" + v));
-				}
-			}
 		}
+		// if (modelType == ModelType.CSG) {
+		// 	// Allocate enough variables for binary encoding of player actions
+		// 	// ddPlayerActionVars = new JDDNode[numPlayers][];
+		// 	playerActionVars = new JDDVars[numPlayers];
+		// 	for (int player = 0; player < numPlayers; player++) {
+		// 		TreeSet<Integer> actions = csgHelpers.getPlayerActions(player);
+		// 		assert (actions.size() > 0); // at least idle action
+		// 		int numActionVars = (int) Math.ceil(Math.log(actions.size()) / Math.log(2));
+		// 		playerActionVars[player] = new JDDVars();
+		// 		for (int v = 0; v < numActionVars; v++) {
+		// 			playerActionVars[player].addVar(modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".a" + v));
+		// 		}
+		// 	}
+		// }
 
 		switch (prism.getOrdering()) {
 
@@ -772,6 +773,21 @@ public class Modules2MTBDD
 		default:
 			mainLog.printWarning("Invalid MTBDD ordering selected - it's all going to go wrong.");
 			break;
+		}
+
+		if (modelType == ModelType.CSG) {
+			// Allocate enough variables for binary encoding of player actions
+			// ddPlayerActionVars = new JDDNode[numPlayers][];
+			playerActionVars = new JDDVars[numPlayers];
+			for (int player = 0; player < numPlayers; player++) {
+				TreeSet<Integer> actions = csgHelpers.getPlayerActions(player);
+				assert (actions.size() > 0); // at least idle action
+				int numActionVars = (int) Math.ceil(Math.log(actions.size()) / Math.log(2));
+				playerActionVars[player] = new JDDVars();
+				for (int v = 0; v < numActionVars; v++) {
+					playerActionVars[player].addVar(modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".a" + v));
+				}
+			}
 		}
 
 		// print out all mtbdd variables allocated
