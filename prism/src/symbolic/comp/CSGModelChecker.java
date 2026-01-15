@@ -1240,6 +1240,7 @@ public class CSGModelChecker extends NonProbModelChecker
         LpSolve lp = null;
         try {
             lp = LpSolve.makeLp(0, nrows + 1); // v + p1..pn
+            lp.setVerbose(LpSolve.CRITICAL); // suppress logging
             // Bounds
             lp.setBounds(1, -1e10, 1e10); // v unbounded (or very loose bounds)
             for (int i = 0; i < nrows; i++) {
