@@ -1,11 +1,23 @@
 package symbolic.comp;
 
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.BitSet;
+import java.util.Collections;
+import java.util.TreeSet;
+import common.SafeCast;
 
 import explicit.MinMax;
 import jdd.JDD;
 import jdd.JDDNode;
 import jdd.JDDVars;
+import jdd.JDDVectorConsumer;
+import lpsolve.LpSolve;
+import lpsolve.LpSolveException;
 import parser.ast.Coalition;
 import parser.ast.Expression;
 import parser.ast.ExpressionFunc;
@@ -20,6 +32,7 @@ import prism.OpRelOpBound;
 import prism.Prism;
 import prism.PrismException;
 import prism.PrismNotSupportedException;
+import prism.PrismSettings;
 import symbolic.model.CSGModel;
 import symbolic.model.Model;
 import symbolic.states.StateValues;
@@ -28,6 +41,9 @@ import symbolic.states.StateValuesMTBDD;
 public class CSGModelChecker extends NonProbModelChecker
 {
 
+    // Configure between hybrid and symbolic
+    protected boolean use_hybrid = true;
+
     // CSG Model
     protected CSGModel model;
 
@@ -35,18 +51,15 @@ public class CSGModelChecker extends NonProbModelChecker
     protected JDDVars c1ActVars;
     protected JDDVars c2ActVars;
 
-    // Epsilon for Regret Matching+
-    // protected double termCritParam = 1e-9;
-
     // Use Precomputation Algorithms?
-    protected boolean precomp = true;
-    protected boolean prob0 = true;
-    protected boolean prob1 = true;
+    protected boolean precomp = settings.getBoolean(PrismSettings.PRISM_PRECOMPUTATION);
+    protected boolean prob0 = settings.getBoolean(PrismSettings.PRISM_PROB0);
+    protected boolean prob1 = settings.getBoolean(PrismSettings.PRISM_PROB1);
 
     // Max iterations for value iteration of Until
     protected int maxIters;
 
-    public CSGModelChecker(Prism prism, Model m, PropertiesFile pf) throws PrismException
+    public CSGModelChecker(Prism prism, Model m, PropertiesFile pf, boolean should_use_hybrid) throws PrismException
     {
         super(prism, m, pf);
 
@@ -54,6 +67,7 @@ public class CSGModelChecker extends NonProbModelChecker
             throw new PrismException("CSGModelChecker requires a CSGModel");
         }
         this.model = (CSGModel) m;
+        this.use_hybrid = should_use_hybrid;
 
         maxIters = prism.getMaxIters();
     }
@@ -404,9 +418,13 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // Matrix multiply: trans * target
         target = JDD.SwapVariables(target, allDDRowVars, allDDColVars);
-        JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
 
         // Max (P1) and min (P2)
+        if (use_hybrid) {
+            target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+        }
+        JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
+
         sol = val(sol, trans, min1, min2);
 
         timer = System.currentTimeMillis() - timer;
@@ -536,6 +554,32 @@ public class CSGModelChecker extends NonProbModelChecker
             JDD.Deref(p1);
             p1 = tmp1;
         }
+
+        // JDDNode x = JDD.Constant(0);
+        // JDDNode y = model.getReach().copy();
+        // JDDNode sol1 = JDD.Constant(0);
+        // boolean done_x, done_y;
+        // done_y = false;
+        // while (!done_y) {
+        // 	done_x = false;
+        //     JDD.Deref(x);
+        // 	x = JDD.Constant(0);
+        // 	while (!done_x) {
+        //         JDD.Deref(sol1);
+        //         sol1 = JDD.Constant(0);
+        // 		sol1.or(apreXY(csg, x, y));
+        // 		sol1.and(a);
+        // 		sol1.or(b);
+        // 		done_x = x.equals(sol1);
+        // 		x.clear();
+        // 		x.or(sol1);
+        // 	}
+        // 	done_y = y.equals(x);
+        // 	y.clear();
+        // 	y.or(x);
+        // }
+        // p1 = JDD.Or(y, target.copy());
+
         // Derefs
         JDD.Deref(remain);
         JDD.Deref(target);
@@ -636,11 +680,13 @@ public class CSGModelChecker extends NonProbModelChecker
             if (precomp && prob0) {
                 no = prob0(b1.copy(), b2.copy(), min1, min2);
             } else {
+                mainLog.println("Skipping Prob0 precomputation");
                 no = JDD.And(reach.copy(), JDD.Not(JDD.Or(b1.copy(), b2.copy())));
             }
             if (precomp && prob1) {
                 yes = prob1(b1.copy(), b2.copy(), min1, min2);
             } else {
+                mainLog.println("Skipping Prob1 precomputation");
                 yes = b2.copy();
             }
             maybe = JDD.And(reach.copy(), JDD.Not(JDD.Or(yes.copy(), no.copy())));
@@ -708,7 +754,15 @@ public class CSGModelChecker extends NonProbModelChecker
         while (!done) {
             tmp = sol.copy();
             // Matrix multiply: trans * target
-            JDDNode Z = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol, allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
+
+            JDDNode target = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
+
+            // FOR HYBRID: Artifically support all relevant elements
+            if (use_hybrid) {
+                target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+            }
+
+            JDDNode Z = JDD.MatrixMultiply(tr.copy(), target, allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
             sol = val(Z, tr, min1, min2);
             // Yes states
@@ -759,13 +813,12 @@ public class CSGModelChecker extends NonProbModelChecker
      */
     JDDNode val(JDDNode Z, JDDNode tr, boolean min1, boolean min2) throws PrismException
     {
-        // 
         // min1 means coalition 1 is minimizing, max otherwise
         assert (min1 && !min2) || (!min1 && min2) : "1 Coalition is min, other max";
         if (!min1 && min2) {
-            return valMaxMin(Z, tr, c1ActVars, c2ActVars);
+            return valMinMaxHybrid(Z, tr, c1ActVars, c2ActVars);
         } else {
-            return valMaxMin(Z, tr, c2ActVars, c1ActVars);
+            return valMinMaxHybrid(Z, tr, c2ActVars, c1ActVars);
         }
     }
 
@@ -944,11 +997,302 @@ public class CSGModelChecker extends NonProbModelChecker
         return finishedResult;
     }
 
+    /**
+     * Hybrid solver: split Z over action variables, solve each state's matrix via LP,
+     * and return a vector MTBDD with constant values per state.
+     */
+    JDDNode valMinMaxHybrid(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+    {
+        if (miniVars.getNumVars() == 0) {
+            JDDNode result = JDD.MaxAbstract(Z.copy(), maxiVars);
+            JDD.Deref(Z);
+            return result;
+        } else if (maxiVars.getNumVars() == 0) {
+            JDDNode result = JDD.MinAbstract(Z.copy(), miniVars);
+            JDD.Deref(Z);
+            return result;
+        }
+
+        // Export Z to dot file for debugging
+        // JDD.ExportDDToDotFile(Z, "Z_debug.dot");
+        // System.out.println("Exported Z to Z_debug.dot");
+
+        // == Gather Top of Action Subgraph Nodes
+        HashSet<Integer> actVariableIndices = new HashSet<>();
+        JDDVars actVars = model.getAllActDDVars();
+        for (int v = 0; v < actVars.n(); v++) {
+            actVariableIndices.add(actVars.getVar(v).getIndex());
+        }
+
+        Map<JDDNode, Double> vals = new HashMap<>(); // map from top of action subgraphs to computed values
+        gatherNodesRec(Z, vals, actVariableIndices);
+
+        // == For each action subgraph, build matrix game and solve it
+        // Determine the actions for each player
+        final long[] maxiMaskA = { 0 }; // which indices in actVars correspond to maxiVars
+        final long[] miniMaskA = { 0 };
+
+        HashSet<JDDNode> maxiNodes = new HashSet<>();
+        for (int v = 0; v < maxiVars.n(); v++) {
+            JDDNode var = maxiVars.getVar(v);
+            // System.out.println("Maxi Var: " + var.getIndex());
+            maxiNodes.add(var);
+        }
+        HashSet<JDDNode> miniNodes = new HashSet<>();
+        for (int v = 0; v < miniVars.n(); v++) {
+            JDDNode var = miniVars.getVar(v);
+            // System.out.println("Mini Var: " + var.getIndex());
+            miniNodes.add(var);
+        }
+        JDDVars allActVars = model.getAllActDDVars();
+        for (int v = 0; v < allActVars.n(); v++) {
+            JDDNode var = allActVars.getVar(v);
+            if (maxiNodes.contains(var)) {
+                // mask in the same order as TraverseVector
+                maxiMaskA[0] |= (1L << (allActVars.n() - 1 - v));
+            } else if (miniNodes.contains(var)) {
+                // mask in the same order as TraverseVector
+                miniMaskA[0] |= (1L << (allActVars.n() - 1 - v));
+            }
+        }
+
+        // System.out.println("Maxi Mask: " + maxiMask[0]);
+        // System.out.println("Mini Mask: " + miniMask[0]);
+
+        for (Map.Entry<JDDNode, Double> entry : vals.entrySet()) {
+            JDDNode actNode = entry.getKey();
+
+            ArrayList<ArrayList<Double>> mgame = buildMatrixGame(actNode, maxiMaskA[0], miniMaskA[0]);
+            double val = solveMatrixGame(mgame);
+
+            entry.setValue(val);
+        }
+
+        // == Build result MTBDD with memoization to avoid redundant computation
+        Map<JDDNode, JDDNode> memo = new HashMap<>();
+        JDDNode result = substituteNodesMemo(Z, vals, memo);
+        memo.clear();
+
+        JDD.Deref(Z);
+
+        return result;
+    }
+
+    /**
+    * Function to substitute nodes for a constant value in a MTBDD, with memoization.
+    * <br>[ REFS: <i>result</i>; DEREFS: None ]
+    */
+    private JDDNode substituteNodesMemo(JDDNode dd, Map<JDDNode, Double> vals, Map<JDDNode, JDDNode> memo)
+    {
+        // If this node has a substitution value, return it (unreferenced)
+        if (vals.containsKey(dd)) {
+            return JDD.Constant(vals.get(dd));
+        }
+
+        // If this is a constant, return a copy (referenced by caller)
+        if (dd.isConstant()) {
+            return dd.copy();
+        }
+
+        // If we've already computed this, return cached result (unreferenced)
+        if (memo.containsKey(dd)) {
+            JDDNode result = memo.get(dd);
+            JDD.Ref(result);
+            return result;
+        }
+
+        // Recursively substitute in children
+        JDDNode thenChild = substituteNodesMemo(dd.getThen(), vals, memo);
+        JDDNode elseChild = substituteNodesMemo(dd.getElse(), vals, memo);
+
+        // Rebuild using ITE
+        JDDNode var = JDD.Var(dd.getIndex());
+        JDDNode result = JDD.ITE(var, thenChild, elseChild);
+
+        // Cache the result (will be dereferenced by caller after substitution completes)
+        memo.put(dd, result);
+
+        return result;
+    }
+
+    private ArrayList<ArrayList<Double>> buildMatrixGame(JDDNode actNode, long maxiMask, long miniMask)
+    {
+        // JDD.ExportDDToDotFile(actNode, "actNode_debug.dot");
+        // System.out.println("Exported actNode to actNode_debug.dot");
+        HashSet<Long> maxiActions = new HashSet<>();
+        HashSet<Long> miniActions = new HashSet<>();
+
+        JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
+        {
+            @Override
+            public void setElement(long mask, double value, int code)
+            {
+                long filteredMask = mask & maxiMask;
+                // System.out.println("Maxi Minterm: " + filteredMask  + ", Value: " + value);
+                maxiActions.add(filteredMask);
+            }
+        }, 0);
+
+        JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
+        {
+            @Override
+            public void setElement(long mask, double value, int code)
+            {
+                long filteredMask = mask & miniMask;
+                // System.out.println("Mini Minterm: " + filteredMask + ", Value: " + value);
+                miniActions.add(filteredMask);
+            }
+        }, 0);
+
+        ArrayList<Long> maxiActionsList = new ArrayList<>(maxiActions);
+        Collections.sort(maxiActionsList);
+        ArrayList<Long> miniActionsList = new ArrayList<>(miniActions);
+        Collections.sort(miniActionsList);
+        // for (int i = 0; i < maxiActionsList.size(); i++) {
+        //     System.out.println("Maxi Action " + i + ": " + maxiActionsList.get(i));
+        // }
+        // for (int i = 0; i < miniActionsList.size(); i++) {
+        //     System.out.println("Mini Action " + i + ": " + miniActionsList.get(i));
+        // }
+
+        int nrows = maxiActionsList.size();
+        int ncols = miniActionsList.size();
+
+        ArrayList<ArrayList<Double>> mgame = new ArrayList<>(nrows);
+        for (int i = 0; i < nrows; i++) {
+            ArrayList<Double> row = new ArrayList<>(ncols);
+            for (int j = 0; j < ncols; j++) {
+                row.add(0.0);
+            }
+            mgame.add(row);
+        }
+
+        JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
+        {
+            @Override
+            public void setElement(long mask, double value, int code)
+            {
+                // System.out.println("Minterm: " + mask + ", Value: " + value);
+
+                long maxiActionMask = mask & maxiMask;
+                long miniActionMask = mask & miniMask;
+
+                int row = maxiActionsList.indexOf(maxiActionMask);
+                int col = miniActionsList.indexOf(miniActionMask);
+                assert row >= 0 && col >= 0 : "Action combination should be valid";
+
+                assert mgame.get(row).get(col) == 0.0 : "Matrix game entry should be empty";
+                mgame.get(row).set(col, value);
+            }
+        }, 0);
+
+        // for (int i = 0; i < nrows; i++) {
+        //     System.out.println("Row " + i + ": " + mgame.get(i));
+        // }
+
+        return mgame;
+    }
+
+    private void gatherNodesRec(JDDNode node, Map<JDDNode, Double> vals, HashSet<Integer> actVariableIndices)
+    {
+        if (node.isConstant()) {
+            return;
+        }
+        if (vals.containsKey(node)) {
+            return;
+        }
+
+        int variable = node.getIndex();
+        if (actVariableIndices.contains(variable)) {
+            // Top of action subgraph
+            vals.put(node, null); // value to be filled later
+            return;
+        }
+
+        gatherNodesRec(node.getThen(), vals, actVariableIndices);
+        gatherNodesRec(node.getElse(), vals, actVariableIndices);
+    }
+
+    private double solveMatrixGame(ArrayList<ArrayList<Double>> mgame) throws PrismException
+    {
+        int nrows = mgame.size();
+        int ncols = mgame.get(0).size();
+        // Special cases
+        if (nrows == 0 || ncols == 0)
+            return 0.0;
+        if (nrows == 1) {
+            double res = Double.POSITIVE_INFINITY;
+            for (int col = 0; col < ncols; col++) {
+                if (res > mgame.get(0).get(col))
+                    res = mgame.get(0).get(col);
+            }
+            return res;
+        }
+        if (ncols == 1) {
+            double res = Double.NEGATIVE_INFINITY;
+            for (int row = 0; row < nrows; row++) {
+                if (res < mgame.get(row).get(0))
+                    res = mgame.get(row).get(0);
+            }
+            return res;
+        }
+
+        LpSolve lp = null;
+        try {
+            lp = LpSolve.makeLp(0, nrows + 1); // v + p1..pn
+            // Bounds
+            lp.setBounds(1, -1e10, 1e10); // v unbounded (or very loose bounds)
+            for (int i = 0; i < nrows; i++) {
+                lp.setBounds(i + 2, 0.0, 1.0); // p_i in [0,1]
+            }
+            lp.setAddRowmode(true);
+            int kvars = nrows + 1;
+            int[] vari = new int[kvars];
+            double[] row = new double[kvars];
+            // For each column: -v + sum_i p_i * a_ij >= 0
+            for (int j = 0; j < ncols; j++) {
+                vari[0] = 1;
+                row[0] = -1.0;
+                for (int i = 0; i < nrows; i++) {
+                    vari[i + 1] = i + 2;
+                    row[i + 1] = mgame.get(i).get(j);
+                }
+                lp.addConstraintex(kvars, row, vari, LpSolve.GE, 0.0);
+            }
+            // sum p_i = 1
+            for (int i = 0; i < kvars; i++) {
+                vari[i] = i + 1;
+                row[i] = (i == 0) ? 0.0 : 1.0;
+            }
+            lp.addConstraintex(kvars, row, vari, LpSolve.EQ, 1.0);
+            lp.setAddRowmode(false);
+            // Objective: maximize v
+            for (int i = 0; i < kvars; i++) {
+                vari[i] = i + 1;
+                row[i] = (i == 0) ? 1.0 : 0.0;
+            }
+            lp.setObjFnex(kvars, row, vari);
+            lp.setMaxim();
+            int status = lp.solve();
+            if (status == LpSolve.OPTIMAL) {
+                double res = lp.getObjective();
+                lp.deleteLp();
+                return res;
+            } else {
+                lp.deleteLp();
+                throw new PrismException("lpSolve could not find an optimal solution");
+            }
+        } catch (LpSolveException e) {
+            if (lp != null)
+                lp.deleteLp();
+            throw new PrismException("Exception from lpSolve: " + e.getMessage());
+        }
+    }
+
     // Auxiliary functions
     /**
-    * Set a coalition of players for the current SMG
+    * Set a coalition of players for the current CSG
     * (which effectively makes it an STPG with player 1 representing the coalition and 2 the rest).
-    * Create the required DDs (ddc1, ddc2).
     * If {@code coalition} is null, the DDs are instead derefed.
     * @param coalition Coalition info object
     */
@@ -966,14 +1310,18 @@ public class CSGModelChecker extends NonProbModelChecker
         }
 
         // Build DDs to represent players in each coalition
+        // c1ActVars = actions of the coalition (the player/coalition we're analyzing)
+        // c2ActVars = actions of the rest (the adversary)
         model.getPlayerInfo().setCoalition(coalition);
         c1ActVars = new JDDVars();
         c2ActVars = new JDDVars();
         for (int p = 0; p < model.getNumPlayers(); p++) {
+            // Note: getPlayer(p) returns the coalition index (0 for coalition, 1 for rest)
             if (model.getPlayerInfo().getPlayer(p) == 0) {
+                // Player is in the coalition - add to c1ActVars (coalition = player 1 in STPG)
                 c1ActVars.mergeVarsFrom(model.getActDDVarsForPlayer(p));
-            }
-            if (model.getPlayerInfo().getPlayer(p) == 1) {
+            } else {
+                // Player is NOT in coalition - add to c2ActVars (rest = player 2 in STPG)
                 c2ActVars.mergeVarsFrom(model.getActDDVarsForPlayer(p));
             }
         }

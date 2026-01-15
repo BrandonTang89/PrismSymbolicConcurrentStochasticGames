@@ -3,9 +3,6 @@
 Benchmarking script for CSG model checking.
 Compares MTBDD vs Explicit model checking for a set of property checks.
 
-For now this contains a single test:
- - Jamming 4, property 1, slots=23
-
 Usage similar to bench_csg_model_creation.py
 """
 
@@ -40,6 +37,7 @@ class BenchmarkResult:
     num_states: Optional[int] = None
     num_transitions: Optional[int] = None
     model_check_time: Optional[float] = None
+    precomp_time: Optional[float] = None
     runs: int = 1
     model_check_time_std: Optional[float] = None
     error: Optional[str] = None
@@ -72,17 +70,16 @@ def extract_metrics(output: str) -> dict:
     if trans_match:
         metrics["num_transitions"] = int(trans_match.group(1))
 
+    # Precomputation time
+    precomp_match = re.search(r"Precomputation took\s+([\d.]+)\s+seconds?", output)
+    if precomp_match:
+        metrics["precomp_time"] = float(precomp_match.group(1))
+
     # Model checking time - try a few common patterns
     time_match = re.search(
-        r"Time for model (?:checking|construction|checking of properties):\s+([\d.]+)\s+seconds?",
+        r"Time for model checking:\s+([\d.]+)\s+seconds?",
         output,
     )
-    if not time_match:
-        time_match = re.search(r"Model checking time:\s+([\d.]+)\s+seconds?", output)
-    if not time_match:
-        time_match = re.search(
-            r"Time for property checking:\s+([\d.]+)\s+seconds?", output
-        )
 
     if time_match:
         metrics["model_check_time"] = float(time_match.group(1))
@@ -167,6 +164,7 @@ def run_benchmark(
         num_states=last_metrics.get("num_states"),
         num_transitions=last_metrics.get("num_transitions"),
         model_check_time=avg_time,
+        precomp_time=last_metrics.get("precomp_time"),
         runs=len(model_check_times) if model_check_times else 0,
         model_check_time_std=std_time,
         error=error,
@@ -176,18 +174,19 @@ def run_benchmark(
 
 
 def print_results_table(results: List[BenchmarkResult]):
-    print("\n" + "=" * 120)
+    print("\n" + "=" * 140)
     print("MODEL CHECK BENCHMARK RESULTS")
-    print("=" * 120)
+    print("=" * 140)
 
-    header = f"{'Name':<30} {'Mode':<8} {'Prop':<6} {'Constants':<20} {'Results':<30} {'States':<8} {'Trans':<8} {'Time(s)':<12} {'Runs':<5} {'Error':<10}"
+    header = f"{'Name':<30} {'Mode':<8} {'Prop':<6} {'Constants':<20} {'Results':<15} {'States':<8} {'Trans':<8} {'Precomp(s)':<12} {'Time(s)':<12} {'Runs':<5} {'Error':<10}"
     print(header)
-    print("-" * 120)
+    print("-" * 140)
 
     for r in results:
         results_str = ",".join(f"{v:.9g}" for v in r.results) if r.results else "N/A"
         states_str = str(r.num_states) if r.num_states else "N/A"
         trans_str = str(r.num_transitions) if r.num_transitions else "N/A"
+        precomp_str = f"{r.precomp_time:.3f}" if r.precomp_time else "N/A"
         time_str = (
             (
                 f"{r.model_check_time:.3f}±{r.model_check_time_std:.3f}"
@@ -199,21 +198,21 @@ def print_results_table(results: List[BenchmarkResult]):
         )
         err = r.error or ""
 
-        row = f"{r.name:<30} {r.mode:<8} {r.prop_index:<6} {r.constants:<20} {results_str:<30} {states_str:<8} {trans_str:<8} {time_str:<12} {r.runs:<5} {err:<10}"
+        row = f"{r.name:<30} {r.mode:<8} {r.prop_index:<6} {r.constants:<20} {results_str:<15} {states_str:<8} {trans_str:<8} {precomp_str:<12} {time_str:<12} {r.runs:<5} {err:<10}"
         print(row)
 
-    print("=" * 120)
+    print("=" * 140)
 
 
 # Single benchmark: Jamming 4, prop 1, slots=23
 BENCHMARKS = [
-    # BenchmarkConfig(
-    #     name="Jamming 4 (medium)",
-    #     model_file="prism-examples/csgs/jamming/jamming4.prism",
-    #     props_file="prism-examples/csgs/jamming/jamming.props",
-    #     prop_index=1,
-    #     constants={"slots": 23},
-    # ),
+    BenchmarkConfig(
+        name="Jamming 4 (medium)",
+        model_file="prism-examples/csgs/jamming/jamming4.prism",
+        props_file="prism-examples/csgs/jamming/jamming.props",
+        prop_index=1,
+        constants={"slots": 23},
+    ),
     BenchmarkConfig(
         name="Jamming 6 Prop 1 (small)",
         model_file="prism-examples/csgs/jamming/jamming6.prism",
@@ -229,19 +228,33 @@ BENCHMARKS = [
         constants={"slots": 23},
     ),
     BenchmarkConfig(
-        name="Jamming 6 Prop 1 (Big)",
-        model_file="prism-examples/csgs/jamming/jamming6.prism",
-        props_file="prism-examples/csgs/jamming/jamming.props",
-        prop_index=1,
-        constants={"slots": 24},
-    ),
-    BenchmarkConfig(
-        name="Aloha Backoff 3 (medium)",
+        name="Aloha Backoff 3 Prop 3 (medium)",
         model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
         props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
         prop_index=3,
         constants={"bcmax": 4, "D": 5, "q": 0.8},
     ),
+    # BenchmarkConfig(
+    #     name="Aloha Backoff 3 Prop 3 (big)",
+    #     model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
+    #     props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
+    #     prop_index=3,
+    #     constants={"bcmax": 5, "D": 5, "q": 0.8},
+    # ),
+    BenchmarkConfig(
+        name="Robot Coordination Prop 1 (medium)",
+        model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
+        props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
+        prop_index=1,
+        constants={"q": 0.1, "l": 10},
+    ),
+    # BenchmarkConfig(
+    #     name="Robot Coordination Prop 1 (big)",
+    #     model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
+    #     props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
+    #     prop_index=1,
+    #     constants={"q": 0.1, "l": 20},
+    # ),
 ]
 
 
@@ -297,6 +310,7 @@ def export_csv(results: List[BenchmarkResult], filename: str):
                 "Results",
                 "States",
                 "Transitions",
+                "PrecompTime",
                 "TimeAvg",
                 "TimeStd",
                 "Runs",
@@ -313,6 +327,7 @@ def export_csv(results: List[BenchmarkResult], filename: str):
                     ";".join(str(x) for x in (r.results or [])),
                     r.num_states or "",
                     r.num_transitions or "",
+                    r.precomp_time or "",
                     r.model_check_time or "",
                     r.model_check_time_std or "",
                     r.runs,

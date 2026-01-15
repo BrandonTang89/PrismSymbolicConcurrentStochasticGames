@@ -11,3 +11,11 @@
 ## Running Individual Tests
 - `prism/bin/prism prism-examples/csgs/aloha/aloha_backoff2.prism prism-examples/csgs/aloha/aloha_b
 ackoff2.props -mtbdd 2>&1 -prop 2 -const bcmax=2,D=2,q=0.8`
+
+
+## Relevant APIs
+- `node.getThen()`
+- `node.getElse()`
+- `node.IsConstant()`
+- `node.getValue()`
+- `node.getIndex()` (for non-terminal)

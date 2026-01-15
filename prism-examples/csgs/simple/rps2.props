@@ -12,3 +12,6 @@ const int k; // number of rounds
 // when K=1 have a single round, i.e. the matrix game
 <<player1>>R{"utility1"}max=?[C<=k]
 <<player2>>R{"utility2"}max=?[C<=k]
+
+// max probability of winning the next round
+<<player1>> Pmax=? [ X win=1 ]
