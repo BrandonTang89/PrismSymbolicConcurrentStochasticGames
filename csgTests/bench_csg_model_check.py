@@ -3,9 +3,6 @@
 Benchmarking script for CSG model checking.
 Compares MTBDD vs Explicit model checking for a set of property checks.
 
-For now this contains a single test:
- - Jamming 4, property 1, slots=23
-
 Usage similar to bench_csg_model_creation.py
 """
 
@@ -214,27 +211,27 @@ BENCHMARKS = [
     #     prop_index=1,
     #     constants={"slots": 23},
     # ),
-    BenchmarkConfig(
-        name="Jamming 6 Prop 1 (small)",
-        model_file="prism-examples/csgs/jamming/jamming6.prism",
-        props_file="prism-examples/csgs/jamming/jamming.props",
-        prop_index=1,
-        constants={"slots": 10},
-    ),
-    BenchmarkConfig(
-        name="Jamming 6 Prop 1 (medium)",
-        model_file="prism-examples/csgs/jamming/jamming6.prism",
-        props_file="prism-examples/csgs/jamming/jamming.props",
-        prop_index=1,
-        constants={"slots": 23},
-    ),
-    BenchmarkConfig(
-        name="Jamming 6 Prop 1 (Big)",
-        model_file="prism-examples/csgs/jamming/jamming6.prism",
-        props_file="prism-examples/csgs/jamming/jamming.props",
-        prop_index=1,
-        constants={"slots": 24},
-    ),
+    # BenchmarkConfig(
+    #     name="Jamming 6 Prop 1 (small)",
+    #     model_file="prism-examples/csgs/jamming/jamming6.prism",
+    #     props_file="prism-examples/csgs/jamming/jamming.props",
+    #     prop_index=1,
+    #     constants={"slots": 10},
+    # ),
+    # BenchmarkConfig(
+    #     name="Jamming 6 Prop 1 (medium)",
+    #     model_file="prism-examples/csgs/jamming/jamming6.prism",
+    #     props_file="prism-examples/csgs/jamming/jamming.props",
+    #     prop_index=1,
+    #     constants={"slots": 23},
+    # ),
+    # BenchmarkConfig(
+    #     name="Jamming 6 Prop 1 (Big)",
+    #     model_file="prism-examples/csgs/jamming/jamming6.prism",
+    #     props_file="prism-examples/csgs/jamming/jamming.props",
+    #     prop_index=1,
+    #     constants={"slots": 24},
+    # ),
     BenchmarkConfig(
         name="Aloha Backoff 3 (medium)",
         model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",

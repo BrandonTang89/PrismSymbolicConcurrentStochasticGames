@@ -39,15 +39,15 @@ import symbolic.states.StateValuesMTBDD;
 public class CSGModelChecker extends NonProbModelChecker
 {
 
+    // Configure between hybrid and symbolic
+    protected boolean use_hybrid = true;
+
     // CSG Model
     protected CSGModel model;
 
     // Variables for Actions of the Coalitions
     protected JDDVars c1ActVars;
     protected JDDVars c2ActVars;
-
-    // Epsilon for Regret Matching+
-    // protected double termCritParam = 1e-9;
 
     // Use Precomputation Algorithms?
     protected boolean precomp = true;
@@ -57,7 +57,7 @@ public class CSGModelChecker extends NonProbModelChecker
     // Max iterations for value iteration of Until
     protected int maxIters;
 
-    public CSGModelChecker(Prism prism, Model m, PropertiesFile pf) throws PrismException
+    public CSGModelChecker(Prism prism, Model m, PropertiesFile pf, boolean should_use_hybrid) throws PrismException
     {
         super(prism, m, pf);
 
@@ -65,6 +65,7 @@ public class CSGModelChecker extends NonProbModelChecker
             throw new PrismException("CSGModelChecker requires a CSGModel");
         }
         this.model = (CSGModel) m;
+        this.use_hybrid = should_use_hybrid;
 
         maxIters = prism.getMaxIters();
     }
@@ -417,7 +418,9 @@ public class CSGModelChecker extends NonProbModelChecker
         target = JDD.SwapVariables(target, allDDRowVars, allDDColVars);
 
         // Max (P1) and min (P2)
-        target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+        if (use_hybrid) {
+            target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+        }
         JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
 
         sol = val(sol, trans, min1, min2);
@@ -722,9 +725,12 @@ public class CSGModelChecker extends NonProbModelChecker
             tmp = sol.copy();
             // Matrix multiply: trans * target
 
-            // FOR HYBRID: Artifically support all relevant elements
             JDDNode target = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
-            target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+
+            // FOR HYBRID: Artifically support all relevant elements
+            if (use_hybrid) {
+                target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+            }
 
             JDDNode Z = JDD.MatrixMultiply(tr.copy(), target, allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)

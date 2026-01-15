@@ -209,7 +209,7 @@ public class StateModelChecker extends PrismComponent implements ModelChecker
 			mc = new GamesModelChecker(prism, model, propertiesFile);
 			break;
 		case CSG:
-			mc = new CSGModelChecker(prism, model, propertiesFile);
+			mc = new CSGModelChecker(prism, model, propertiesFile, true); // default to hybrid
 			break;
 		default:
 			throw new PrismException("Cannot create model checker for model type " + modelType);
