@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.BitSet;
 import java.util.Collections;
 import java.util.TreeSet;
 import common.SafeCast;
@@ -31,6 +32,7 @@ import prism.OpRelOpBound;
 import prism.Prism;
 import prism.PrismException;
 import prism.PrismNotSupportedException;
+import prism.PrismSettings;
 import symbolic.model.CSGModel;
 import symbolic.model.Model;
 import symbolic.states.StateValues;
@@ -50,9 +52,9 @@ public class CSGModelChecker extends NonProbModelChecker
     protected JDDVars c2ActVars;
 
     // Use Precomputation Algorithms?
-    protected boolean precomp = true;
-    protected boolean prob0 = true;
-    protected boolean prob1 = true;
+    protected boolean precomp = settings.getBoolean(PrismSettings.PRISM_PRECOMPUTATION);
+    protected boolean prob0 = settings.getBoolean(PrismSettings.PRISM_PROB0);
+    protected boolean prob1 = settings.getBoolean(PrismSettings.PRISM_PROB1);
 
     // Max iterations for value iteration of Until
     protected int maxIters;
@@ -552,6 +554,32 @@ public class CSGModelChecker extends NonProbModelChecker
             JDD.Deref(p1);
             p1 = tmp1;
         }
+
+        // JDDNode x = JDD.Constant(0);
+        // JDDNode y = model.getReach().copy();
+        // JDDNode sol1 = JDD.Constant(0);
+        // boolean done_x, done_y;
+        // done_y = false;
+        // while (!done_y) {
+        // 	done_x = false;
+        //     JDD.Deref(x);
+        // 	x = JDD.Constant(0);
+        // 	while (!done_x) {
+        //         JDD.Deref(sol1);
+        //         sol1 = JDD.Constant(0);
+        // 		sol1.or(apreXY(csg, x, y));
+        // 		sol1.and(a);
+        // 		sol1.or(b);
+        // 		done_x = x.equals(sol1);
+        // 		x.clear();
+        // 		x.or(sol1);
+        // 	}
+        // 	done_y = y.equals(x);
+        // 	y.clear();
+        // 	y.or(x);
+        // }
+        // p1 = JDD.Or(y, target.copy());
+
         // Derefs
         JDD.Deref(remain);
         JDD.Deref(target);
@@ -652,11 +680,13 @@ public class CSGModelChecker extends NonProbModelChecker
             if (precomp && prob0) {
                 no = prob0(b1.copy(), b2.copy(), min1, min2);
             } else {
+                mainLog.println("Skipping Prob0 precomputation");
                 no = JDD.And(reach.copy(), JDD.Not(JDD.Or(b1.copy(), b2.copy())));
             }
             if (precomp && prob1) {
                 yes = prob1(b1.copy(), b2.copy(), min1, min2);
             } else {
+                mainLog.println("Skipping Prob1 precomputation");
                 yes = b2.copy();
             }
             maybe = JDD.And(reach.copy(), JDD.Not(JDD.Or(yes.copy(), no.copy())));
@@ -1156,9 +1186,9 @@ public class CSGModelChecker extends NonProbModelChecker
             }
         }, 0);
 
-        for (int i = 0; i < nrows; i++) {
-            System.out.println("Row " + i + ": " + mgame.get(i));
-        }
+        // for (int i = 0; i < nrows; i++) {
+        //     System.out.println("Row " + i + ": " + mgame.get(i));
+        // }
 
         return mgame;
     }

@@ -407,7 +407,6 @@ public class CSGModelChecker extends ProbModelChecker
 		// If <<C>>Pmin=? [phi1 U phi2], sets coalition to compute <<N\C>>Pmax>=1 [F phi2] to compute the set "yes", that is, the
 		// set of state from which N\C can force C to reach phi with probability 1 while remaining in phi1
 		
-		
 		buildCoalitions(csg, coalition, min1);
 		timerProb1 = System.currentTimeMillis();
 		if (!bounded && precomp && prob1) {

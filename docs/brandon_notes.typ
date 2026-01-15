@@ -54,11 +54,11 @@
 #text(weight: 500, 1.1em, [Word Count: #total-words])
 
 == Todo
-- Deal with regret matching convergence issues
-- Strategy synthesis
-- Brenchmarks and Evaluation
+- Precomputation reading and implementation
+- hybrid approach theory
 
 == Potential To-Dos
+- Strategy synthesis
 - Representation of rewards
 - Do checks during module translations
 
@@ -595,7 +595,7 @@ We generate the following BDD to represent for what actions are available to pla
 $ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) > Constant(0.5) $
 - Abstracting over $S'$ gives a ADD of type $S -> Act_a times Act_b -> {0, 1}$ since all the probabilities of transitions from $s$ to any $s'$ must sum to 1 for valid action tuples and 0 otherwise.
 - For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a transition, then $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max
-- We use $> 0.5$ to convert the ADD to a BDD since the double values should either be 0 or 
+- We use $> 0.5$ to convert the ADD to a BDD since the double values should either be 0 or
 
 We do the uniform initialisation of current/accumulated strategies and zero initialisation of regrets as follows:
 $
@@ -745,6 +745,33 @@ _This strategy should also be the strategies of the players in the relevant prop
   [K=1, td=1], [1409], [76481], [8.83], [*0.19*],
   [K=2, td=2], [7825], [325275], [12.94], [*0.46*],
 )
+#table(
+  columns: (auto, auto, auto, auto, auto, auto, auto, auto),
+
+  inset: 10pt,
+  align: horizon,
+
+  table.header(
+    table.cell(rowspan: 3)[Case Study \ [parameters]],
+    table.cell(rowspan: 3)[Param. Values],
+    table.cell(colspan: 6)[Verification Time],
+    table.cell(colspan: 3)[Symbolic],
+    table.cell(colspan: 3)[Explicit],
+    [Qual (s)], [Quant (s)], [Total (s)],
+    [Qual (s)], [Quant (s)], [Total (s)],
+
+    table.cell(rowspan: 1)[Jamming 4 \ [slots]],
+    [slots=23], [*0.01*], [2.18], [*2.19*], [4.79], [*1.19*], [5.98],
+    table.cell(rowspan: 2)[Jamming 6 Prop 1 \ [slots]],
+    [slots=10], [*0.01*], [*0.38*], [*0.39*], [1.31], [0.56], [1.87],
+    [slots=23], [*0.01*], [*3.02*], [*3.03*], [19.81], [3.53], [23.34],
+    table.cell(rowspan: 1)[Aloha Backoff 3 Prop 3 \ [D, bcmax, q]],
+    [bcmax=4, D=5, q=0.8], [*0.07*], [0.99], [*1.06*], [6.81], [*0.40*], [7.21],
+    table.cell(rowspan: 1)[Robot Coordination Prop 1 \ [l, q]],
+    [q=0.1, l=10], [*0.00*], [28.24], [28.25], [4.80], [*1.18*], [*5.98*],
+  ),
+)
+
 
 == Furtherwork
 Consider working towards support for general-sum properties and more than 2 coalitions, as described in @correlatedEquilibriaAndFairnessInCSGs.
