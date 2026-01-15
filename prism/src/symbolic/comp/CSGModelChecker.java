@@ -777,7 +777,6 @@ public class CSGModelChecker extends NonProbModelChecker
      */
     JDDNode val(JDDNode Z, JDDNode tr, boolean min1, boolean min2) throws PrismException
     {
-        // 
         // min1 means coalition 1 is minimizing, max otherwise
         assert (min1 && !min2) || (!min1 && min2) : "1 Coalition is min, other max";
         if (!min1 && min2) {
@@ -982,7 +981,7 @@ public class CSGModelChecker extends NonProbModelChecker
         // JDD.ExportDDToDotFile(Z, "Z_debug.dot");
         // System.out.println("Exported Z to Z_debug.dot");
 
-        // Gather Top of Action Subgraph Nodes
+        // == Gather Top of Action Subgraph Nodes
         HashSet<Integer> actVariableIndices = new HashSet<>();
         JDDVars actVars = model.getAllActDDVars();
         for (int v = 0; v < actVars.n(); v++) {
@@ -992,17 +991,48 @@ public class CSGModelChecker extends NonProbModelChecker
         Map<JDDNode, Double> vals = new HashMap<>(); // map from top of action subgraphs to computed values
         gatherNodesRec(Z, vals, actVariableIndices);
 
-        // For each action subgraph, build matrix game and solve it
+        // == For each action subgraph, build matrix game and solve it
+        // Determine the actions for each player
+        final long[] maxiMaskA = { 0 }; // which indices in actVars correspond to maxiVars
+        final long[] miniMaskA = { 0 };
+
+        HashSet<JDDNode> maxiNodes = new HashSet<>();
+        for (int v = 0; v < maxiVars.n(); v++) {
+            JDDNode var = maxiVars.getVar(v);
+            // System.out.println("Maxi Var: " + var.getIndex());
+            maxiNodes.add(var);
+        }
+        HashSet<JDDNode> miniNodes = new HashSet<>();
+        for (int v = 0; v < miniVars.n(); v++) {
+            JDDNode var = miniVars.getVar(v);
+            // System.out.println("Mini Var: " + var.getIndex());
+            miniNodes.add(var);
+        }
+        JDDVars allActVars = model.getAllActDDVars();
+        for (int v = 0; v < allActVars.n(); v++) {
+            JDDNode var = allActVars.getVar(v);
+            if (maxiNodes.contains(var)) {
+                // mask in the same order as TraverseVector
+                maxiMaskA[0] |= (1L << (allActVars.n() - 1 - v));
+            } else if (miniNodes.contains(var)) {
+                // mask in the same order as TraverseVector
+                miniMaskA[0] |= (1L << (allActVars.n() - 1 - v));
+            }
+        }
+
+        // System.out.println("Maxi Mask: " + maxiMask[0]);
+        // System.out.println("Mini Mask: " + miniMask[0]);
+
         for (Map.Entry<JDDNode, Double> entry : vals.entrySet()) {
             JDDNode actNode = entry.getKey();
 
-            ArrayList<ArrayList<Double>> mgame = buildMatrixGame(actNode, maxiVars, miniVars);
+            ArrayList<ArrayList<Double>> mgame = buildMatrixGame(actNode, maxiMaskA[0], miniMaskA[0]);
             double val = solveMatrixGame(mgame);
 
             entry.setValue(val);
         }
 
-        // Build result MTBDD with memoization to avoid redundant computation
+        // == Build result MTBDD with memoization to avoid redundant computation
         Map<JDDNode, JDDNode> memo = new HashMap<>();
         JDDNode result = substituteNodesMemo(Z, vals, memo);
         memo.clear();
@@ -1049,49 +1079,19 @@ public class CSGModelChecker extends NonProbModelChecker
         return result;
     }
 
-    private ArrayList<ArrayList<Double>> buildMatrixGame(JDDNode actNode, JDDVars maxiVars, JDDVars miniVars)
+    private ArrayList<ArrayList<Double>> buildMatrixGame(JDDNode actNode, long maxiMask, long miniMask)
     {
         // JDD.ExportDDToDotFile(actNode, "actNode_debug.dot");
         // System.out.println("Exported actNode to actNode_debug.dot");
-
-        // Determine the actions for each player
         HashSet<Long> maxiActions = new HashSet<>();
         HashSet<Long> miniActions = new HashSet<>();
-        final long[] maxiMask = { 0 }; // which indices in actVars correspond to maxiVars
-        final long[] miniMask = { 0 };
 
-        HashSet<JDDNode> maxiNodes = new HashSet<>();
-        for (int v = 0; v < maxiVars.n(); v++) {
-            JDDNode var = maxiVars.getVar(v);
-            // System.out.println("Maxi Var: " + var.getIndex());
-            maxiNodes.add(var);
-        }
-        HashSet<JDDNode> miniNodes = new HashSet<>();
-        for (int v = 0; v < miniVars.n(); v++) {
-            JDDNode var = miniVars.getVar(v);
-            // System.out.println("Mini Var: " + var.getIndex());
-            miniNodes.add(var);
-        }
-        JDDVars allActVars = model.getAllActDDVars();
-        for (int v = 0; v < allActVars.n(); v++) {
-            JDDNode var = allActVars.getVar(v);
-            if (maxiNodes.contains(var)) {
-                // mask in the same order as TraverseVector
-                maxiMask[0] |= (1L << (allActVars.n() - 1 - v));
-            } else if (miniNodes.contains(var)) {
-                // mask in the same order as TraverseVector
-                miniMask[0] |= (1L << (allActVars.n() - 1 - v));
-            }
-        }
-
-        // System.out.println("Maxi Mask: " + maxiMask[0]);
-        // System.out.println("Mini Mask: " + miniMask[0]);
         JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
         {
             @Override
             public void setElement(long mask, double value, int code)
             {
-                long filteredMask = mask & maxiMask[0];
+                long filteredMask = mask & maxiMask;
                 // System.out.println("Maxi Minterm: " + filteredMask  + ", Value: " + value);
                 maxiActions.add(filteredMask);
             }
@@ -1102,7 +1102,7 @@ public class CSGModelChecker extends NonProbModelChecker
             @Override
             public void setElement(long mask, double value, int code)
             {
-                long filteredMask = mask & miniMask[0];
+                long filteredMask = mask & miniMask;
                 // System.out.println("Mini Minterm: " + filteredMask + ", Value: " + value);
                 miniActions.add(filteredMask);
             }
@@ -1136,13 +1136,14 @@ public class CSGModelChecker extends NonProbModelChecker
             @Override
             public void setElement(long mask, double value, int code)
             {
-                long maxiActionMask = mask & maxiMask[0];
-                long miniActionMask = mask & miniMask[0];
+                // System.out.println("Minterm: " + mask + ", Value: " + value);
+
+                long maxiActionMask = mask & maxiMask;
+                long miniActionMask = mask & miniMask;
 
                 int row = maxiActionsList.indexOf(maxiActionMask);
                 int col = miniActionsList.indexOf(miniActionMask);
                 assert row >= 0 && col >= 0 : "Action combination should be valid";
-                // System.out.println("Minterm: " + mask + ", Value: " + value);
 
                 assert mgame.get(row).get(col) == 0.0 : "Matrix game entry should be empty";
                 mgame.get(row).set(col, value);
