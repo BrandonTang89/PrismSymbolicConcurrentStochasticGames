@@ -723,9 +723,10 @@ public class CSGModelChecker extends NonProbModelChecker
             // Matrix multiply: trans * target
 
             // FOR HYBRID: Artifically support all relevant elements
-            sol = JDD.Max(sol, JDD.Constant(1e-10)); // Avoid zeros
+            JDDNode target = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
+            target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
 
-            JDDNode Z = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol, allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
+            JDDNode Z = JDD.MatrixMultiply(tr.copy(), target, allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
             sol = val(Z, tr, min1, min2);
             // Yes states
@@ -780,6 +781,7 @@ public class CSGModelChecker extends NonProbModelChecker
         // min1 means coalition 1 is minimizing, max otherwise
         assert (min1 && !min2) || (!min1 && min2) : "1 Coalition is min, other max";
         if (!min1 && min2) {
+            System.out.println("Val: C1 is max, C2 is min");
             return valMinMaxHybrid(Z, tr, c1ActVars, c2ActVars);
         } else {
             return valMinMaxHybrid(Z, tr, c2ActVars, c1ActVars);
@@ -977,6 +979,10 @@ public class CSGModelChecker extends NonProbModelChecker
             return result;
         }
 
+        // Export Z to dot file for debugging
+        JDD.ExportDDToDotFile(Z, "Z_debug.dot");
+        System.out.println("Exported Z to Z_debug.dot");
+
         // Gather Top of Action Subgraph Nodes
         HashSet<Integer> actVariableIndices = new HashSet<>();
         JDDVars actVars = model.getAllActDDVars();
@@ -1046,6 +1052,9 @@ public class CSGModelChecker extends NonProbModelChecker
 
     private ArrayList<ArrayList<Double>> buildMatrixGame(JDDNode actNode, JDDVars maxiVars, JDDVars miniVars)
     {
+        JDD.ExportDDToDotFile(actNode, "actNode_debug.dot");
+        System.out.println("Exported actNode to actNode_debug.dot");
+
         // Determine the actions for each player
         HashSet<Long> maxiActions = new HashSet<>();
         HashSet<Long> miniActions = new HashSet<>();
@@ -1055,19 +1064,24 @@ public class CSGModelChecker extends NonProbModelChecker
         HashSet<JDDNode> maxiNodes = new HashSet<>();
         for (int v = 0; v < maxiVars.n(); v++) {
             JDDNode var = maxiVars.getVar(v);
+            System.out.println("Maxi Var: " + var.getIndex());
             maxiNodes.add(var);
         }
         HashSet<JDDNode> miniNodes = new HashSet<>();
         for (int v = 0; v < miniVars.n(); v++) {
             JDDNode var = miniVars.getVar(v);
+            System.out.println("Mini Var: " + var.getIndex());
             miniNodes.add(var);
         }
-        for (int v = 0; v < model.getAllActDDVars().n(); v++) {
-            JDDNode var = model.getAllActDDVars().getVar(v);
+        JDDVars allActVars = model.getAllActDDVars();
+        for (int v = 0; v < allActVars.n(); v++) {
+            JDDNode var = allActVars.getVar(v);
             if (maxiNodes.contains(var)) {
-                maxiMask[0] |= (1L << v);
+                // mask in the same order as TraverseVector
+                maxiMask[0] |= (1L << (allActVars.n() - 1 - v));
             } else if (miniNodes.contains(var)) {
-                miniMask[0] |= (1L << v);
+                // mask in the same order as TraverseVector
+                miniMask[0] |= (1L << (allActVars.n() - 1 - v));
             }
         }
 
@@ -1099,6 +1113,12 @@ public class CSGModelChecker extends NonProbModelChecker
         Collections.sort(maxiActionsList);
         ArrayList<Long> miniActionsList = new ArrayList<>(miniActions);
         Collections.sort(miniActionsList);
+        for (int i = 0; i < maxiActionsList.size(); i++) {
+            System.out.println("Maxi Action " + i + ": " + maxiActionsList.get(i));
+        }
+        for (int i = 0; i < miniActionsList.size(); i++) {
+            System.out.println("Mini Action " + i + ": " + miniActionsList.get(i));
+        }
 
         int nrows = maxiActionsList.size();
         int ncols = miniActionsList.size();
@@ -1123,16 +1143,16 @@ public class CSGModelChecker extends NonProbModelChecker
                 int row = maxiActionsList.indexOf(maxiActionMask);
                 int col = miniActionsList.indexOf(miniActionMask);
                 assert row >= 0 && col >= 0 : "Action combination should be valid";
-                // System.out.println("Minterm: " + mask + ", Value: " + value);
+                System.out.println("Minterm: " + mask + ", Value: " + value);
 
                 assert mgame.get(row).get(col) == 0.0 : "Matrix game entry should be empty";
                 mgame.get(row).set(col, value);
             }
         }, 0);
 
-        // for (int i = 0; i < nrows; i++) {
-        //     System.out.println("Row " + i + ": " + mgame.get(i));
-        // }
+        for (int i = 0; i < nrows; i++) {
+            System.out.println("Row " + i + ": " + mgame.get(i));
+        }
 
         return mgame;
     }
@@ -1254,14 +1274,18 @@ public class CSGModelChecker extends NonProbModelChecker
         }
 
         // Build DDs to represent players in each coalition
+        // c1ActVars = actions of the coalition (the player/coalition we're analyzing)
+        // c2ActVars = actions of the rest (the adversary)
         model.getPlayerInfo().setCoalition(coalition);
         c1ActVars = new JDDVars();
         c2ActVars = new JDDVars();
         for (int p = 0; p < model.getNumPlayers(); p++) {
+            // Note: getPlayer(p) returns the coalition index (0 for coalition, 1 for rest)
             if (model.getPlayerInfo().getPlayer(p) == 0) {
+                // Player is in the coalition - add to c1ActVars (coalition = player 1 in STPG)
                 c1ActVars.mergeVarsFrom(model.getActDDVarsForPlayer(p));
-            }
-            if (model.getPlayerInfo().getPlayer(p) == 1) {
+            } else {
+                // Player is NOT in coalition - add to c2ActVars (rest = player 2 in STPG)
                 c2ActVars.mergeVarsFrom(model.getActDDVarsForPlayer(p));
             }
         }

@@ -784,8 +784,10 @@ public class Modules2MTBDD
 				assert (actions.size() > 0); // at least idle action
 				int numActionVars = (int) Math.ceil(Math.log(actions.size()) / Math.log(2));
 				playerActionVars[player] = new JDDVars();
+				System.out.println("Allocating " + numActionVars + " action vars for player " + modulesFile.getPlayer(player).getName());
 				for (int v = 0; v < numActionVars; v++) {
 					playerActionVars[player].addVar(modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".a" + v));
+					System.out.println(playerActionVars[player].getVar(v).getIndex());
 				}
 			}
 		}

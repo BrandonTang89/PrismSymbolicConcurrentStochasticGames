@@ -42,6 +42,7 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         for (int i = 0; i < actDDVars.length; i++) {
             this.allActDDVars.copyVarsFrom(actDDVars[i]);
         }
+        this.allActDDVars.sortByIndex();
     }
 
     // Mutators
