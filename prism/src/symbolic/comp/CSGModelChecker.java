@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.TreeSet;
 import common.SafeCast;
 
@@ -13,6 +14,7 @@ import explicit.MinMax;
 import jdd.JDD;
 import jdd.JDDNode;
 import jdd.JDDVars;
+import jdd.JDDVectorConsumer;
 import lpsolve.LpSolve;
 import lpsolve.LpSolveException;
 import parser.ast.Coalition;
@@ -413,9 +415,11 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // Matrix multiply: trans * target
         target = JDD.SwapVariables(target, allDDRowVars, allDDColVars);
-        JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
 
         // Max (P1) and min (P2)
+        target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+        JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
+
         sol = val(sol, trans, min1, min2);
 
         timer = System.currentTimeMillis() - timer;
@@ -717,6 +721,10 @@ public class CSGModelChecker extends NonProbModelChecker
         while (!done) {
             tmp = sol.copy();
             // Matrix multiply: trans * target
+
+            // FOR HYBRID: Artifically support all relevant elements
+            sol = JDD.Max(sol, JDD.Constant(1e-10)); // Avoid zeros
+
             JDDNode Z = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol, allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
             sol = val(Z, tr, min1, min2);
@@ -969,92 +977,175 @@ public class CSGModelChecker extends NonProbModelChecker
             return result;
         }
 
-        
         // Gather Top of Action Subgraph Nodes
         HashSet<Integer> actVariableIndices = new HashSet<>();
         JDDVars actVars = model.getAllActDDVars();
         for (int v = 0; v < actVars.n(); v++) {
             actVariableIndices.add(actVars.getVar(v).getIndex());
         }
-        
-        Map<JDDNode, Double> vals; // map from top of action subgraphs to computed values
+
+        Map<JDDNode, Double> vals = new HashMap<>(); // map from top of action subgraphs to computed values
         gatherNodesRec(Z, vals, actVariableIndices);
 
-        // For each Action Subgraph, build Matrix
+        // For each action subgraph, build matrix game and solve it
+        for (Map.Entry<JDDNode, Double> entry : vals.entrySet()) {
+            JDDNode actNode = entry.getKey();
 
+            ArrayList<ArrayList<Double>> mgame = buildMatrixGame(actNode, maxiVars, miniVars);
+            double val = solveMatrixGame(mgame);
 
-        // Build result MTBDD
-        JDDNode result = JDD.Constant(0);
-        mainLog.println("valMinMaxHybrid: perState entries=" + perState.size());
-        if (perState.containsKey(0)) {
-            Map<Long, Double> mm = perState.get(0);
-            mainLog.println("Initial state 0 has " + mm.size() + " matrix entries (unique action-pairs)");
-            TreeSet<Integer> rows0 = new TreeSet<>();
-            TreeSet<Integer> cols0 = new TreeSet<>();
-            for (Long key : mm.keySet()) {
-                int maxIdx = (int) (key >> 32);
-                int minIdx = (int) key.longValue();
-                rows0.add(maxIdx);
-                cols0.add(minIdx);
-            }
-            ArrayList<Integer> r0 = new ArrayList<>(rows0);
-            ArrayList<Integer> c0 = new ArrayList<>(cols0);
-            for (int ri = 0; ri < r0.size(); ri++) {
-                StringBuilder sb = new StringBuilder();
-                sb.append("row " + ri + ":");
-                for (int cj = 0; cj < c0.size(); cj++) {
-                    long key = (((long) r0.get(ri)) << 32) | (c0.get(cj) & 0xffffffffL);
-                    Double v = mm.get(key);
-                    sb.append(" " + (v == null ? 0.0 : v));
-                }
-                mainLog.println(sb.toString());
-            }
+            entry.setValue(val);
         }
-        for (Map.Entry<Integer, Map<Long, Double>> sEntry : perState.entrySet()) {
-            int s = sEntry.getKey();
-            Map<Long, Double> m = sEntry.getValue();
-            TreeSet<Integer> rows = new TreeSet<>();
-            TreeSet<Integer> cols = new TreeSet<>();
-            for (Long key : m.keySet()) {
-                int maxIdx = (int) (key >> 32);
-                int minIdx = (int) key.longValue();
-                rows.add(maxIdx);
-                cols.add(minIdx);
-            }
-            ArrayList<Integer> rowList = new ArrayList<>(rows);
-            ArrayList<Integer> colList = new ArrayList<>(cols);
-            ArrayList<ArrayList<Double>> mgame = new ArrayList<>();
-            for (int ri = 0; ri < rowList.size(); ri++) {
-                mgame.add(ri, new ArrayList<>());
-                for (int cj = 0; cj < colList.size(); cj++) {
-                    long key = (((long) rowList.get(ri)) << 32) | (colList.get(cj) & 0xffffffffL);
-                    Double v = m.get(key);
-                    mgame.get(ri).add((v == null) ? 0.0 : v);
-                }
-            }
-            double val = 0.0;
-            if (!rowList.isEmpty() && !colList.isEmpty()) {
-                val = solveMatrixGame(mgame);
-            }
-            JDDNode single = JDD.SetVectorElement(JDD.Constant(0), allDDRowVars, s, val);
-            JDDNode tmp = JDD.Plus(result, single);
-            JDD.Deref(result);
-            JDD.Deref(single);
-            result = tmp;
-        }
+
+        // Build result MTBDD with memoization to avoid redundant computation
+        Map<JDDNode, JDDNode> memo = new HashMap<>();
+        JDDNode result = substituteNodesMemo(Z, vals, memo);
+        memo.clear();
 
         JDD.Deref(Z);
+
         return result;
     }
 
-    private void gatherNodesRec(JDDNode node, Map<JDDNode, Double> vals, HashSet<Integer> actVariableIndices) {
+    /**
+    * Function to substitute nodes for a constant value in a MTBDD, with memoization.
+    * <br>[ REFS: <i>result</i>; DEREFS: None ]
+    */
+    private JDDNode substituteNodesMemo(JDDNode dd, Map<JDDNode, Double> vals, Map<JDDNode, JDDNode> memo)
+    {
+        // If this node has a substitution value, return it (unreferenced)
+        if (vals.containsKey(dd)) {
+            return JDD.Constant(vals.get(dd));
+        }
+
+        // If this is a constant, return a copy (referenced by caller)
+        if (dd.isConstant()) {
+            return dd.copy();
+        }
+
+        // If we've already computed this, return cached result (unreferenced)
+        if (memo.containsKey(dd)) {
+            JDDNode result = memo.get(dd);
+            JDD.Ref(result);
+            return result;
+        }
+
+        // Recursively substitute in children
+        JDDNode thenChild = substituteNodesMemo(dd.getThen(), vals, memo);
+        JDDNode elseChild = substituteNodesMemo(dd.getElse(), vals, memo);
+
+        // Rebuild using ITE
+        JDDNode var = JDD.Var(dd.getIndex());
+        JDDNode result = JDD.ITE(var, thenChild, elseChild);
+
+        // Cache the result (will be dereferenced by caller after substitution completes)
+        memo.put(dd, result);
+
+        return result;
+    }
+
+    private ArrayList<ArrayList<Double>> buildMatrixGame(JDDNode actNode, JDDVars maxiVars, JDDVars miniVars)
+    {
+        // Determine the actions for each player
+        HashSet<Long> maxiActions = new HashSet<>();
+        HashSet<Long> miniActions = new HashSet<>();
+        final long[] maxiMask = { 0 }; // which indices in actVars correspond to maxiVars
+        final long[] miniMask = { 0 };
+
+        HashSet<JDDNode> maxiNodes = new HashSet<>();
+        for (int v = 0; v < maxiVars.n(); v++) {
+            JDDNode var = maxiVars.getVar(v);
+            maxiNodes.add(var);
+        }
+        HashSet<JDDNode> miniNodes = new HashSet<>();
+        for (int v = 0; v < miniVars.n(); v++) {
+            JDDNode var = miniVars.getVar(v);
+            miniNodes.add(var);
+        }
+        for (int v = 0; v < model.getAllActDDVars().n(); v++) {
+            JDDNode var = model.getAllActDDVars().getVar(v);
+            if (maxiNodes.contains(var)) {
+                maxiMask[0] |= (1L << v);
+            } else if (miniNodes.contains(var)) {
+                miniMask[0] |= (1L << v);
+            }
+        }
+
+        System.out.println("Maxi Mask: " + maxiMask[0]);
+        System.out.println("Mini Mask: " + miniMask[0]);
+        JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
+        {
+            @Override
+            public void setElement(long mask, double value, int code)
+            {
+                long filteredMask = mask & maxiMask[0];
+                // System.out.println("Maxi Minterm: " + filteredMask  + ", Value: " + value);
+                maxiActions.add(filteredMask);
+            }
+        }, 0);
+
+        JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
+        {
+            @Override
+            public void setElement(long mask, double value, int code)
+            {
+                long filteredMask = mask & miniMask[0];
+                // System.out.println("Mini Minterm: " + filteredMask + ", Value: " + value);
+                miniActions.add(filteredMask);
+            }
+        }, 0);
+
+        ArrayList<Long> maxiActionsList = new ArrayList<>(maxiActions);
+        Collections.sort(maxiActionsList);
+        ArrayList<Long> miniActionsList = new ArrayList<>(miniActions);
+        Collections.sort(miniActionsList);
+
+        int nrows = maxiActionsList.size();
+        int ncols = miniActionsList.size();
+
+        ArrayList<ArrayList<Double>> mgame = new ArrayList<>(nrows);
+        for (int i = 0; i < nrows; i++) {
+            ArrayList<Double> row = new ArrayList<>(ncols);
+            for (int j = 0; j < ncols; j++) {
+                row.add(0.0);
+            }
+            mgame.add(row);
+        }
+
+        JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
+        {
+            @Override
+            public void setElement(long mask, double value, int code)
+            {
+                long maxiActionMask = mask & maxiMask[0];
+                long miniActionMask = mask & miniMask[0];
+
+                int row = maxiActionsList.indexOf(maxiActionMask);
+                int col = miniActionsList.indexOf(miniActionMask);
+                assert row >= 0 && col >= 0 : "Action combination should be valid";
+                // System.out.println("Minterm: " + mask + ", Value: " + value);
+
+                assert mgame.get(row).get(col) == 0.0 : "Matrix game entry should be empty";
+                mgame.get(row).set(col, value);
+            }
+        }, 0);
+
+        // for (int i = 0; i < nrows; i++) {
+        //     System.out.println("Row " + i + ": " + mgame.get(i));
+        // }
+
+        return mgame;
+    }
+
+    private void gatherNodesRec(JDDNode node, Map<JDDNode, Double> vals, HashSet<Integer> actVariableIndices)
+    {
         if (node.isConstant()) {
             return;
         }
         if (vals.containsKey(node)) {
             return;
         }
-        
+
         int variable = node.getIndex();
         if (actVariableIndices.contains(variable)) {
             // Top of action subgraph
@@ -1144,9 +1235,8 @@ public class CSGModelChecker extends NonProbModelChecker
 
     // Auxiliary functions
     /**
-    * Set a coalition of players for the current SMG
+    * Set a coalition of players for the current CSG
     * (which effectively makes it an STPG with player 1 representing the coalition and 2 the rest).
-    * Create the required DDs (ddc1, ddc2).
     * If {@code coalition} is null, the DDs are instead derefed.
     * @param coalition Coalition info object
     */
