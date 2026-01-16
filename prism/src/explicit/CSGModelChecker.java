@@ -1569,6 +1569,7 @@ public class CSGModelChecker extends ProbModelChecker
 		return z;
 	}
 
+	// exists a row. forall col. dist(row, col) subset x
 	public boolean pre1(ArrayList<ArrayList<Distribution<Double>>> mdist, BitSet x)
 	{
 		int row, col;
@@ -1584,6 +1585,7 @@ public class CSGModelChecker extends ProbModelChecker
 		return b;
 	}
 
+	// exists act_1. forall act_2. forall successor. successor in x
 	public void pre1(CSG<Double> csg, BitSet x, BitSet sol) throws PrismException
 	{
 		ArrayList<ArrayList<Distribution<Double>>> mdist;

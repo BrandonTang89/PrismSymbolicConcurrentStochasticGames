@@ -13,6 +13,7 @@
   #text(weight: "medium", 1.1em, author)
 ]
 
+#let supnorm = "supnorm"
 #let ent = $tack.double$
 #let Act = "Act"
 #let MVMult = "MVMult"
@@ -355,7 +356,7 @@ $v(cl C cr P_max (psi))(s)$ thus represents the maximum probability that coaliti
 // - $v(cl C cr R^r_(>= x)(rho)) = v(cl C cr R^r_max (rho)) >= S_uni times Constant(x)$
 // - $v(cl C cr R^r_(< x)(rho)) = v(cl C cr R^r_max (not rho)) > S_uni times Constant(1-x)$
 // - $v(cl C cr R^r_(<= x)(rho)) = v(cl C cr R^r_max (not rho)) >= S_uni times Constant(1-x)$
-=== Maximum Probabilistic Reachability
+== Maximum Probabilistic Reachability
 To compute $v(cl C cr P_max (psi))$, we consider the structure of $psi$.
 
 We define the action set for the coalitions as
@@ -363,13 +364,13 @@ $ Act_C & := union.big_(i in C) Act_i, space Act_(N \\ C) & := union.big_(i in N
 
 We also define the ADD operation $val: (S -> Act_C -> Act_(N\\C) -> RR) -> (S -> RR)$ such that, $val(Z)(s)$ is the minimax value of the matrix game defined by $Z(s)$. This is computed via symbolic discountd regret matching, described.
 
-==== Next
+=== Next
 If $psi = next phi$, we recursively compute
 
 $ v(cl C cr P_max (next phi)) = val(Abstract(+, T times Rename(S |-> S', v(phi)), S'), Act_C, Act_(N \\ C)) $
 
 
-==== Bounded Until
+=== Bounded Until
 If $psi = phi_1 until(k) phi_2$, we recursively compute $v_n = v(cl C cr P_max (phi_1 until(n) phi_2))$ for all $n in [0..k]$ via the following value iteration:
 
 $
@@ -380,12 +381,14 @@ $
 
 _We have $Z(s)(a, b) = sum_(s' in S) (P(s, (a, b), s') v_(n-1)(s))$, and we have $Z(s)(a, b) in [0, 1]$_
 
-==== Until
-The infinite horizon until can be solved by doing the bounded until iteratively until convergence.
+=== Until
+The infinite horizon until $phi_1 until() phi_2$ can be solved by doing the bounded until iteratively until convergence.
 
 This can also be sped up in some specific cases with precomputation algorithms for finding expanded sets of states that have probability of 0 or 1 of satisfying the until property.
 
-We first discuss the precomputation algorithm for finding a set of states that have probability 1 of satisfying the property $psi = phi_1 until() phi_2$.
+// We first discuss the precomputation algorithm for finding a set of states that have probability 1 of satisfying the property $psi = phi_1 until() phi_2$.
+
+==== Prob 1
 
 Observe that the following least fixed point computation will give us the set of states that have probability 1 of satisfying the until property:
 
@@ -408,38 +411,64 @@ $
 
 Note that generally for all the quantifications done, we need to restrict them to the available actions / actively used nodes only. For the state quantification, we don't need to include this because any states that are not reachable satisfy the inner implication and not affect the result of the "ForAll" operation.
 
-For the set of states that have probability 0 of satisfying the until property, we can a greatest fixed point computation to find the set of states where the players in coalition $N \\ C$ can prevent the path from entering a state satisfying $phi_2$ forever.
+==== Prob 0
+The set of states that have probability 0 of satisfying $phi_1 until() phi_2$ can be computed as:
 
+$ P_0 = V(cl N\\C cr square not phi_2) union V(not phi_1 and not phi_2) $
+
+I.e. the states where the players in $N \\C$ can always ensure that $phi_2$ is never satisfied, and also states that do not satisfy $phi_1$. Note that this a sound but not complete set of states with probability 0 of satisfying the until property.
+
+We express $V(cl N\\C cr square not phi_2)$ via 
+
+#let Pre = "Pre"
+$ V(cl N\\C cr square not phi_2) = nu X . (Pre_(N\\C)(X) inter V(not phi_2)) $
+
+Where $ s in Pre_(N\\C)(X) "iff" exists a_(N\\C) in Act_(N\\C) forall a_C in Act_C forall s' in S (delta(cl a_(N\\C), a_C cr, s, s') > 0 -> s in X) $
+and $nu$ is the greatest fixed point operator @concurrentOmegaRegularGames.
+
+This can be computed via the following greatest fixed point iteration:
 $
-  P_0^0 = S_uni \\ V(phi_2) \
-  P_0^(n) = P_0^(n-1) inter ((S_uni \\ V(phi_2)) inter {s | exists a_(N\\C) forall a_C forall_(s' in S) (delta(cl a_C, a_(N\\C) cr, s, s') > 0 -> s in P_0^(n-1)) })
+  X^0 = S_uni \\ V(phi_2) \
+  X^(n) = (S_uni \\ V(phi_2)) inter {s | exists a_(N\\C) forall a_C forall_(s' in S) (delta(cl a_(N\\C), a_C cr, s, s') > 0 -> s in X^(n-1)) }
 $
 
-We should also ensure to exclude anything that is not satisfying either $phi_1$ or $phi_2$ since those states cannot possibly satisfy the until property.
+And then finally
 
-$ P_0 = P_0^N union (S_uni \\ (V(phi_1) union V(phi_2))) $
-
+$ P_0 = X^N union ((S_uni \\ V(phi_1)) \\ V(phi_2)) $
 
 This can be translated to be done symbolically as:
 $
-  p_0^0 = & S_uni - v(phi_1) - v(phi_2)     && \
-  p_0^n = & p_0^(n-1) and [not v(phi_2) and && "ThereExists"(Act_(N\\C), Avail_(N\\C) and \
-          &                                 && "ForAll"(Act_C, not Avail_C or \
-          &                                 && "ForAll"(S', \
-          &                                 && "Implies"(T_det, Rename(S |-> S', p_0^(n-1)))))] \
+  x^0 = & S_uni - V(phi_2)              && \
+  x^n = & (S_uni - V(phi_2)) and && "ThereExists"(Act_(N\\C), Avail_(N\\C) and \
+        &                               && "ForAll"(Act_C, not Avail_C or \
+        &                               && "ForAll"(S', \
+        &                               && "Implies"(T_det, Rename(S |-> S', x^(n-1))))) \
 $
 and
 $
-  p_0 = & p_0^N or (S_uni - v(phi_1) - v(phi_2)) &&
+  p_0 = & x^N or (S_uni - v(phi_1) - v(phi_2)) &&
 $
 
-Since the precomputation algorithms operate on sets of states which are monotonic, they each can only run "number of states" iterations before termination. It could be possible to implement more advanced qualitative algorithms @concurrentOmegaRegularGames the future.
+Since this greatest fixed point computation is monotonic, it is guaranteed to finish in at most "number of states" iterations.
 
-After doing pre-computation, we will ahve 3 disjoint sets of states: $S_0, S_1, S_?$. These correspond to states that have probability 0, probability 1, and unknown probability of satisfying the until property respectively.
+// Since the precomputation algorithms operate on sets of states which are monotonic, they each can only run "number of states" iterations before termination. It could be possible to implement more advanced qualitative algorithms @concurrentOmegaRegularGames the future.
+
+==== Quantitative Value Iteration
+
+After doing pre-computation, we will have 3 disjoint sets of states: $S_0, S_1, S_?$. These correspond to states that have probability 0, probability 1, and unknown probability of satisfying the until property respectively. They are represented symbolically by BDDs $s_0, s_1, s_?$.
 
 We can then use the bounded-until value iteration algorithm, but only placing into $Z$, matrix games for states in $S_?$ to reduce the computational load.
 
 $ Z = & Abstract(+, min(T, S_?) times Rename(S |-> S', v_(n-1)), S') $
+
+We can run the bounded-until value iteration to get $v_0, v_1, v_2, ...$ until we find that the values of $v_n: S -> [0, 1]$ converge. This is tested via
+
+$ supnorm(v_n, v_(n-1)) < epsilon $
+where
+- supnorm is defined as $supnorm(f, g) = max_(s in S) |f(s) - g(s)|$
+- $epsilon in RR^+$ is a small constant representing the acceptable error
+
+At which point, we can return $v(phi_1 until() phi_2) = v_n + s_1$.
 
 = Symbolic Discounted Regret Matching
 == 2 Player Zero Sum Games in Normal Form
