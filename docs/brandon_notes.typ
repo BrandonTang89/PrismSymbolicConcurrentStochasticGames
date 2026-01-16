@@ -13,12 +13,13 @@
   #text(weight: "medium", 1.1em, author)
 ]
 
+#let Apre = "Apre"
 #let supnorm = "supnorm"
 #let ent = $tack.double$
 #let Act = "Act"
 #let MVMult = "MVMult"
 #let Abstract = "Abstract"
-#let Avail = "Avail"
+#let avail = "avail"
 #let Constant = "Constant"
 #let val = "val"
 #let AP = "AP"
@@ -38,6 +39,10 @@
 #let fal = "false"
 #let Max = "Max"
 #let Min = "Min"
+#let Pre = "Pre"
+#let ForAll = "ForAll"
+#let ThereExists = "ThereExists"
+#let Implies = "Implies"
 
 #let until(..args) = {
   let k = args.pos().at(0, default: none)
@@ -390,26 +395,60 @@ This can also be sped up in some specific cases with precomputation algorithms f
 
 ==== Prob 1
 
-Observe that the following least fixed point computation will give us the set of states that have probability 1 of satisfying the until property:
+The set of states that have probability 1 of satisfying $phi_1 until() phi_2$ can be found via the following computation (adapted from @concurrentOmegaRegularGames).
+
+$ V(phi_1 until() phi_2) = nu Y . mu X . ((Apre_C (Y, X) and V(phi_1)) or V(phi_2)) $
+
+Where
+- $Apre_C: 2^S times 2^S -> 2^S$ is a predecessor operator for computing almost surely reachability. It represents the states where the players in coalition $C$ can ensure that the next state is in $Y$ with probability 1, and also ensure that there is a non-zero probability of reaching a state in $X$.
+- $nu$ and $mu$ are the greatest and least fixed point operators respectively
+
+$Apre_C (Y, X)$ can be computed as follows:
 
 $
-  P_1^0 = V(phi_2) \
-  P_1^(n) = P_1^(n-1) union (V(phi_1) inter {s | exists a_C forall a_(N\\C) forall_(s' in S) (delta(cl a_C, a_(N\\C) cr, s, s') > 0 -> s in P_1^(n-1)) })
+  s in Apre_C (Y, X) & <=> B^s_X (A_Y^s) = Act_(N\\C)^s \
+  A_Y^s & = {a in Act_C^s | forall b in Act_(N\\C)^s space forall s' in S space delta(cl a, b cr, s, s') > 0 -> s' in Y} \
+  B_X^s (A) &= {b in Act_(N\\C)^s | exists a in A space exists s' in S space delta(cl a, b cr, s, s') > 0 and s' in X}
 $
 
-This works as $P_1^n$ always contains states that have probability 1 of satisfying the until property. Initially only states satisfying $phi_2$ are included. Then at each iteration, we add states that satisfy $phi_1$ and where players in $C$ have a strategy to force the next state to be in $P_1^(n-1)$ regardless of what the players of the other coalition do.
-
-This can be translated to be done symbolically as:
-
+This can be computed via the following nested fixed point iteration:
 $
-  p_1^0 = & v(phi_2)                   && \
-  p_1^n = & p_1^(n-1) or [v(phi_1) and && "ThereExists"(Act_C, Avail_C and \
-          &                            && "ForAll"(Act_(N\\C), not Avail_(N\\C) or \
-          &                            && "ForAll"(S', \
-          &                            && "Implies"(T_det, Rename(S |-> S', p_1^(n-1)))))]
+       Y_0 & = S_uni \
+       Y_n & = X_(n, infinity) \
+  X_(n, 0) & = emptyset \
+  X_(n, m) & = Apre_C (Y_n, X_(n, m-1)) inter V(phi_1) union V(phi_2) \
 $
 
-Note that generally for all the quantifications done, we need to restrict them to the available actions / actively used nodes only. For the state quantification, we don't need to include this because any states that are not reachable satisfy the inner implication and not affect the result of the "ForAll" operation.
+Until convergence, at which point we have $P_1 = Y$.
+
+We can translate $Apre_C (Y, X)$ do be done symbolically on BDD inputs $y: S -> {0, 1}$ and $x: {0, 1}$ as follows:
+#let apre = "apre"
+$
+             a_y = avail_C and & ForAll(
+                                   Act_(N\\C), Implies(
+                                     avail_(N\\C), \
+                                     & ForAll(
+                                       S', \
+                                       & Implies(T_det, Rename(S |-> S', y))
+                                     )
+                                   )
+                                 ) \
+  b_x (a_y) = avail_(N\\C) and & ThereExists(
+                                   Act_C, avail_C and a and \
+                                   & ThereExists(S', T_det and Rename(S |-> S', x))
+                                 ) \
+               apre_C (y, x) = & Abstract(min, Implies(avail_(N\\C), b_x (a_y) = avail_(N\\C)), Act_(N\\C)) \
+$
+
+And then the rest of the fixed point iterations can be done as:
+$
+       y_0 & = s_uni \
+       y_n & = x_(n, infinity) \
+  x_(n, 0) & = Constant(0) \
+  x_(n, m) & = apre_C (y_n, x_(n, m-1)) and v(phi_1) or v(phi_2) \
+$
+
+
 
 ==== Prob 0
 The set of states that have probability 0 of satisfying $phi_1 until() phi_2$ can be computed as:
@@ -418,18 +457,17 @@ $ P_0 = V(cl N\\C cr square not phi_2) union V(not phi_1 and not phi_2) $
 
 I.e. the states where the players in $N \\C$ can always ensure that $phi_2$ is never satisfied, and also states that do not satisfy $phi_1$. Note that this a sound but not complete set of states with probability 0 of satisfying the until property.
 
-We express $V(cl N\\C cr square not phi_2)$ via 
+We compute $V(cl N\\C cr square not phi_2)$ via the following (adapted from @concurrentOmegaRegularGames):
 
-#let Pre = "Pre"
 $ V(cl N\\C cr square not phi_2) = nu X . (Pre_(N\\C)(X) inter V(not phi_2)) $
 
 Where $ s in Pre_(N\\C)(X) "iff" exists a_(N\\C) in Act_(N\\C) forall a_C in Act_C forall s' in S (delta(cl a_(N\\C), a_C cr, s, s') > 0 -> s in X) $
-and $nu$ is the greatest fixed point operator @concurrentOmegaRegularGames.
+and $nu$ is the greatest fixed point operator.
 
 This can be computed via the following greatest fixed point iteration:
 $
   X^0 = S_uni \\ V(phi_2) \
-  X^(n) = (S_uni \\ V(phi_2)) inter {s | exists a_(N\\C) forall a_C forall_(s' in S) (delta(cl a_(N\\C), a_C cr, s, s') > 0 -> s in X^(n-1)) }
+  X^(n) = Pre_(N\\C)(X^(n-1)) inter (S_uni \\ V(phi_2))
 $
 
 And then finally
@@ -438,11 +476,17 @@ $ P_0 = X^N union ((S_uni \\ V(phi_1)) \\ V(phi_2)) $
 
 This can be translated to be done symbolically as:
 $
-  x^0 = & S_uni - V(phi_2)              && \
-  x^n = & (S_uni - V(phi_2)) and && "ThereExists"(Act_(N\\C), Avail_(N\\C) and \
-        &                               && "ForAll"(Act_C, not Avail_C or \
-        &                               && "ForAll"(S', \
-        &                               && "Implies"(T_det, Rename(S |-> S', x^(n-1))))) \
+  x^0 = & S_uni - V(phi_2)       && \
+  x^n = & (S_uni - V(phi_2)) and && ThereExists(
+                                      Act_(N\\C), avail_(N\\C) and \
+                                      & && ForAll(
+                                        Act_C, not avail_C or \
+                                        & && ForAll(
+                                          S', \
+                                          & && Implies(T_det, Rename(S |-> S', x^(n-1)))
+                                        )
+                                      )
+                                    ) \
 $
 and
 $
@@ -621,14 +665,14 @@ $ x_A: Act_A -> S -> [0, 1]\ x_B: Act_B -> S -> [0, 1] $
 *Initialization*:
 
 We generate the following BDD to represent for what actions are available to player $p$ at state $s$.
-$ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) > Constant(0.5) $
+$ avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) > Constant(0.5) $
 - Abstracting over $S'$ gives a ADD of type $S -> Act_a times Act_b -> {0, 1}$ since all the probabilities of transitions from $s$ to any $s'$ must sum to 1 for valid action tuples and 0 otherwise.
-- For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a transition, then $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max
+- For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a transition, then $avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max
 - We use $> 0.5$ to convert the ADD to a BDD since the double values should either be 0 or
 
 We do the uniform initialisation of current/accumulated strategies and zero initialisation of regrets as follows:
 $
-  x_p^((0)): Act_p -> S -> [0, 1] = & Avail_p div Abstract(+, Avail_p, Act_p) \
+  x_p^((0)): Act_p -> S -> [0, 1] = & avail_p div Abstract(+, avail_p, Act_p) \
       r_p^((0)): Act_p -> S -> RR = & Constant(0) \
   sigma_p^((0)): Act_p -> S -> RR = & Constant(0) \
 $
@@ -649,7 +693,7 @@ Note that these utilities are not invariant to translation and scaling independe
 2. We compute the payoff value for each player with the current strategies.
 
 $
-  c_p^((t)): Act_p -> S -> RR = & MVMult(x_p^((t-1)), u^((t))_p, Act_p) times Avail_p
+  c_p^((t)): Act_p -> S -> RR = & MVMult(x_p^((t-1)), u^((t))_p, Act_p) times avail_p
 $
 
 Similarly, the payoff value for actions that are not available is 0.
@@ -688,8 +732,8 @@ $ overline(x)_p^t: Act_p -> S -> [0, 1] = sigma_p^((t)) div Abstract(+, sigma_p^
 8. We can check for convergence via:
 
 $
-  "UpperBound"^((t)): S -> RR = & Abstract(max, MVMult(Z, overline(x)_B^((t)), Act_B) - m times (1 - Avail_A), Act_A) \
-  "LowerBound"^((t)): S -> RR = & Abstract(min, MVMult(overline(x)_A^((t)), Z, Act_A) + m times (1 - Avail_B), Act_B)
+  "UpperBound"^((t)): S -> RR = & Abstract(max, MVMult(Z, overline(x)_B^((t)), Act_B) - m times (1 - avail_A), Act_A) \
+  "LowerBound"^((t)): S -> RR = & Abstract(min, MVMult(overline(x)_A^((t)), Z, Act_A) + m times (1 - avail_B), Act_B)
 $
 
 Where $m in RR^+$ is a sufficiently large positive constant to ensure that unavailable actions for player A do not affect maximisation and unavailable actions for player B do not affect minimisation. Generally $m = Abstract(max, "Abs"(Z), Act_A union Act_B union S)$ will work, but if we only using $Z$ to represent probabilities, then $m = 1$ will always work since probabilities are always in $[0, 1]$.
@@ -792,17 +836,16 @@ _This strategy should also be the strategies of the players in the relevant prop
     [Qual. (s)], [Quant. (s)], [Total (s)],
 
     table.cell(rowspan: 1)[Jamming 4 \ [slots]],
-    [slots=23], [*0.01*], [2.18], [*2.19*], [4.79], [*1.19*], [5.98],
+    [slots=23], [*0.05*], [1.52], [*1.57*], [5.86], [*1.39*], [7.25],
     table.cell(rowspan: 2)[Jamming 6 Prop 1 \ [slots]],
-    [slots=10], [*0.01*], [*0.38*], [*0.39*], [1.31], [0.56], [1.87],
-    [slots=23], [*0.01*], [*3.02*], [*3.03*], [19.81], [3.53], [23.34],
+    [slots=10], [*0.02*], [*0.31*], [*0.33*], [2.28], [0.59], [2.87],
+    [slots=23], [*0.05*], [*2.89*], [*2.94*], [23.61], [3.93], [27.54],
     table.cell(rowspan: 1)[Aloha Backoff 3 Prop 3 \ [D, bcmax, q]],
-    [bcmax=4, D=5, q=0.8], [*0.07*], [0.99], [*1.06*], [6.81], [*0.40*], [7.21],
+    [bcmax=4, D=5, q=0.8], [*0.20*], [1.10], [*1.30*], [7.06], [*0.78*], [7.84],
     table.cell(rowspan: 1)[Robot Coordination Prop 1 \ [l, q]],
-    [q=0.1, l=10], [*0.00*], [28.24], [28.25], [4.80], [*1.18*], [*5.98*],
+    [q=0.1, l=10], [*0.20*], [6.93], [7.13], [5.76], [*0.86*], [*6.62*],
   ),
 )
-
 
 == Furtherwork
 Consider working towards support for general-sum properties and more than 2 coalitions, as described in @correlatedEquilibriaAndFairnessInCSGs.

@@ -556,7 +556,7 @@ public class CSGModelChecker extends NonProbModelChecker
         //     p1 = tmp;
         // }
 
-        // Almost Winning
+        // Almost Surely Reachable
         JDDNode x = JDD.Constant(0);
         JDDNode y = model.getReach().copy();
         JDDNode sol1 = JDD.Constant(0);
@@ -569,23 +569,41 @@ public class CSGModelChecker extends NonProbModelChecker
             x = target.copy();
             while (!done_x) {
                 // apre(X, Y)
+
+                // (Incomplete version)
                 // forall s', if can go to s' then s' in y
+                // tmp = JDD.SwapVariables(y.copy(), allDDRowVars, allDDColVars);
+                // tmp = JDD.Implies(trans01.copy(), tmp);
+                // JDDNode remainsInY = JDD.ForAll(tmp, allDDColVars);
+
+                // // exists s', can go to s' and s' in x
+                // tmp = JDD.SwapVariables(x.copy(), allDDRowVars, allDDColVars);
+                // tmp = JDD.And(trans01.copy(), tmp);
+                // JDDNode movesToX = JDD.ThereExists(tmp, allDDColVars);
+
+                // tmp = JDD.And(remainsInY, movesToX);
+                // tmp = JDD.ForAll(JDD.Or(JDD.Not(avail_mini.copy()), tmp), miniVars);
+                // tmp = JDD.ThereExists(JDD.And(tmp, avail_maxi.copy()), maxiVars);
+
                 tmp = JDD.SwapVariables(y.copy(), allDDRowVars, allDDColVars);
                 tmp = JDD.Implies(trans01.copy(), tmp);
-                JDDNode remainsInY = JDD.ForAll(tmp, allDDColVars);
+                tmp = JDD.ForAll(tmp, allDDColVars);
+                JDDNode a = JDD.And(avail_maxi.copy(), JDD.ForAll(JDD.Or(JDD.Not(avail_mini.copy()), tmp), miniVars));
+                // a: S -> Act_maxi -> {0, 1}
 
-                // exists s', can go to s' and s' in x
                 tmp = JDD.SwapVariables(x.copy(), allDDRowVars, allDDColVars);
                 tmp = JDD.And(trans01.copy(), tmp);
-                JDDNode movesToX = JDD.ThereExists(tmp, allDDColVars);
+                tmp = JDD.ThereExists(tmp, allDDColVars);
+                tmp = JDD.And(a, tmp);
+                // JDDNode b = JDD.And(avail_mini.copy(), JDD.ThereExists(JDD.And(tmp, avail_maxi.copy()), maxiVars));
+                JDDNode b = JDD.And(avail_mini.copy(), JDD.ThereExists(tmp, maxiVars)); // optimise out avail_maxi
+                // b : S -> Act_mini -> {0, 1}
 
-                tmp = JDD.And(remainsInY, movesToX);
-                tmp = JDD.ForAll(JDD.Or(JDD.Not(avail_mini.copy()), tmp), miniVars);
-                tmp = JDD.ThereExists(JDD.And(tmp, avail_maxi.copy()), maxiVars);
+                tmp = JDD.MinAbstract(JDD.Or(JDD.Not(avail_mini.copy()), JDD.Equiv(b, avail_mini.copy())), miniVars);
+                // tmp: S -> {0, 1}
 
                 JDD.Deref(sol1);
-                sol1 = tmp;
-                sol1 = JDD.And(sol1, remain.copy());
+                sol1 = JDD.And(tmp, remain.copy());
                 sol1 = JDD.Or(sol1, target.copy());
                 done_x = x.equals(sol1);
                 JDD.Deref(x);
@@ -643,12 +661,12 @@ public class CSGModelChecker extends NonProbModelChecker
             iters++;
             // Check: exists mini_action. forall maxi_action. forall successor. trans(s,maxi,mini,s') -> s' in p0
             tmp1 = JDD.SwapVariables(p0.copy(), allDDRowVars, allDDColVars);
-            tmp1 = JDD.Or(JDD.Not(trans01.copy()), tmp1); // trans01(s,maxi,mini,s') -> s' in p0
+            tmp1 = JDD.Implies(trans01.copy(), tmp1); // trans01(s,maxi,mini,s') -> s' in p0
             tmp1 = JDD.ForAll(tmp1, allDDColVars); // forall s': trans -> s' in p0
             tmp1 = JDD.ForAll(JDD.Or(JDD.Not(avail_maxi.copy()), tmp1), maxiVars); // forall available maxi actions
             tmp1 = JDD.ThereExists(JDD.And(tmp1, avail_mini.copy()), miniVars); // exists mini action
-            tmp1 = JDD.And(p0.copy(), JDD.And(JDD.Not(target.copy()), tmp1));
-            // tmp1 = JDD.And(p0.copy(), tmp1);
+            // tmp1 = JDD.And(p0.copy(), JDD.And(JDD.Not(target.copy()), tmp1));
+            tmp1 = JDD.And(p0.copy(), tmp1);
 
             done = p0.equals(tmp1);
             JDD.Deref(p0);
