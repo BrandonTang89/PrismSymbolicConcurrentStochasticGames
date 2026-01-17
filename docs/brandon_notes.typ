@@ -397,7 +397,7 @@ This can also be sped up in some specific cases with precomputation algorithms f
 
 The set of states that have probability 1 of satisfying $phi_1 until() phi_2$ can be found via the following computation (adapted from @concurrentOmegaRegularGames).
 
-$ V(phi_1 until() phi_2) = nu Y . mu X . ((Apre_C (Y, X) and V(phi_1)) or V(phi_2)) $
+$ V(cl C cr P_(=1)(phi_1 until() phi_2)) = nu Y . mu X . ((Apre_C (Y, X) and V(phi_1)) or V(phi_2)) $
 
 Where
 - $Apre_C: 2^S times 2^S -> 2^S$ is a predecessor operator for computing almost surely reachability. It represents the states where the players in coalition $C$ can ensure that the next state is in $Y$ with probability 1, and also ensure that there is a non-zero probability of reaching a state in $X$.
@@ -453,13 +453,17 @@ $
 ==== Prob 0
 The set of states that have probability 0 of satisfying $phi_1 until() phi_2$ can be computed as:
 
-$ P_0 = V(cl N\\C cr square not phi_2) union V(not phi_1 and not phi_2) $
+$
+  V(cl C cr P_(=0)(phi_1 until() phi_2)) = V(cl N\\C cr P_(=1) (square not phi_2)) union V(cl N\\C cr P_(=1) (not phi_2 until() not phi_1))
+$
 
-I.e. the states where the players in $N \\C$ can always ensure that $phi_2$ is never satisfied, and also states that do not satisfy $phi_1$. Note that this a sound but not complete set of states with probability 0 of satisfying the until property.
+I.e. the states where the players in $N \\C$ can always ensure that $phi_2$ is never satisfied or that $phi_2$ is not satisfied until $phi_1$ is not satisfied.
 
-We compute $V(cl N\\C cr square not phi_2)$ via the following (adapted from @concurrentOmegaRegularGames):
+The second part $V(cl N\\C cr P_(=1) (not phi_2 until() not phi_1))$ can be computed via the same precomputation algorithm for probability 1 states described above, just swapping the roles of the coalitions and replacing $phi_1$ and $phi_2$ with $not phi_1$ and $not phi_2$ respectively.
 
-$ V(cl N\\C cr square not phi_2) = nu X . (Pre_(N\\C)(X) inter V(not phi_2)) $
+We compute $V(cl N\\C cr P_(=1) (square not phi_2))$ via the following (adapted from @concurrentOmegaRegularGames):
+
+$ V(cl N\\C cr P_(=1) (square not phi_2)) = nu X . (Pre_(N\\C)(X) inter V(not phi_2)) $
 
 Where $ s in Pre_(N\\C)(X) "iff" exists a_(N\\C) in Act_(N\\C) forall a_C in Act_C forall s' in S (delta(cl a_(N\\C), a_C cr, s, s') > 0 -> s in X) $
 and $nu$ is the greatest fixed point operator.
@@ -490,12 +494,13 @@ $
 $
 and
 $
-  p_0 = & x^N or (S_uni - v(phi_1) - v(phi_2)) &&
+  v(cl N\\C cr P_(=1) (not phi_2 until() not phi_1)) = & x^N or (S_uni - v(phi_1) - v(phi_2)) &&
 $
 
 Since this greatest fixed point computation is monotonic, it is guaranteed to finish in at most "number of states" iterations.
 
-// Since the precomputation algorithms operate on sets of states which are monotonic, they each can only run "number of states" iterations before termination. It could be possible to implement more advanced qualitative algorithms @concurrentOmegaRegularGames the future.
+And finally
+$ p_0 = v(cl N\\C cr P_(=1) (not phi_2 until() not phi_1)) or v(cl N\\C cr P_(=1) (square not phi_2)) $
 
 ==== Quantitative Value Iteration
 

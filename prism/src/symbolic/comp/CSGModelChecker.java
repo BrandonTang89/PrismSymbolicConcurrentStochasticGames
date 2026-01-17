@@ -655,7 +655,9 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
         JDDNode avail_mini = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), maxiVars), 0.5);
         JDD.Deref(tmp);
-
+        
+        // Surely/Almost Surely Safe
+        // <N\C> P=1 (G not target)
         p0 = JDD.And(reach.copy(), JDD.Not(target.copy()));
         while (!done) {
             iters++;
@@ -672,7 +674,15 @@ public class CSGModelChecker extends NonProbModelChecker
             JDD.Deref(p0);
             p0 = tmp1;
         }
-        p0 = JDD.Or(p0, JDD.And(reach.copy(), JDD.Not(target.copy()), JDD.Not(remain.copy())));
+        // p0 = JDD.Or(p0, JDD.And(reach.copy(), JDD.Not(target.copy()), JDD.Not(remain.copy())));
+
+        if (!remain.equals(JDD.ZERO)) {
+            // <N\C> P=1 (not target U not remain)
+            JDDNode notTargetUntilNotRemains = prob1(JDD.And(reach.copy(), JDD.Not(target.copy())), JDD.And(reach.copy(), JDD.Not(remain.copy())), miniVars,
+                    maxiVars);
+            p0 = JDD.Or(p0, notTargetUntilNotRemains);
+        }
+
         // Derefs
         JDD.Deref(remain);
         JDD.Deref(target);
