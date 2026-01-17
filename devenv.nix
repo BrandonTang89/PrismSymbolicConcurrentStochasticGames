@@ -10,17 +10,18 @@
     pkgs.graphviz
     pkgs.gcc
     pkgs.python3Packages.ruff
+    pkgs.pyright
   ];
 
   # https://devenv.sh/languages/
   languages = {
     python = {
-        enable = true;
-        venv.enable = true;
-        venv.requirements = ''
-            networkx
-            pygraphviz
-        '';
+      enable = true;
+      venv.enable = true;
+      venv.requirements = ''
+        networkx
+        pygraphviz
+      '';
     };
     java = {
       enable = true;

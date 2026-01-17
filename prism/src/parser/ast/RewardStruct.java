@@ -27,6 +27,7 @@
 package parser.ast;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import parser.visitor.ASTVisitor;
 import parser.visitor.DeepCopy;
@@ -99,6 +100,14 @@ public class RewardStruct extends ASTElement
 	public RewardStructItem getRewardStructItem(int i)
 	{
 		return items.get(i);
+	}
+	
+	public List<String> getSynchs(int i){
+		// Return the action labels attached to this reward struct item
+		// Used for CSG models
+		// If no action list, returns null
+		// Otherwise, always contains at least one entry, possibly ""
+		return getRewardStructItem(i).getSynchs();
 	}
 	
 	public String getSynch(int i)

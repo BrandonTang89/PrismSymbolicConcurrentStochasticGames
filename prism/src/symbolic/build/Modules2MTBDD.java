@@ -343,17 +343,11 @@ public class Modules2MTBDD
 			if (modelType == ModelType.CSG) {
 				// CSG Specific Module Translation
 				// Distinct enough from other models to warrant its own method
-				System.out.println("\nTranslating CSG modules to MTBDD2...");
+				mainLog.println("\nTranslating CSG modules to MTBDD2...");
 				translateCSGModules();
 
-				// hack to ensure we initialise stateReards
-				numRewardStructs = modulesFile.getNumRewardStructs();
-				stateRewards = new JDDNode[numRewardStructs];
-				transRewards = new JDDNode[numRewardStructs];
-				for (i = 0; i < numRewardStructs; i++) {
-					stateRewards[i] = JDD.Constant(0.0);
-					transRewards[i] = JDD.Constant(0.0);
-				}
+				mainLog.println("\nTranslating CSG rewards to MTBDD...");
+				translateCSGRewards();
 
 			} else {
 				translateModules();
@@ -1001,6 +995,120 @@ public class Modules2MTBDD
 			}
 			JDDNode idleTransition = JDD.Times(translateAction(0, p), deadlock_p, playerModuleIdentitiesDD[p]); // consume identity, deadlock_p
 			trans = JDD.Apply(JDD.TIMES, trans, JDD.Apply(JDD.PLUS, playerModuleDDs[p], idleTransition)); // consume playerModuleDDs[p], idleTransition
+		}
+	}
+
+	private void translateCSGRewards() throws PrismException
+	{
+		String s; // to construct error messages
+
+		// how many reward structures?
+		numRewardStructs = modulesFile.getNumRewardStructs();
+
+		// initially rewards zero
+		stateRewards = new JDDNode[numRewardStructs];
+		transRewards = new JDDNode[numRewardStructs];
+
+		// for each reward structure...
+		for (int j = 0; j < numRewardStructs; j++) {
+
+			// get reward struct
+			RewardStruct rs = modulesFile.getRewardStruct(j);
+
+			// Initialise rewards to zero
+			stateRewards[j] = JDD.Constant(0);
+			transRewards[j] = JDD.Constant(0);
+
+			// work through list of items in reward struct
+			int n = rs.getNumItems();
+			for (int i = 0; i < n; i++) {
+
+				// translate states predicate and reward expression
+				JDDNode states = translateExpression(rs.getStates(i));
+				JDDNode rewards = translateExpression(rs.getReward(i));
+
+				// first case: item corresponds to state rewards
+				List<String> actionLabels = rs.getSynchs(i);
+				if (actionLabels == null) {
+					// restrict rewards to relevant states
+					JDDNode item = JDD.Times(states, rewards);
+					// check for infinite/NaN/negative rewards
+					double dmin = JDD.FindMin(item);
+					double dmax = JDD.FindMax(item);
+					if (!Double.isFinite(dmin)) {
+						s = "Reward structure item contains non-finite rewards (" + dmin + ").";
+						s += "\nNote that these may correspond to states which are unreachable.";
+						s += "\nIf this is the case, try strengthening the predicate.";
+						throw new PrismLangException(s, rs.getRewardStructItem(i));
+					}
+					if (!Double.isFinite(dmax)) {
+						s = "Reward structure item contains non-finite rewards (" + dmax + ").";
+						s += "\nNote that these may correspond to states which are unreachable.";
+						s += "\nIf this is the case, try strengthening the predicate.";
+						throw new PrismLangException(s, rs.getRewardStructItem(i));
+					}
+					// if (dmin < 0) {
+					// 	s = "Reward structure item contains negative rewards (" + dmin + ").";
+					// 	s += "\nNote that these may correspond to states which are unreachable.";
+					// 	s += "\nIf this is the case, try strengthening the predicate.";
+					// 	throw new PrismLangException(s, rs.getRewardStructItem(i));
+					// }
+					// add to state rewards
+					stateRewards[j] = JDD.Plus(stateRewards[j], item);
+				}
+
+				// second case: item corresponds to transition rewards
+				else {
+					JDDNode actDD = JDD.Constant(1); // initially any action will trigger this
+
+					// work out which (if any) action this is for
+					if ("".equals(actionLabels.get(0))) {
+						// all actions trigger this
+					} else {
+						for (String actionLabel : actionLabels) {
+							int actIdx = 1 + synchs.indexOf(actionLabel); // get integer index, 1 indexed
+							System.out.println("Translating reward structure action label " + actionLabel + " as action index " + actIdx);
+							JDDNode thisActDD = translateAction(actIdx, csgHelpers.getPlayerForAction(actIdx));
+							actDD = JDD.Times(actDD, thisActDD);
+						}
+					}
+					// identify corresponding transitions
+					// (for dtmcs/ctmcs, keep actual values - need to weight rewards; for mdps just store 0/1)
+					// if (modelType == ModelType.MDP || modelType == ModelType.SMG) {
+					// 	item = JDD.GreaterThan(compDDs.trans.copy(), 0);
+					// } else {
+					// 	item = compDDs.trans.copy();
+					// }
+
+					// restrict to relevant states
+					JDDNode item = JDD.Times(actDD, states);
+					item = JDD.Times(item, rewards);
+
+					// check for infinite/NaN/negative rewards
+					double dmin = JDD.FindMin(item);
+					double dmax = JDD.FindMax(item);
+					if (!Double.isFinite(dmin)) {
+						s = "Reward structure item contains non-finite rewards (" + dmin + ").";
+						s += "\nNote that these may correspond to states which are unreachable.";
+						s += "\nIf this is the case, try strengthening the predicate.";
+						throw new PrismLangException(s, rs.getRewardStructItem(i));
+					}
+					if (!Double.isFinite(dmax)) {
+						s = "Reward structure item contains non-finite rewards (" + dmax + ").";
+						s += "\nNote that these may correspond to states which are unreachable.";
+						s += "\nIf this is the case, try strengthening the predicate.";
+						throw new PrismLangException(s, rs.getRewardStructItem(i));
+					}
+					// if (dmin < 0) {
+					// 	s = "Reward structure item contains negative rewards (" + dmin + ").";
+					// 	s += "\nNote that these may correspond to states which are unreachable.";
+					// 	s += "\nIf this is the case, try strengthening the predicate.";
+					// 	throw new PrismLangException(s, rs.getRewardStructItem(i));
+					// }
+					// add result to rewards
+					transRewards[j] = JDD.Plus(transRewards[j], item);
+				}
+			}
 		}
 	}
 

@@ -7,6 +7,14 @@
 
 #pdf.attach("brandon_notes.typ")
 
+#let implNotes(x) = [#block(
+  x,
+  stroke: rgb("#5eb575") + 0.03em,
+  fill: rgb("#e3fae9"),
+  radius: 0.3em,
+  inset: 1.5em,
+  width: 100%,
+)]
 #align(center)[
   #text(weight: "bold", 1.6em, title)
   #v(1em, weak: true)
@@ -200,7 +208,10 @@ For our ADD representing the transition of the model, we need to have the follow
 === Construction
 To construct the transition ADD, we will translate each command in each module separately, then compose them together to form ADDs for each module, then finally compose the module ADDs together to form the full transition ADD.
 
-For the command $i$th command of module $M$, $ kappa_i^M := [alpha^M_(i,1), alpha^M_(i,2), ..., alpha^M_(i,n)]" " gamma^M_i -> lambda^M_(i,1): mu^M_(i,1) + ... + lambda^M_(i,m): mu^M_(i,m) $
+For the command $i$th command of module $M$,
+$
+  kappa_i^M := [alpha^M_(i,1), alpha^M_(i,2), ..., alpha^M_(i,n)]" " gamma^M_i -> lambda^M_(i,1): mu^M_(i,1) + ... + lambda^M_(i,m): mu^M_(i,m)
+$
 
 
 We drop the $M$ superscript when only talking about a single module.
@@ -269,13 +280,13 @@ then then the probability of getting to state $s'$ will be $product_M (lambda_(i
 
 The idle action construction is direct and thus satisfies its requirement by construction. Clearly the player can only take the idle action if and only if it has no other actions available. The effect of taking the idle action only affects the modules of the player's module and results in the identity transition for those modules, which is exactly what we want.
 
-=== Notes about Implementation
-- For `allocateDDVars()`, we just allocate all the binary variables for all the actions of all the players at once. The state variables are all the same as for a DTMC.
-  - We don't worry about BDD variable ordering for now
+#implNotes([
+  - For `allocateDDVars()`, we just allocate all the binary variables for all the actions of all the players at once. The state variables are all the same as for a DTMC.
+    - We don't worry about BDD variable ordering for now
 
-For CSGs, no notion of process algebra to change how the modules are composed, so we don't need to worry about that.
+  For CSGs, no notion of process algebra to change how the modules are composed, so we don't need to worry about that.
 
-Sometimes, it is provable that $deadlock_p$ is false, in which case can optimisation could be to allocate less variables, but by the time this is detected in the code, it is too late to change things. Possible to optimise in the future.
+  Sometimes, it is provable that $deadlock_p$ is false, in which case can optimisation could be to allocate less variables, but by the time this is detected in the code, it is too late to change things. Possible to optimise in the future.])
 
 
 === Deadlock Detection and Fixing
@@ -299,7 +310,52 @@ $
 We can then restrict $T$ to only containing transitions from reachable states via:
 $ T_"restricted" = & T times U_"reachable" $
 
-And this $T_"restricted"$ can then be used for model checking.#footnote[We just drop the "restricted" subscript for simplicity in the rest of the report.]
+And this $T_"restricted"$ can then be used for model checking.
+
+We thus assign $T := T_"restricted"$.
+
+#implNotes([Reachability is triggered by Modules2MTBDD in translate(), and we immediately filter])
+
+
+== ADD Construction of Reward Structures
+There can be several independent reward structures defined in a CSG model. Each reward structure contains a list of reward items, which can be either state rewards or transition rewards.
+
+A state reward item simply has the form:
+$ upsilon_i = gamma : rho_i $
+
+A transition reward item has the form:
+$ iota_i = [alpha_(i,1), alpha_(i,2), ..., alpha_(i,n)] space gamma_i : rho_i $
+
+where $alpha_(i, j)$ are actions, all from different players, $gamma_i$ is a guard, and $rho_i$ is a reward expression (typically a constant).
+
+#let state = "state"
+#let trans = "trans"
+Each reward structure can be translated independently. For each reward structure, we need to construct 2 ADDs:
+- State Reward ADD: $R_state: S -> RR$
+- Transition Rewards ADD: $R_trans: S times product_p Act_p -> RR$
+
+Along a path $s_0 ->_(arrow(a)_0) s_1 ->_(arrow(a)_1) s_2 -> ... ->_(arrow(a)_(n-1)) s_n$, the rewards accumulated are
+
+$
+  R_trans (s_0, arrow(a)_0) + R_state (s_1) + R_trans (s_1, arrow(a)_1) + R_state (s_2) + ... + R_trans (s_(n-1), arrow(a)_(n-1)) + R_state(s_n)
+$
+
+Similar to the translation of each command, we translate each reward item separately and merge them together.
+
+We construct
+$
+     Iota_i & = (Alpha_i and Gamma_i) times Rho_i = and.big_(j=0)^n (Alpha_(i, j)) and Gamma_i times
+              Rho_i \
+  Upsilon_i & = Gamma_i times Rho_i
+$
+
+And set
+$
+  R_state & = sum_(i=1)^n Upsilon_i \
+  R_trans & = sum_(i=1)^m Iota_i
+$
+
+
 
 = Model Checking 2-Coalition Zero-Sum Properties
 
@@ -312,10 +368,9 @@ We focus on a stripped down, basic version of rPATL that doesn't support all fea
 
 === Syntax
 $
-  phi := & tru | a | not phi | phi and phi | cl C cr mono(P)_(~q)[psi] //| cl C cr mono(R)^r_(~x)[rho]
-             \
+  phi := & tru | a | not phi | phi and phi | cl C cr mono(P)_(~q)[psi] | cl C cr mono(R)^r_(~x)[rho] \
   psi := & next phi | phi until(k) phi | phi until() phi \
-  // rho := & mono(I)^(=k) | mono(C)^(<= k) | mono(F) phi
+  rho := & mono(I)^(=k) | mono(C)^(<= k) | mono(F c) phi
 $
 
 Where
@@ -841,14 +896,14 @@ _This strategy should also be the strategies of the players in the relevant prop
     [Qual. (s)], [Quant. (s)], [Total (s)],
 
     table.cell(rowspan: 1)[Jamming 4 \ [slots]],
-    [slots=23], [*0.05*], [1.52], [*1.57*], [5.86], [*1.39*], [7.25],
+    [slots=23], [*0.04*], [1.72], [*1.76*], [5.07], [*1.64*], [6.72],
     table.cell(rowspan: 2)[Jamming 6 Prop 1 \ [slots]],
-    [slots=10], [*0.02*], [*0.31*], [*0.33*], [2.28], [0.59], [2.87],
-    [slots=23], [*0.05*], [*2.89*], [*2.94*], [23.61], [3.93], [27.54],
+    [slots=10], [*0.01*], [*0.35*], [*0.37*], [1.37], [0.57], [1.94],
+    [slots=23], [*0.05*], [2.14], [*2.19*], [22.67], [*1.41*], [24.08],
     table.cell(rowspan: 1)[Aloha Backoff 3 Prop 3 \ [D, bcmax, q]],
-    [bcmax=4, D=5, q=0.8], [*0.20*], [1.10], [*1.30*], [7.06], [*0.78*], [7.84],
+    [bcmax=4, D=5, q=0.8], [*0.16*], [1.04], [*1.21*], [6.76], [*0.63*], [7.39],
     table.cell(rowspan: 1)[Robot Coordination Prop 1 \ [l, q]],
-    [q=0.1, l=10], [*0.20*], [6.93], [7.13], [5.76], [*0.86*], [*6.62*],
+    [q=0.1, l=10], [*0.23*], [5.82], [*6.05*], [5.27], [*0.83*], [6.10],
   ),
 )
 
