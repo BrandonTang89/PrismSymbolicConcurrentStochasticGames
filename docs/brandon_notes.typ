@@ -889,7 +889,7 @@ _This strategy should also be the strategies of the players in the relevant prop
 
 == Model Checking Statistics
 #table(
-  columns: (auto, auto, auto, auto, auto, auto, auto, auto),
+  columns: (30%, auto, auto, auto, auto, auto, auto, auto),
 
   inset: 10pt,
   align: horizon,
@@ -903,15 +903,28 @@ _This strategy should also be the strategies of the players in the relevant prop
     [Qual. (s)], [Quant. (s)], [Total (s)],
     [Qual. (s)], [Quant. (s)], [Total (s)],
 
-    table.cell(rowspan: 1)[Jamming 4 \ [slots]],
-    [slots=23], [*0.04*], [1.72], [*1.76*], [5.07], [*1.64*], [6.72],
-    table.cell(rowspan: 2)[Jamming 6 Prop 1 \ [slots]],
-    [slots=10], [*0.01*], [*0.35*], [*0.37*], [1.37], [0.57], [1.94],
-    [slots=23], [*0.05*], [2.14], [*2.19*], [22.67], [*1.41*], [24.08],
-    table.cell(rowspan: 1)[Aloha Backoff 3 Prop 3 \ [D, bcmax, q]],
-    [bcmax=4, D=5, q=0.8], [*0.16*], [1.04], [*1.21*], [6.76], [*0.63*], [7.39],
-    table.cell(rowspan: 1)[Robot Coordination Prop 1 \ [l, q]],
-    [q=0.1, l=10], [*0.23*], [5.82], [*6.05*], [5.27], [*0.83*], [6.10],
+    table.cell(rowspan: 1)[Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] \ [slots]],
+    [slots=23], [*0.05*], [1.33], [*1.38*], [4.36], [*1.32*], [5.67],
+    table.cell(rowspan: 2)[Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] \ [slots]],
+    [slots=10], [*0.01*], [*0.26*], [*0.27*], [1.40], [0.58], [1.98],
+    [slots=23], [*0.06*], [*2.17*], [*2.22*], [19.90], [3.16], [23.06],
+    table.cell(rowspan: 2)[Jamming 6:<<user>> R{"rew"}max=? [ F t=slots+1 ] \ [slots]],
+    [slots=10], [*0.00*], [*1.40*], [*1.41*], [0.67], [2.18], [2.85],
+    [slots=23], [*0.01*], [*15.06*], [*15.07*], [4.58], [17.81], [22.38],
+    table.cell(rowspan: 1)[Aloha Backoff 3: <<usr1>>Pmax=?[F (s1=3 & t<=D)] \ [D, bcmax, q]],
+    [bcmax=4, D=5, q=0.8], [*0.18*], [1.23], [*1.41*], [7.01], [*1.12*], [8.13],
+    table.cell(rowspan: 1)[Aloha Backoff 3: <<usr1>>R{"time"}min=?[F s1=3] \ [D, bcmax, q]],
+    [bcmax=3, D=2, q=0.8], [*0.08*], [37.23], [37.31], [0.71], [*2.77*], [*3.48*],
+    table.cell(rowspan: 1)[Robot Coordination: <<robot1>>Pmax=? [ !"crash" U "goal1" ] \ [k, l, q]],
+    [q=0.1, l=10, k=5], [*0.20*], [5.53], [*5.72*], [5.13], [*1.16*], [6.30],
+    table.cell(rowspan: 1)[Robot Coordination: <<robot1>>R{"time1"}min=? [ F "goal1" ] \ [k, l, q]],
+    [q=0.1, l=10, k=5], [N/A], [N/A], [*0.25*], [N/A], [N/A], [0.96],
+    table.cell(rowspan: 2)[IDS Simple: <<policy>> R{"damage"}min=? [F r=rounds ] \ [K, rounds]],
+    [rounds=50, K=50], [*0.00*], [0.62], [0.63], [0.09], [*0.34*], [*0.44*],
+    [rounds=100, K=100], [*0.01*], [2.11], [2.11], [0.18], [*0.94*], [*1.11*],
+    table.cell(rowspan: 2)[IDS Simple: <<policy>> R{"i_damage"}min=? [ F r=K ] \ [K, rounds]],
+    [rounds=50, K=50], [*0.01*], [*0.24*], [*0.25*], [0.08], [0.33], [0.41],
+    [rounds=100, K=100], [*0.01*], [*0.81*], [*0.81*], [0.17], [0.97], [1.14],
   ),
 )
 

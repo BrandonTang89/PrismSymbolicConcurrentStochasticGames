@@ -77,10 +77,46 @@ tests = {
             checks=[
                 RegexCheck(
                     pattern=result_pattern(4),
-                    matching_groups=[8.047619047622858, 0.83333333333, 0.83333333333, 0.0],
+                    matching_groups=[
+                        8.047619047622858,
+                        0.83333333333,
+                        0.83333333333,
+                        0.0,
+                    ],
                 )
-            ]
-        )
+            ],
+        ),
+        Test(
+            name="Robot Coordination Reach Reward Infinity",
+            command=f"{prism} {example_folder}/robot_coordination/robot_coordination2.prism {example_folder}/robot_coordination/robot_coordination2.props 2>&1 -prop 3 -const q=0.1,l=10 -mtbdd | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(1),
+                    matching_groups=[11.01800910547],
+                )
+            ],
+        ),
+        Test(
+            name="Jamming 4 Reach Reward Infinity",
+            command=f"{prism} {example_folder}/jamming/jamming4.prism {example_folder}/jamming/jamming.props 2>&1 -prop 2 -const slots=10 -mtbdd | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(1),
+                    matching_groups=[5.298438198048],
+                )
+            ],
+        ),
+        # Test(
+        #     name="User Centric Networks Reach Reward Infinity",
+        #     command=f"{prism} {example_folder}/user-centric/user-centric.prism {example_folder}/user-centric/user-centric.props 2>&1 -prop 3 -const K=1,td=1 -mtbdd | grep '^Result:'",
+        #     checks=[
+        #         RegexCheck(
+        #             pattern=result_pattern(1),
+        #             matching_groups=[0.0],
+        #         )
+        #     ],
+        # ),
+        # # OOM with current ADD variable ordering
         # todo: add more tests here
     ],
     "UntilPropertyChecks": [
