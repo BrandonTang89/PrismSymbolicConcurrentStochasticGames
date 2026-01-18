@@ -25,6 +25,7 @@ class TestRun:
 @dataclass
 class TestSet:
     name: str
+    prop: str
     params: list[str]
     runs: list[TestRun]
 
@@ -35,16 +36,27 @@ def _parse_constants(const_str: str) -> list[str]:
     return [p.strip() for p in const_str.split(",") if p.strip()]
 
 
-def _split_name(name: str) -> tuple[str, str]:
+def _split_name(name: str) -> tuple[str, str, str]:
     """
-    Split a benchmark name into (base_name, sub_name).
-    Example: "Jamming 4 (medium)" -> ("Jamming 4", "medium")
+    Split a benchmark name into (base_name, property, sub_name).
+    Example: "Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)" -> ("Jamming 4", "<<user>> Pmax=? [ F sent>=slots/2 ]", "medium")
     If no parenthesis suffix exists, sub_name is "default".
+    If no colon exists, property is empty.
     """
+    # First extract the trailing parenthesis suffix (sub_name)
     m = re.match(r"^(.*?)\s*\(([^)]+)\)\s*$", name)
     if m:
-        return m.group(1).strip(), m.group(2).strip()
-    return name.strip(), "default"
+        main_part = m.group(1).strip()
+        sub_name = m.group(2).strip()
+    else:
+        main_part = name.strip()
+        sub_name = "default"
+    
+    # Now split main_part by colon to get base_name and property
+    if ":" in main_part:
+        base_name, prop = main_part.split(":", 1)
+        return base_name.strip(), prop.strip(), sub_name
+    return main_part, "", sub_name
 
 
 def parse_csv_to_testsets(path: str) -> list[TestSet]:
@@ -59,16 +71,16 @@ def parse_csv_to_testsets(path: str) -> list[TestSet]:
     - quant_time: TimeAvg - PrecompTime
     - total_time: TimeAvg
     """
-    by_base: dict[str, dict[str, dict]] = defaultdict(dict)
+    by_base: dict[tuple[str, str], dict[str, dict]] = defaultdict(dict)
     with open(path, newline="") as f:
         reader = csv.DictReader(f)
         for row in reader:
             raw_name = row.get("Name", "").strip()
-            base_name, sub_name = _split_name(raw_name)
+            base_name, prop, sub_name = _split_name(raw_name)
             mode = row.get("Mode", "").strip()
             const_str = (row.get("Constants") or "").strip()
 
-            entry = by_base[base_name].setdefault(
+            entry = by_base[(base_name, prop)].setdefault(
                 const_str, {"sub_name": sub_name, "modes": {}}
             )
 
@@ -99,7 +111,7 @@ def parse_csv_to_testsets(path: str) -> list[TestSet]:
             }
 
     testsets: list[TestSet] = []
-    for base_name, const_map in by_base.items():
+    for (base_name, prop), const_map in by_base.items():
         runs: list[TestRun] = []
         params_set: set[str] = set()
         for const_str, entry in const_map.items():
@@ -146,6 +158,7 @@ def parse_csv_to_testsets(path: str) -> list[TestSet]:
             runs.append(tr)
         ts = TestSet(
             name=base_name,
+            prop=prop,
             params=sorted(params_set),
             runs=sorted(runs, key=lambda r: r.states),
         )
@@ -175,7 +188,8 @@ def get_typst_rows(results: list[TestSet]) -> str:
     """
     output = ""
     for result in results:
-        output += f"table.cell(rowspan: {len(result.runs)})[{result.name} \\ [{', '.join(result.params)}]],\n"
+        prop_str = f" \\ `{result.prop}`" if result.prop else ""
+        output += f"table.cell(rowspan: {len(result.runs)})[{result.name}{prop_str}],\n"
 
         for run in result.runs:
             sym = run.symbolic_times

@@ -1,12 +1,9 @@
-#import "@preview/codelst:2.0.2": sourcecode
-#let title = "Symbolic Verification for Concurrent Stochastic Games"
-#let author = "Brandon Tang"
-#set document(title: title, author: author)
-#set par(justify: true)
-#set page(numbering: "1/1", number-align: right)
+#import "@preview/derive-it:0.1.2": *
+#import "@preview/wordometer:0.1.4": total-words, word-count
 
 #pdf.attach("brandon_notes.typ")
 
+// Implementation Notes
 #let implNotes(x) = [#block(
   x,
   stroke: rgb("#5eb575") + 0.03em,
@@ -15,12 +12,78 @@
   inset: 1.5em,
   width: 100%,
 )]
+
+// Extra Content
+#let show_extra = false
+#let extra(x) = {
+  if show_extra {
+    [#x <no_wc>]
+  } else {
+    []
+  }
+}
+
+// Page Setup
+#set page(
+  margin: (
+    x: 3cm,
+    y: 3cm,
+  ),
+)
+#set text(
+  font: "New Computer Modern",
+  size: 11pt,
+)
+
+// Title Page
+#let author = "1075201"
+#let title = "Symbolic Verification of Concurrent Stochastic Games"
+
 #align(center)[
-  #text(weight: "bold", 1.6em, title)
+  #block(text(weight: "bold", 1.75em, title))
+  #box(height: 20%)
+
+  #text(weight: 570, 1.6em, author)
+
+  #box(height: 50%)
+  #text(weight: 500, 1.1em, "A dissertation submitted for the degree of \n")
+  #text(weight: 500, 1.1em, style: "italic", "Computer Science (Part C)")
+
   #v(1em, weak: true)
-  #text(weight: "medium", 1.1em, author)
+  #text(weight: 500, 1.1em, "Trinity 2026")
+  #v(3em, weak: true)
+
+  #text(weight: 500, 1.1em, [Word Count: #total-words])
 ]
 
+#pagebreak()
+
+// Abstract
+#set par(
+  justify: true,
+  leading: 1em,
+  spacing: 2.0em,
+)
+#set page(numbering: "1")
+#show heading.where(level: 1): set block(below: 2em)
+#show heading.where(level: 1): set text(size: 20pt)
+#show heading.where(level: 2): set block(below: 1em)
+#show heading.where(level: 3): set block(below: 1em)
+
+#counter(page).update(1)
+
+= Abstract
+Symbolic Verification of Concurrent Stochastic Games using...
+
+#pagebreak()
+
+// Content Page
+
+#outline(indent: auto)
+
+#pagebreak()
+
+// Definitions
 #let Apre = "Apre"
 #let supnorm = "supnorm"
 #let ent = $tack.double$
@@ -51,6 +114,13 @@
 #let ForAll = "ForAll"
 #let ThereExists = "ThereExists"
 #let Implies = "Implies"
+#let Modules = "Modules"
+#let Deadlock = "Deadlock"
+#let state = "state"
+#let trans = "trans"
+#let det = "det"
+#let reachable = "reachable"
+#let apre = "apre"
 
 #let until(..args) = {
   let k = args.pos().at(0, default: none)
@@ -61,19 +131,31 @@
   }
 }
 
-#import "@preview/wordometer:0.1.4": total-words, word-count
 
+// Start of Report
 #show: word-count.with(exclude: ("table", "outline", "bibliography", "ded-nat-boxed", <no-wc>))
 
-#text(weight: 500, 1.1em, [Word Count: #total-words])
+#set heading(numbering: "1.")
+#show heading.where(level: 1): it => {
+  if it.body != [Bibliography] {
+    pagebreak(weak: true)
+    block(width: 100%)[
+      \
+      \
+      Chapter #counter(heading).display("1")
+      \
+      #it.body]
+  } else {
+    it.body
+  }
+}
 
 == Todo
-- Precomputation reading and implementation
 - hybrid approach theory
+- theory for reward based properties
 
 == Potential To-Dos
 - Strategy synthesis
-- Representation of rewards
 - Do checks during module translations
 
 == Running
@@ -81,9 +163,19 @@
 dos2unix prism/bin/prism && prism/bin/prism prism/tiny_csg.prism prism/tiny_csg.props -prop 4 -mtbdd
 ```
 
-= Intro
+= Introduction
+
+Formal verification is the process of proving that a system satisfies a given specification or set of properties. Probabilistic model checking is a formal verification technique that deals with systems that exhibit probabilistic behaviour. These probabilistic systems are modelled in different ways, including as Markov chains, Markov decision processes (MDPs), turn-based stochastic games, as well as the focus of this paper, concurrent stochastic games (CSGs).
+
+== Contributions
+In this paper, we present a theoretical procedure for transforming a CSG defined in the Prism Games @prismGames language into a symbolic representation using ADDs. We also present an algorithm to perform model checking of 2-coalition zero-sum properties on the resulting symbolic representation, including a novel symbolic form of discounted regret matching for solving multiple matrix games concurrently.
+
+These theoretical ideas are implemented in the Prism Games tool, with the ADD operations being performed using Java bindings to the Colorado University Decision Diagram (CUDD) library @cuddLibrary, similar to other symbolic model checking algorithms in Prism.
+
+= Preliminaries
+
 == Concurrent Stochastic Games
-We formally define a concurent stochastic game@automaticVerificationOfConcurrentStochasticSystems as the following 8 tuple:
+We formally define a concurrent stochastic game@automaticVerificationOfConcurrentStochasticSystems as the following 8 tuple:
 $ G = (N, S, overline(S), A, Delta, delta, AP, L) $
 Where
 - $N = {1,...,n}$ is a finite set of players
@@ -101,6 +193,7 @@ A concurrent stochastic game starts from some $s in overline(S)$. Each state, ea
 The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the action tuple selected, which will result in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
 
 == Algebraic Decision Diagrams
+
 Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams (MTBDDs) are a generalization of Binary Decision Diagrams (BDDs) where the terminal nodes can take values from some algebraic set rather than just {0, 1}. In our case, we will mostly be using ADDs where the terminal nodes take values from [0, 1] representing probabilities.
 
 There are standard operations defined over ADDs that generalize the operations defined over BDDs, including
@@ -126,16 +219,15 @@ We also define the following operator for convenience:
   - Now $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$.
   - Note that $cal(D)$ can also a set of functions, e.g. $cal(D) = S -> [0, 1]$
 
-== Contributions
-In this paper, we present a theoretical procedure for transforming a CSG defined in the Prism Games @prismGames language into a symbolic representation using ADDs. We also present an algorithm to perform model checking of 2-coalition zero-sum properties on the resulting symbolic representation, including a novel symbolic form of discounted regret matching for solving multiple matrix games concurrently.
-
-These theoretical ideas are implemented in the Prism Games tool, with the ADD operations being performed using Java bindings to the Colorado University Decision Diagram (CUDD) library @cuddLibrary, similar to other symbolic model checking algorithms in Prism.
+== Prism-Games
+todo: talk about prism games
 
 = Prism Language for CSGs
 
 == Terminology
 A command is valid with respect to a state if its guard is satisfied by that state. A command is active with respect to a state and action tuple if it is valid with respect to that state and its action(s) are a subset of the action tuple.
 
+== Language for Modelling CSGs
 == Semantics of CSGs in Prism
 The syntax of a CSG in prism is as follows
 
@@ -182,7 +274,38 @@ For each step of execution:
 
 We generally assume that the primed variables are referred to in a non-cyclic manner but for the purposes of the MTBDD construction this is not necessary.
 
-= ADD Construction of Transition Relation
+
+
+== rPATL Syntax for Zero Sum Properties
+We focus on a stripped down, basic version of rPATL that doesn't support all features. In particular, our version of rPATL does not support the following features:
+- More than 2 coalitions
+- General-sum properties
+- Multi-objective properties
+- Other variants of reward properties, e.g. $mono(F c)$
+
+=== Syntax
+$
+  phi := & tru | a | not phi | phi and phi | cl C cr mono(P)_(~q)[psi] | cl C cr mono(R)^r_(~x)[rho] \
+  psi := & next phi | phi until(k) phi | phi until() phi \
+  rho := & mono(I)^(=k) | mono(C)^(<= k) | mono(F) phi
+$
+
+Where
+- $a$ is an atomic proposition
+- $C$ is a coalition of players
+- $~ in {<, <=, >=, >}$
+- $k in NN, q in QQ inter [0, 1], x in QQ$
+
+=== Semantics
+A state satisfies a formula $cl C cr mono(P)_(~q)[psi]$ if the coalition of players
+C can ensure that the probability of the path formula $psi$ being satisfied is $~q$,
+regardless of the actions of the other players ($N \\ C$) in the game.
+
+A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ can ensure that the expected value of the reward formula $rho$ for reward structure $r$ is $~x$, whatever the other players do.
+
+todo: explain semantics of each $psi$ and $rho$ formulae
+
+= Symbolic Representation and Construction of CSGs
 === Restrictions
 We assume not to have (non-const) global variables since they don't have any "owner" module that is in-charge of updating them on every step, making the construction more complex. In general global variables are not great for CSGs because it is possible for 2 modules to update the same global variable in one move, and it is ambiguous which update will take precedence.#footnote([Personally I think it is a bug to have this situation but currently prism allows for this])
 
@@ -234,8 +357,7 @@ $
 $
 where $Mu^M_id$ is the identity relation over the state variables of module $M$ and $Zeta_"active"^M$ is the BDD representing whether any command in module $M$ is active with respect to the current state and action tuple.
 
-#let Modules = "Modules"
-#let deadlock = "Deadlock"
+
 
 We combine the MTBDDs from different modules for each player together by multiplying them together since they happen synchronously. For non-player modules, this is just
 $ T_"non-player" = product_(forall P, M in.not Modules_p) Theta^M $
@@ -250,11 +372,11 @@ Thus for each player, we should keep track of
 These can be used to determine when a player has no available moves, i.e. when all actions are not permitted, where an action is not permitted if it is not available in at least 1 module. We can thus define a deadlock BDD for player $p$ as
 
 $
-  deadlock_p & = product_(a in Act_p) deadlock_(p, a) = product_(a in Act_p) not product_(M in Modules_p) "Available"_(p, a)^(M)
+  Deadlock_p & = product_(a in Act_p) Deadlock_(p, a) = product_(a in Act_p) not product_(M in Modules_p) "Available"_(p, a)^(M)
 $
 
 We include the idle action for player $p$'s modules by defining the MTBDD for player $p$ as
-$ T_p = (deadlock_p times Act_"idle" times product_(M in Modules_p) Mu^M_id) + product_(M in Modules_p) Theta^M $
+$ T_p = (Deadlock_p times Act_"idle" times product_(M in Modules_p) Mu^M_id) + product_(M in Modules_p) Theta^M $
 
 
 We can then combine the effects of all the player and non-player modules to get the overall transition relation MTBDD as
@@ -286,12 +408,11 @@ The idle action construction is direct and thus satisfies its requirement by con
 
   For CSGs, no notion of process algebra to change how the modules are composed, so we don't need to worry about that.
 
-  Sometimes, it is provable that $deadlock_p$ is false, in which case can optimisation could be to allocate less variables, but by the time this is detected in the code, it is too late to change things. Possible to optimise in the future.])
+  Sometimes, it is provable that $Deadlock_p$ is false, in which case can optimisation could be to allocate less variables, but by the time this is detected in the code, it is too late to change things. Possible to optimise in the future.])
 
 
 === Deadlock Detection and Fixing
 Doesn't need any deadlock detection because the idle actions ensure there is always 1 valid action per player, so there is always 1 valid action tuple.
-
 
 
 == ADD Construction of Reward Structures
@@ -305,8 +426,7 @@ $ iota_i = [alpha_(i,1), alpha_(i,2), ..., alpha_(i,n)] space gamma_i : rho_i $
 
 where $alpha_(i, j)$ are actions, all from different players, $gamma_i$ is a guard, and $rho_i$ is a reward expression (typically a constant).
 
-#let state = "state"
-#let trans = "trans"
+
 Each reward structure can be translated independently. For each reward structure, we need to construct 2 ADDs:
 - State Reward ADD: $R_state: S -> RR$
 - Transition Rewards ADD: $R_trans: S times product_p Act_p times S' -> RR$
@@ -333,8 +453,7 @@ $
 $
 
 == Reachability
-#let det = "det"
-#let reachable = "reachable"
+
 Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. For prism, we are usually concerned with 1 initial state, given by the `init` values for the variables.
 
 The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
@@ -365,37 +484,8 @@ $
 #implNotes([Reachability is triggered by Modules2MTBDD in translate(), and we immediately filter])
 
 
-= Model Checking 2-Coalition Zero-Sum Properties
+= Symbolic Model Checking of CSGs
 
-== rPATL Syntax for Zero Sum Properties
-We focus on a stripped down, basic version of rPATL that doesn't support all features. In particular, our version of rPATL does not support the following features:
-- More than 2 coalitions
-- General-sum properties
-- Multi-objective properties
-- Reward based properties
-
-=== Syntax
-$
-  phi := & tru | a | not phi | phi and phi | cl C cr mono(P)_(~q)[psi] | cl C cr mono(R)^r_(~x)[rho] \
-  psi := & next phi | phi until(k) phi | phi until() phi \
-  rho := & mono(I)^(=k) | mono(C)^(<= k) | mono(F c) phi
-$
-
-Where
-- $a$ is an atomic proposition
-- $C$ is a coalition of players
-- $~ in {<, <=, >=, >}$
-- $k in NN, q in QQ inter [0, 1], x in QQ$
-
-=== Semantics
-A state satisfies a formula $cl C cr mono(P)_(~q)[psi]$ if the coalition of players
-C can ensure that the probability of the path formula $psi$ being satisfied is $~q$,
-regardless of the actions of the other players ($N \\ C$) in the game.
-
-// A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ can ensure that the expected value of the reward formula $rho$ for reward structure $r$ is $~x$, whatever the other players do.
-
-
-== Zero Sum Property Solutions
 The solution to a state property $phi$ with respect to a game $G$ and coalition $C$ is $V_(G, C)(phi) : S -> {0, 1}$ where $V_(G, C)(phi) (s)$ is 1 iff $s$ satisfies the property $phi$. Where $G$ and $C$ are fixed, we drop the subscripts for clarity.
 
 We compute $V(phi)$ recursively over the structure of $phi$ where each $V(phi)$ is represented by a BDD $v(phi): S -> {0, 1}$.
@@ -419,11 +509,12 @@ Where $v(cl C cr P_max (psi)): S -> [0, 1]$ is the solution to the maximum proba
 
 $v(cl C cr P_max (psi))(s)$ thus represents the maximum probability that coalition $C$ can achieve $psi$ from state $s$. This is computed recursively over the structure of $psi$. Note that for $P_max$ of a path formula, we are using ADDs that have domain $[0, 1]$ rather than BDDs with domain ${0, 1}$.
 
-// For $cl C cr R^r_(~x)[rho]$ we do the following:
-// - $v(cl C cr R^r_(> x)(rho)) = v(cl C cr R^r_max (rho)) > S_uni times Constant(x)$
-// - $v(cl C cr R^r_(>= x)(rho)) = v(cl C cr R^r_max (rho)) >= S_uni times Constant(x)$
-// - $v(cl C cr R^r_(< x)(rho)) = v(cl C cr R^r_max (not rho)) > S_uni times Constant(1-x)$
-// - $v(cl C cr R^r_(<= x)(rho)) = v(cl C cr R^r_max (not rho)) >= S_uni times Constant(1-x)$
+For $cl C cr R^r_(~x)[rho]$ we do the following:
+- $v(cl C cr R^r_(> x)(rho)) = v(cl C cr R^r_max (rho)) > S_uni times Constant(x)$
+- $v(cl C cr R^r_(>= x)(rho)) = v(cl C cr R^r_max (rho)) >= S_uni times Constant(x)$
+- $v(cl C cr R^r_(< x)(rho)) = v(cl C cr R^r_max (not rho)) > S_uni times Constant(1-x)$
+- $v(cl C cr R^r_(<= x)(rho)) = v(cl C cr R^r_max (not rho)) >= S_uni times Constant(1-x)$
+
 == Maximum Probabilistic Reachability
 To compute $v(cl C cr P_max (psi))$, we consider the structure of $psi$.
 
@@ -454,8 +545,6 @@ The infinite horizon until $phi_1 until() phi_2$ can be solved by doing the boun
 
 This can also be sped up in some specific cases with precomputation algorithms for finding expanded sets of states that have probability of 0 or 1 of satisfying the until property.
 
-// We first discuss the precomputation algorithm for finding a set of states that have probability 1 of satisfying the property $psi = phi_1 until() phi_2$.
-
 ==== Prob 1
 
 The set of states that have probability 1 of satisfying $phi_1 until() phi_2$ can be found via the following computation (adapted from @concurrentOmegaRegularGames).
@@ -485,7 +574,6 @@ $
 Until convergence, at which point we have $P_1 = Y$.
 
 We can translate $Apre_C (Y, X)$ do be done symbolically on BDD inputs $y: S -> {0, 1}$ and $x: {0, 1}$ as follows:
-#let apre = "apre"
 $
              a_y = avail_C and & ForAll(
                                    Act_(N\\C), Implies(
@@ -582,7 +670,13 @@ where
 
 At which point, we can return $v(phi_1 until() phi_2) = v_n + s_1$.
 
-= Symbolic Discounted Regret Matching
+== Maximum Expected Reward
+To compute $v(cl C cr R^r_max (rho))$, we consider the structure of $rho$.
+
+todo: explain how to compute expected rewards for each rho type
+
+
+= Symbolic Minimax via Symbolic Discounted Regret Matching
 == 2 Player Zero Sum Games in Normal Form
 A 2-player zero-sum game in normal form can be represented by a payoff matrix $M in RR^(n times m)$ where player A has $n$ actions and player B has $m$ actions. The entry $M(i, j)$ represents the utility that player A receives when player A plays action $i$ and player B plays action $j$. Since this is a zero-sum game, player B receives utility $-M(i, j)$.
 
@@ -843,91 +937,100 @@ In addition to getting the value of the game, we may also want to get the strate
 
 _This strategy should also be the strategies of the players in the relevant property that is being checked._
 
-= Evaluation
-== Model Building Statistics
-#pagebreak()
-#table(
-  columns: (auto, auto, auto, auto, auto, auto),
+= Hybrid Minimax via Linear programming
+todo: explain hybrid minimax via LP
 
+
+= Case Studies and Experimental Results
+== CSG Benchmarks
+== Experimental Results for Model Construction
+#pagebreak()
+For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `N/A` values in the following table.
+
+#table(
+  columns: (26%, 20%, auto, auto, auto, auto),
   inset: 10pt,
   align: horizon,
   table.header(
-    table.cell(rowspan: 2)[Case Study \ [parameters]],
-    table.cell(rowspan: 2)[Param. Values],
-    table.cell(rowspan: 2)[States],
-    table.cell(rowspan: 2)[MTBDD \ Nodes],
-    table.cell(colspan: 2)[Constr. time(s)],
-    [Symbolic], [Explicit],
+    table.cell(rowspan: 2)[*Case Study \ [Parameters]*],
+    table.cell(rowspan: 2)[*Param. Values*],
+    table.cell(rowspan: 2)[*States*],
+    table.cell(rowspan: 2)[*MTBDD \ Nodes*],
+    table.cell(colspan: 2)[*Constr. time(s)*],
+    [*Symbolic*], [*Explicit*],
   ),
 
   table.cell(rowspan: 3)[Jamming 4 \ [slots]],
-  [slots=10], [1195], [3697], [*0.03*], [1.37],
-  [slots=25], [5965], [8559], [*0.03*], [4.17],
-  [slots=50], [21915], [17031], [*0.06*], [10.64],
+  [slots=10], [1195], [3697], [*0.06*], [0.85],
+  [slots=25], [5965], [8559], [*0.05*], [2.62],
+  [slots=50], [21915], [17031], [*0.08*], [8.47],
   table.cell(rowspan: 3)[Aloha Backoff 3 \ [D, bcmax, q]],
-  [bcmax=3, D=5, q=0.8], [51200], [27970], [*0.27*], [1.00],
-  [bcmax=4, D=5, q=0.8], [227243], [41968], [*0.25*], [3.08],
-  [bcmax=6, D=5, q=0.8], [3725898], [63500], [*0.50*], [N/A],
+  [bcmax=3, D=5, q=0.8], [51200], [27970], [*0.23*], [1.10],
+  [bcmax=4, D=5, q=0.8], [227243], [41968], [*0.34*], [3.87],
+  [bcmax=6, D=5, q=0.8], [3725898], [63500], [*0.66*], [N/A],
   table.cell(rowspan: 3)[Power Control 2 \ [emax, fail, powmax]],
-  [powmax=25, emax=25, fail=0.1], [8047], [3950], [*0.06*], [0.39],
-  [powmax=50, emax=50, fail=0.1], [69386], [12642], [*0.14*], [1.45],
-  [powmax=75, emax=75, fail=0.1], [245979], [25417], [*0.33*], [3.71],
+  [powmax=25, emax=25, fail=0.1], [8047], [3950], [*0.05*], [0.36],
+  [powmax=50, emax=50, fail=0.1], [69386], [12642], [*0.13*], [1.36],
+  [powmax=75, emax=75, fail=0.1], [245979], [25417], [*0.34*], [3.73],
   table.cell(rowspan: 3)[IDS Simple \ [K, rounds]],
-  [rounds=2500, K=2500], [5001], [119], [0.34], [*0.31*],
-  [rounds=5000, K=5000], [10001], [128], [1.17], [*0.45*],
-  [rounds=10000, K=10000], [20001], [137], [3.61], [*0.62*],
+  [rounds=2500, K=2500], [5001], [119], [0.32], [*0.29*],
+  [rounds=5000, K=5000], [10001], [128], [0.83], [*0.41*],
+  [rounds=10000, K=10000], [20001], [137], [2.72], [*0.57*],
   table.cell(rowspan: 2)[Robot Coordination 2 \ [l, q]],
-  [q=0.1, l=10], [9802], [2149], [*0.04*], [0.79],
-  [q=0.1, l=20], [159202], [2728], [*0.04*], [N/A],
+  [q=0.1, l=10], [9802], [2149], [*0.04*], [0.81],
+  [q=0.1, l=20], [159202], [2728], [*0.08*], [N/A],
   table.cell(rowspan: 2)[Public Good \ [einit, emax, f, kmax]],
-  [kmax=5, emax=5, einit=5, f=1], [1005], [13297], [*0.05*], [0.46],
-  [kmax=10, emax=10, einit=10, f=1], [11457], [106657], [*0.26*], [2.40],
+  [kmax=5, emax=5, einit=5, f=1], [1005], [13297], [*0.06*], [0.47],
+  [kmax=10, emax=10, einit=10, f=1], [11457], [106657], [*0.24*], [2.07],
   table.cell(rowspan: 2)[User Centric \ [K, td]],
-  [K=1, td=1], [1409], [0], [N/A], [*0.22*],
-  [K=2, td=2], [7825], [0], [N/A], [*0.44*],
+  [K=1, td=1], [1409], [0], [N/A], [*0.23*],
+  [K=2, td=2], [7825], [0], [N/A], [*0.54*],
 )
 
-== Model Checking Statistics
+== Experimental Results for Model Checking
 #table(
-  columns: (30%, auto, auto, auto, auto, auto, auto, auto),
+  columns: (25%, 15%, auto, auto, auto, auto, auto, auto),
 
   inset: 10pt,
   align: horizon,
 
   table.header(
-    table.cell(rowspan: 3)[Case Study \ [parameters]],
-    table.cell(rowspan: 3)[Param. Values],
-    table.cell(colspan: 6)[Verification Time],
-    table.cell(colspan: 3)[Symbolic],
-    table.cell(colspan: 3)[Explicit],
+    table.cell(rowspan: 3)[*Case Study \ [Property]*],
+    table.cell(rowspan: 3)[*Param. Values*],
+    table.cell(colspan: 6)[*Verification Time*],
+    table.cell(colspan: 3)[*Symbolic*],
+    table.cell(colspan: 3)[*Explicit*],
     [Qual. (s)], [Quant. (s)], [Total (s)],
     [Qual. (s)], [Quant. (s)], [Total (s)],
-
-    table.cell(rowspan: 1)[Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] \ [slots]],
-    [slots=23], [*0.05*], [1.33], [*1.38*], [4.36], [*1.32*], [5.67],
-    table.cell(rowspan: 2)[Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] \ [slots]],
-    [slots=10], [*0.01*], [*0.26*], [*0.27*], [1.40], [0.58], [1.98],
-    [slots=23], [*0.06*], [*2.17*], [*2.22*], [19.90], [3.16], [23.06],
-    table.cell(rowspan: 2)[Jamming 6:<<user>> R{"rew"}max=? [ F t=slots+1 ] \ [slots]],
-    [slots=10], [*0.00*], [*1.40*], [*1.41*], [0.67], [2.18], [2.85],
-    [slots=23], [*0.01*], [*15.06*], [*15.07*], [4.58], [17.81], [22.38],
-    table.cell(rowspan: 1)[Aloha Backoff 3: <<usr1>>Pmax=?[F (s1=3 & t<=D)] \ [D, bcmax, q]],
-    [bcmax=4, D=5, q=0.8], [*0.18*], [1.23], [*1.41*], [7.01], [*1.12*], [8.13],
-    table.cell(rowspan: 1)[Aloha Backoff 3: <<usr1>>R{"time"}min=?[F s1=3] \ [D, bcmax, q]],
-    [bcmax=3, D=2, q=0.8], [*0.08*], [37.23], [37.31], [0.71], [*2.77*], [*3.48*],
-    table.cell(rowspan: 1)[Robot Coordination: <<robot1>>Pmax=? [ !"crash" U "goal1" ] \ [k, l, q]],
-    [q=0.1, l=10, k=5], [*0.20*], [5.53], [*5.72*], [5.13], [*1.16*], [6.30],
-    table.cell(rowspan: 1)[Robot Coordination: <<robot1>>R{"time1"}min=? [ F "goal1" ] \ [k, l, q]],
-    [q=0.1, l=10, k=5], [N/A], [N/A], [*0.25*], [N/A], [N/A], [0.96],
-    table.cell(rowspan: 2)[IDS Simple: <<policy>> R{"damage"}min=? [F r=rounds ] \ [K, rounds]],
-    [rounds=50, K=50], [*0.00*], [0.62], [0.63], [0.09], [*0.34*], [*0.44*],
-    [rounds=100, K=100], [*0.01*], [2.11], [2.11], [0.18], [*0.94*], [*1.11*],
-    table.cell(rowspan: 2)[IDS Simple: <<policy>> R{"i_damage"}min=? [ F r=K ] \ [K, rounds]],
-    [rounds=50, K=50], [*0.01*], [*0.24*], [*0.25*], [0.08], [0.33], [0.41],
-    [rounds=100, K=100], [*0.01*], [*0.81*], [*0.81*], [0.17], [0.97], [1.14],
   ),
+
+    table.cell(rowspan: 1)[Jamming 4 \ `<<user>> Pmax=? [ F sent>=slots/2 ]`],
+    [slots=23], [*0.07*], [*1.80*], [*1.87*], [4.22], [2.58], [6.80],
+    table.cell(rowspan: 2)[Jamming 6 \ `<<user>> Pmax=? [ F sent>=slots/2 ]`],
+    [slots=10], [*0.02*], [*0.29*], [*0.31*], [1.32], [0.58], [1.90],
+    [slots=23], [*0.04*], [*2.17*], [*2.22*], [21.77], [3.20], [24.96],
+    table.cell(rowspan: 2)[Jamming 6 \ `<<user>> R{"rew"}max=? [ F t=slots+1 ]`],
+    [slots=10], [*0.00*], [*1.41*], [*1.41*], [0.64], [1.95], [2.59],
+    [slots=23], [*0.01*], [*14.81*], [*14.82*], [4.81], [16.74], [21.54],
+    table.cell(rowspan: 1)[Aloha Backoff 3 \ `<<usr1>>Pmax=?[F (s1=3 & t<=D)]`],
+    [bcmax=4, D=5, q=0.8], [*0.17*], [1.03], [*1.20*], [6.67], [*0.69*], [7.36],
+    table.cell(rowspan: 1)[Aloha Backoff 3 \ `<<usr1>>R{"time"}min=?[F s1=3]`],
+    [bcmax=3, D=2, q=0.8], [*0.05*], [36.87], [36.92], [0.64], [*2.58*], [*3.22*],
+    table.cell(rowspan: 1)[Robot Coordination \ `<<robot1>>Pmax=? [ !"crash" U "goal1" ]`],
+    [q=0.1, l=10], [*0.20*], [5.50], [*5.69*], [4.73], [*1.10*], [5.83],
+    table.cell(rowspan: 1)[Robot Coordination \ `<<robot1>>R{"time1"}min=? [ F "goal1" ]`],
+    [q=0.1, l=10], [*0.00*], [32.04], [32.04], [0.74], [*5.34*], [*6.08*],
+
+    table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"damage"}min=? [F r=rounds ]`],
+    [rounds=50, K=50], [*0.00*], [0.60], [0.61], [0.07], [*0.35*], [*0.43*],
+    [rounds=100, K=100], [*0.01*], [1.99], [2.00], [0.14], [*0.90*], [*1.05*],
+    table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"i_damage"}min=? [ F r=K ]`],
+    [rounds=50, K=50], [*0.01*], [*0.25*], [*0.26*], [0.08], [0.34], [0.42],
+    [rounds=100, K=100], [*0.01*], [*0.80*], [*0.81*], [0.16], [0.90], [1.06],
 )
 
+
+= Conclusion
 == Furtherwork
 Consider working towards support for general-sum properties and more than 2 coalitions, as described in @correlatedEquilibriaAndFairnessInCSGs.
 
