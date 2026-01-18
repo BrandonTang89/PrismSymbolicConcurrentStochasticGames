@@ -1067,21 +1067,16 @@ public class Modules2MTBDD
 					} else {
 						for (String actionLabel : actionLabels) {
 							int actIdx = 1 + synchs.indexOf(actionLabel); // get integer index, 1 indexed
-							System.out.println("Translating reward structure action label " + actionLabel + " as action index " + actIdx);
+							// System.out.println("Translating reward structure action label " + actionLabel + " as action index " + actIdx);
 							JDDNode thisActDD = translateAction(actIdx, csgHelpers.getPlayerForAction(actIdx));
 							actDD = JDD.Times(actDD, thisActDD);
 						}
 					}
 					// identify corresponding transitions
-					// (for dtmcs/ctmcs, keep actual values - need to weight rewards; for mdps just store 0/1)
-					// if (modelType == ModelType.MDP || modelType == ModelType.SMG) {
-					// 	item = JDD.GreaterThan(compDDs.trans.copy(), 0);
-					// } else {
-					// 	item = compDDs.trans.copy();
-					// }
+					JDDNode item = JDD.GreaterThan(trans.copy(), 0);
 
 					// restrict to relevant states
-					JDDNode item = JDD.Times(actDD, states);
+					item = JDD.Times(item, JDD.Times(actDD, states));
 					item = JDD.Times(item, rewards);
 
 					// check for infinite/NaN/negative rewards

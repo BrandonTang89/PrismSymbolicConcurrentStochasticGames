@@ -15,3 +15,6 @@ const int k; // number of rounds
 
 // max probability of winning the next round
 <<player1>> Pmax=? [ X win=1 ]
+
+// The maximum expected reward for player 1 in the next round
+<<player1>> R{"utility1"}max=? [ I=1 ]

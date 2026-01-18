@@ -27,6 +27,9 @@ import parser.ast.ExpressionStrategy;
 import parser.ast.ExpressionTemporal;
 import parser.ast.ExpressionUnaryOp;
 import parser.ast.PropertiesFile;
+import parser.type.TypeBool;
+import parser.type.TypePathBool;
+import parser.type.TypePathDouble;
 import prism.IntegerBound;
 import prism.OpRelOpBound;
 import prism.Prism;
@@ -138,12 +141,276 @@ public class CSGModelChecker extends NonProbModelChecker
         }
         // Single R operator
         else if (exprs.size() == 1 && exprs.get(0) instanceof ExpressionReward) {
-            throw new PrismNotSupportedException("Reward Expressions not currently supported by the MTBDD engine");
+            // throw new PrismNotSupportedException("Reward Expressions not currently supported by the MTBDD engine");
+            return checkExpressionReward((ExpressionReward) exprs.get(0), forAll, statesOfInterest, coalition);
         }
         // Anything else is treated as multi-objective 
         else {
             throw new PrismNotSupportedException("Not currently supported by the MTBDD engine");
         }
+    }
+
+    /**
+    * Model check an R operator expression.
+    * The result will have valid results at least for the states of interest (use model.getReach().copy() for all reachable states)
+    * <br>[ REFS: <i>result</i>, DEREFS: statesOfInterest ]
+    *
+    * @param expr The R operator expression
+    * @param forAll Are we checking "for all strategies" (true) or "there exists a strategy" (false)? [irrelevant for numerical (=?) queries]
+    */
+    protected StateValues checkExpressionReward(ExpressionReward expr, boolean forAll, JDDNode statesOfInterest, Coalition coalition) throws PrismException
+    {
+        // Get info from R operator
+        if (expr.getRewardStructIndexDiv() != null)
+            throw new PrismException("Ratio rewards not supported with the selected engine and module type.");
+        OpRelOpBound opInfo = expr.getRelopBoundInfo(constantValues);
+        MinMax minMax = opInfo.getMinMax(model.getModelType(), forAll, coalition);
+
+        // Get rewards
+        Object rs = expr.getRewardStructIndex();
+        JDDNode stateRewards = getStateRewardsByIndexObject(rs, model, constantValues);
+        JDDNode transRewards = getTransitionRewardsByIndexObject(rs, model, constantValues);
+
+        // Compute rewards
+        StateValues rewards = null;
+        Expression expr2 = expr.getExpression();
+
+        // Currently ignoring states of interest
+        JDD.Deref(statesOfInterest);
+
+        if (expr2.getType() instanceof TypePathDouble) {
+            ExpressionTemporal exprTemp = (ExpressionTemporal) expr2;
+            switch (exprTemp.getOperator()) {
+            case ExpressionTemporal.R_C:
+                if (!exprTemp.hasBounds()) {
+                    throw new PrismNotSupportedException("Not currently supported by the MTBDD engine");
+                } else {
+                    int bound = exprTemp.getUpperBound().evaluateInt(constantValues);
+                    if (bound < 0) {
+                        throw new PrismException("Invalid bound " + bound + " in cumulative rewards property");
+                    }
+                    rewards = computeCumulativeRewards(stateRewards, transRewards, bound, minMax.isMin1(), minMax.isMin2(), minMax.getCoalition());
+                }
+                break;
+            case ExpressionTemporal.R_Fc:
+                throw new PrismNotSupportedException("Not currently supported by the MTBDD engine");
+            case ExpressionTemporal.R_I:
+                int time = exprTemp.getUpperBound().evaluateInt(constantValues);
+                if (time < 0) {
+                    throw new PrismException("Invalid bound " + time + " in instantaneous rewards property");
+                }
+                rewards = computeInstantaneousRewards(stateRewards, time, minMax.isMin1(), minMax.isMin2(), minMax.getCoalition());
+                break;
+            default:
+                throw new PrismNotSupportedException("Not currently supported by the MTBDD engine");
+            }
+        } else if (expr2.getType() instanceof TypePathBool || expr2.getType() instanceof TypeBool) {
+            if (Expression.isReach(expr2)) {
+                throw new PrismNotSupportedException("R_F Not currently supported by the MTBDD engine");
+                // rewards = computeReachRewardsInfinity((ExpressionTemporal) expr2, stateRewards, transRewards, minMax.isMin1(), minMax.isMin2(),
+                //         minMax.getCoalition());
+            } else if (Expression.isCoSafeLTLSyntactic(expr, true)) {
+                throw new PrismNotSupportedException("Cosafe rewards not currently supported by the MTBDD engine");
+            } else {
+                throw new PrismException("R operator contains a path formula that is not syntactically co-safe: " + expr2);
+            }
+        } else {
+            throw new PrismNotSupportedException("Not currently supported by the MTBDD engine");
+        }
+
+        // Print out rewards
+        if (verbose) {
+            mainLog.print("\n" + (minMax.isMin() ? "Minimum" : "Maximum") + " rewards (non-zero only) for all states:\n");
+            rewards.print(mainLog);
+        }
+
+        // For =? properties, just return values
+        if (opInfo.isNumeric()) {
+            return rewards;
+        }
+        // Otherwise, compare against bound to get set of satisfying states
+        else {
+            JDDNode sol = rewards.getBDDFromInterval(opInfo.getRelOp(), opInfo.getBound());
+            // Remove unreachable states from solution
+            JDD.Ref(reach);
+            sol = JDD.And(sol, reach);
+            // Free vector
+            rewards.clear();
+            return new StateValuesMTBDD(sol, model);
+        }
+    }
+
+    // compute cumulative rewards
+    protected StateValues computeCumulativeRewards(JDDNode sr, JDDNode trr, int k, boolean min1, boolean min2, Coalition coalition) throws PrismException
+    {
+        mainLog.println("\nComputing bounded cumulative reachability...");
+        mainLog.println("Engine: " + Prism.getEngineString(engine));
+        setCoalition(coalition);
+        JDDNode res = computeReachRewardsValIter(null, null, null, sr, trr, k, min1, min2);
+        StateValues result = new StateValuesMTBDD(res, model);
+        setCoalition(null);
+        return result;
+    }
+
+    /**
+    * Compute instantaneous rewards.
+    * @param strw
+    * @param coalitions
+    * @param k
+    * @return
+    */
+    protected StateValues computeInstantaneousRewards(JDDNode strw, int k, boolean min1, boolean min2, Coalition coalition) throws PrismException
+    {
+        StateValues result = null;
+        JDDNode sol;
+        long timer;
+        int i;
+
+        setCoalition(coalition);
+
+        mainLog.println("\nComputing instantaneous rewards...");
+        mainLog.println("Engine: " + Prism.getEngineString(engine));
+        timer = System.currentTimeMillis();
+
+        sol = JDD.SwapVariables(strw.copy(), allDDRowVars, allDDColVars);
+
+        for (i = 0; i < k; i++) {
+
+            // Matrix multiply: trans * target
+            sol = JDD.MatrixMultiply(trans.copy(), sol, allDDColVars, JDD.CMU);
+            // Max (P1) and min (P2)
+            // sol = computeMaxMin(sol, nondetmaskrew, min1, min2);
+            sol = val(sol, trans, min1, min2);
+            sol = JDD.SwapVariables(sol, allDDRowVars, allDDColVars);
+
+        }
+        timer = System.currentTimeMillis() - timer;
+        mainLog.println("Instantatenous rewards took " + timer / 1000.0 + " seconds.");
+
+        sol = JDD.SwapVariables(sol, allDDColVars, allDDRowVars);
+        result = new StateValuesMTBDD(sol, model);
+        setCoalition(null);
+
+        return result;
+    }
+
+    /**
+     * Performs value iteration with rewards for a given number of steps or until convergence.
+     * <br>[ REFS: <i>result</i>; DEREFS:  ]
+     * @param init
+     * @param inf
+     * @param target
+     * @param strw
+     * @param trrw
+     * @param epsilon
+     * @return
+     */
+    protected JDDNode computeReachRewardsValIter(JDDNode init, JDDNode inf, JDDNode target, JDDNode strw, JDDNode trrw, int k, boolean min1, boolean min2)
+            throws PrismException
+    {
+        JDDNode sol, tmp, tr, sr, trr;
+        long timer;
+        int iters;
+        boolean done = false;
+
+        // Start value iteration
+        mainLog.println("Starting value iteration...");
+        timer = System.currentTimeMillis();
+
+        tr = trans.copy();
+        sr = strw.copy();
+
+        if (inf != null && target != null) {
+            JDD.Ref(inf);
+            JDD.Ref(target);
+            JDD.Ref(inf);
+            JDD.Ref(target);
+            tr = JDD.Times(tr, JDD.Not(inf), JDD.Not(target)); // Remember to add information about infinite/target states to solution vector
+            sr = JDD.Times(sr, JDD.Not(inf), JDD.Not(target)); // Remember to add information about infinite/target states to solution vector
+        } else if (inf != null) {
+            JDD.Ref(inf);
+            JDD.Ref(inf);
+            tr = JDD.Times(tr, JDD.Not(inf));
+            sr = JDD.Times(sr, JDD.Not(inf));
+        } else if (target != null) {
+            JDD.Ref(target);
+            JDD.Ref(target);
+            tr = JDD.Times(tr, JDD.Not(target));
+            sr = JDD.Times(sr, JDD.Not(target));
+        }
+
+        if (init == null) {
+            if (inf == null) {
+                sol = JDD.Constant(0);
+            } else {
+                sol = JDD.ITE(inf.copy(), JDD.PlusInfinity(), JDD.Constant(0));
+            }
+        } else {
+            JDD.Ref(init);
+            sol = JDD.SwapVariables(init, allDDRowVars, allDDColVars);
+        }
+
+        trr = JDD.Times(tr.copy(), trrw.copy());
+        trr = JDD.SumAbstract(trr, allDDColVars);
+
+        iters = 0;
+
+        tmp = null;
+
+        if (k == 0) {
+            done = true;
+        }
+        while (!done) {
+
+            tmp = (iters != 0) ? sol.copy() : JDD.PlusInfinity();
+
+            // Matrix multiply: trans * target; add transition rewards
+            sol = JDD.MatrixMultiply(tr.copy(), sol, allDDColVars, JDD.CMU);
+            sol = JDD.Apply(JDD.PLUS, sol, trr.copy());
+            // Max (P1) and min (P2)
+            sol = val(sol, tr, min1, min2);
+            // Add state rewards
+            sol = JDD.Plus(sol, sr.copy());
+
+            if (inf != null) {
+                sol = JDD.ITE(inf.copy(), JDD.PlusInfinity(), sol);
+            }
+            sol = JDD.SwapVariables(sol, allDDRowVars, allDDColVars);
+            done = JDD.EqualSupNorm(sol, tmp, termCritParam);
+
+            JDD.Deref(tmp);
+            iters++;
+
+            if (iters == maxIters) {
+                break;
+            } else if (iters == k) {
+                done = true;
+            }
+        }
+
+        if (done == true) {
+            timer = System.currentTimeMillis() - timer;
+            mainLog.println("Value iteration converged after " + iters + " iterations and " + timer / 1000.0 + " seconds.");
+        }
+
+        if (!done) {
+            JDD.Deref(tr);
+            JDD.Deref(sol);
+            JDD.Deref(sr);
+            JDD.Deref(trr);
+            throw new PrismException("Could not converge after " + iters + " iterations.\nConsider increasing the maximum number of iterations");
+        }
+
+        JDD.Deref(tr);
+        JDD.Deref(sr);
+        JDD.Deref(trr);
+
+        sol = JDD.SwapVariables(sol, allDDColVars, allDDRowVars);
+        if (inf != null) {
+            sol = JDD.Max(sol, JDD.Times(inf.copy(), JDD.PlusInfinity()));
+        }
+
+        return sol;
     }
 
     /**
@@ -655,7 +922,7 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
         JDDNode avail_mini = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), maxiVars), 0.5);
         JDD.Deref(tmp);
-        
+
         // Surely/Almost Surely Safe
         // <N\C> P=1 (G not target)
         p0 = JDD.And(reach.copy(), JDD.Not(target.copy()));

@@ -173,7 +173,7 @@ public class GamesModelChecker extends NonProbModelChecker
 		if (exprs.size() == 1 && exprs.get(0) instanceof ExpressionProb) {
 			return checkExpressionProb((ExpressionProb) exprs.get(0), forAll, statesOfInterest, coalition);
 		}
-		// Single R operator
+		// `operator
 		else if (exprs.size() == 1 && exprs.get(0) instanceof ExpressionReward) {
 			return checkExpressionReward((ExpressionReward) exprs.get(0), forAll, statesOfInterest, coalition);
 		}

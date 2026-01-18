@@ -36,6 +36,30 @@ test_folder = "csgTests"
 example_folder = "prism-examples/csgs"
 prism = "prism/bin/prism"
 tests = {
+    "InstanteousRewardPropertyChecks": [
+        Test(
+            name="Rock Paper Scissors Instant Reward",
+            command=f"{prism} {test_folder}/csg_rock_paper_scissors.prism {example_folder}/simple/rps2.props -mtbdd 2>&1 -prop 8 | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(1),
+                    matching_groups=[0.33333333333333335],
+                )
+            ],
+        ),
+    ],
+    "CumulativeRewardPropertyChecks": [
+        Test(
+            name="Rock Paper Scissors Cumulative Reward",
+            command=f"{prism} {test_folder}/csg_rock_paper_scissors.prism {example_folder}/simple/rps2.props -const k=6 -mtbdd 2>&1 -prop 5,6 | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(2),
+                    matching_groups=[3.6666666666666665, 2.0],
+                )
+            ],
+        ),
+    ],
     "UntilPropertyChecks": [
         Test(
             name="Precomputation Prob 1 Test",

@@ -292,29 +292,6 @@ The idle action construction is direct and thus satisfies its requirement by con
 === Deadlock Detection and Fixing
 Doesn't need any deadlock detection because the idle actions ensure there is always 1 valid action per player, so there is always 1 valid action tuple.
 
-== Reachability
-#let det = "det"
-Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. For prism, we are usually concerned with 1 initial state, given by the `init` values for the variables.
-
-The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
-$ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
-
-_We first get the $T_"01"$ BDD with the $> 0$ operation, the pairs of states BDD we are after is then characterised by pairs of states where there exists a action tuple that leads to a 1_
-
-We then iterate the following until convergence:
-$
-  U_"reachable"^0 = & S_"initial" \
-  U_"reachable"^k = & U_"reachable"^(k-1) or ("ReplaceVars"(Abstract(+, U_"reachable"^(k-1) times T_det, S), S', S)
-$
-
-We can then restrict $T$ to only containing transitions from reachable states via:
-$ T_"restricted" = & T times U_"reachable" $
-
-And this $T_"restricted"$ can then be used for model checking.
-
-We thus assign $T := T_"restricted"$.
-
-#implNotes([Reachability is triggered by Modules2MTBDD in translate(), and we immediately filter])
 
 
 == ADD Construction of Reward Structures
@@ -332,7 +309,7 @@ where $alpha_(i, j)$ are actions, all from different players, $gamma_i$ is a gua
 #let trans = "trans"
 Each reward structure can be translated independently. For each reward structure, we need to construct 2 ADDs:
 - State Reward ADD: $R_state: S -> RR$
-- Transition Rewards ADD: $R_trans: S times product_p Act_p -> RR$
+- Transition Rewards ADD: $R_trans: S times product_p Act_p times S' -> RR$
 
 Along a path $s_0 ->_(arrow(a)_0) s_1 ->_(arrow(a)_1) s_2 -> ... ->_(arrow(a)_(n-1)) s_n$, the rewards accumulated are
 
@@ -344,7 +321,7 @@ Similar to the translation of each command, we translate each reward item separa
 
 We construct
 $
-     Iota_i & = (Alpha_i and Gamma_i) times Rho_i = and.big_(j=0)^n (Alpha_(i, j)) and Gamma_i times
+     Iota_i & = (T > 0) times (Alpha_i and Gamma_i) times Rho_i = (T > 0) times and.big_(j=0)^n (Alpha_(i, j)) and Gamma_i times
               Rho_i \
   Upsilon_i & = Gamma_i times Rho_i
 $
@@ -355,6 +332,37 @@ $
   R_trans & = sum_(i=1)^m Iota_i
 $
 
+== Reachability
+#let det = "det"
+#let reachable = "reachable"
+Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. For prism, we are usually concerned with 1 initial state, given by the `init` values for the variables.
+
+The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
+$ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
+
+_We first get the $T_"01"$ BDD with the $> 0$ operation, the pairs of states BDD we are after is then characterised by pairs of states where there exists a action tuple that leads to a 1_
+
+We then iterate the following until convergence:
+$
+  U_reachable^0 = & S_"initial" \
+  U_reachable^k = & U_reachable^(k-1) or ("ReplaceVars"(Abstract(+, U_"reachable"^(k-1) times T_det, S), S', S)
+$
+
+We can then restrict $T$ to only containing transitions from reachable states via:
+$ T_"restricted" = & T times U_reachable $
+
+And this $T_"restricted"$ can then be used for model checking.
+
+We thus assign $T := T_"restricted"$.
+
+We can also filter the reward ADDs similarly by restricting them to only reachable states.
+$
+  R'_state & = R_state times U_reachable \
+  R'_trans & = R_trans times U_reachable times "ReplaceVars"(U_reachable, S, S')
+$
+
+
+#implNotes([Reachability is triggered by Modules2MTBDD in translate(), and we immediately filter])
 
 
 = Model Checking 2-Coalition Zero-Sum Properties

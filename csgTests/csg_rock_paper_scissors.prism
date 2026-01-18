@@ -33,3 +33,32 @@ module recorder
 	[s1,s2] true -> (win'=0);
 
 endmodule
+
+// Custom reward structure for player 1
+rewards "utility1"
+	win=1 : 1;
+
+	[r1,p2] true : 0;
+	[r1,s2] true : 1;
+	
+	[p1,r2] true : 1;
+	[p1,s2] true : 0;
+	
+	[s1,p2] true : 1;
+	[s1,r2] true : 0;
+
+endrewards
+
+// Custom reward structure for player 2
+rewards "utility2"
+
+	[r1,p2] true : 1;
+	[r1,s2] true : 0;
+	
+	[p1,r2] true : 0;
+	[p1,s2] true : 1;
+	
+	[s1,p2] true : 0;
+	[s1,r2] true : 1;
+
+endrewards
