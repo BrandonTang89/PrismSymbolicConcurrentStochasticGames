@@ -60,6 +60,29 @@ tests = {
             ],
         ),
     ],
+    "ReachRewardsInfinityPropertyChecks": [
+        Test(
+            name="Aloha Backoff 3 Reach Reward Infinity",
+            command=f"{prism} {example_folder}/aloha/aloha_backoff3.prism {example_folder}/aloha/aloha_backoff3.props 2>&1 -prop 1,2 -const bcmax=2,D=2,q=0.8 -mtbdd | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(2),
+                    matching_groups=[4.554330916955639, 5.0576551101248395],
+                )
+            ],
+        ),
+        Test(
+            name="IDS Simple Reach Reward Infinity",
+            command=f"{prism} {example_folder}/ids/ids_simple.prism {example_folder}/ids/ids.props 2>&1 -prop 1,2,3,4 -const rounds=10,K=10 -mtbdd | grep '^Result:'",
+            checks=[
+                RegexCheck(
+                    pattern=result_pattern(4),
+                    matching_groups=[8.047619047622858, 0.83333333333, 0.83333333333, 0.0],
+                )
+            ]
+        )
+        # todo: add more tests here
+    ],
     "UntilPropertyChecks": [
         Test(
             name="Precomputation Prob 1 Test",

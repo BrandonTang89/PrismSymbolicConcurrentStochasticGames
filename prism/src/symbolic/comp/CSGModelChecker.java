@@ -206,9 +206,8 @@ public class CSGModelChecker extends NonProbModelChecker
             }
         } else if (expr2.getType() instanceof TypePathBool || expr2.getType() instanceof TypeBool) {
             if (Expression.isReach(expr2)) {
-                throw new PrismNotSupportedException("R_F Not currently supported by the MTBDD engine");
-                // rewards = computeReachRewardsInfinity((ExpressionTemporal) expr2, stateRewards, transRewards, minMax.isMin1(), minMax.isMin2(),
-                //         minMax.getCoalition());
+                rewards = computeReachRewardsInfinity((ExpressionTemporal) expr2, stateRewards, transRewards, minMax.isMin1(), minMax.isMin2(),
+                        minMax.getCoalition());
             } else if (Expression.isCoSafeLTLSyntactic(expr, true)) {
                 throw new PrismNotSupportedException("Cosafe rewards not currently supported by the MTBDD engine");
             } else {
@@ -238,18 +237,6 @@ public class CSGModelChecker extends NonProbModelChecker
             rewards.clear();
             return new StateValuesMTBDD(sol, model);
         }
-    }
-
-    // compute cumulative rewards
-    protected StateValues computeCumulativeRewards(JDDNode sr, JDDNode trr, int k, boolean min1, boolean min2, Coalition coalition) throws PrismException
-    {
-        mainLog.println("\nComputing bounded cumulative reachability...");
-        mainLog.println("Engine: " + Prism.getEngineString(engine));
-        setCoalition(coalition);
-        JDDNode res = computeReachRewardsValIter(null, null, null, sr, trr, k, min1, min2);
-        StateValues result = new StateValuesMTBDD(res, model);
-        setCoalition(null);
-        return result;
     }
 
     /**
@@ -291,6 +278,109 @@ public class CSGModelChecker extends NonProbModelChecker
         result = new StateValuesMTBDD(sol, model);
         setCoalition(null);
 
+        return result;
+    }
+
+    // compute cumulative rewards
+    protected StateValues computeCumulativeRewards(JDDNode sr, JDDNode trr, int k, boolean min1, boolean min2, Coalition coalition) throws PrismException
+    {
+        mainLog.println("\nComputing bounded cumulative reachability...");
+        mainLog.println("Engine: " + Prism.getEngineString(engine));
+        setCoalition(coalition);
+        JDDNode res = computeReachRewardsValIter(null, null, null, sr, trr, k, min1, min2);
+        StateValues result = new StateValuesMTBDD(res, model);
+        setCoalition(null);
+        return result;
+    }
+
+    /**
+     * 
+     * @param expr
+     * @param sr
+     * @param trr
+     * @param coalitions
+     * @return
+     * @throws PrismException
+     */
+    protected StateValues computeReachRewardsInfinity(ExpressionTemporal expr, JDDNode strw, JDDNode trrw, boolean min1, boolean min2, Coalition coalition)
+            throws PrismException
+    {
+        StateValues result = null;
+
+        JDDNode target, inf, init, res;
+
+        mainLog.println("\nStarting expected reachability...");
+        mainLog.println("Engine: " + Prism.getEngineString(engine));
+
+        target = checkExpressionDD(expr.getOperand2(), model.getReach().copy());
+
+        setCoalition(coalition);
+
+        // If <<C>>Rmax=?[F t], builds coalition to compute <<N\C>>P=1[F t] that is, the set of states from which C can be forced to reach t with prob 1. 
+        // The complement of this set is then <<C>>P<1[F t] as to maximise rewards C will try not reach the target and accumulate rewards indefinitely. 
+
+        // If <<C>>Rmin=?[F t], builds coalition to compute <<C>>P=1[F t] that is, the set of states from which C can reach the target with prob 1 and thus
+        // minimise rewards. The complement of this set is the set of states from which C can potentially be forced to accumulate rewards indefinitely. 
+
+        long timerPrecomp = System.currentTimeMillis();
+        JDD.Ref(target);
+        inf = prob1(JDD.Constant(1), target, !min1, !min2);
+        JDD.Ref(reach);
+        inf = JDD.And(JDD.Not(inf), reach);
+        timerPrecomp = System.currentTimeMillis() - timerPrecomp;
+        mainLog.println("Precomputation took " + timerPrecomp / 1000.0 + " seconds.");
+
+        mainLog.println("target=" + JDD.GetNumMintermsString(target, allDDRowVars.n()) + ", inf=" + JDD.GetNumMintermsString(inf, allDDRowVars.n()));
+
+        double minRewards = Math.min(JDD.FindMinPositive(strw), JDD.FindMinPositive(trrw));
+        double maxRewards = Math.max(JDD.FindMax(strw), JDD.FindMax(trrw));
+        // Would be good to add an allNonZero check at some point, as precomputation would not be required. //
+        double epsilon = Math.min(minRewards, maxRewards * 0.01);
+
+        JDD.Ref(strw);
+        JDDNode sttRewardsMod = JDD.Equals(strw, 0.0);
+        JDD.Ref(trrw);
+        JDDNode actRewardsMod = JDD.Equals(trrw, 0.0);
+
+        JDD.Ref(trans01);
+        actRewardsMod = JDD.And(actRewardsMod, trans01);
+        actRewardsMod = JDD.Times(actRewardsMod, JDD.Constant(epsilon));
+        JDD.Ref(trrw);
+        actRewardsMod = JDD.Plus(trrw, actRewardsMod);
+
+        sttRewardsMod = JDD.Times(sttRewardsMod, JDD.Constant(epsilon));
+        JDD.Ref(strw);
+        JDD.Ref(reach);
+        JDD.Ref(target);
+        sttRewardsMod = JDD.Times(JDD.Plus(sttRewardsMod, strw), reach, JDD.Not(target), JDD.Not(inf.copy())); // This probably can and should be simplified
+
+        init = null;
+        try {
+            mainLog.println("Computing the upper bound where " + epsilon + " is used instead of 0.0.");
+            init = computeReachRewardsValIter(null, inf, target, sttRewardsMod, actRewardsMod, -1, min1, min2);
+            res = computeReachRewardsValIter(init, inf, target, strw, trrw, -1, min1, min2);
+        } catch (PrismException e) {
+            setCoalition(null);
+            if (init != null) {
+                JDD.Deref(init);
+            }
+            JDD.Deref(inf);
+            JDD.Deref(target);
+            JDD.Deref(sttRewardsMod);
+            JDD.Deref(actRewardsMod);
+
+            throw e;
+        }
+
+        // Derefs
+        setCoalition(null);
+        JDD.Deref(init);
+        JDD.Deref(inf);
+        JDD.Deref(target);
+        JDD.Deref(sttRewardsMod);
+        JDD.Deref(actRewardsMod);
+
+        result = new StateValuesMTBDD(res, model);
         return result;
     }
 
