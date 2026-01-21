@@ -35,7 +35,7 @@ def result_pattern(count: int) -> str:
 test_folder = "csgTests"
 example_folder = "prism-examples/csgs"
 prism = "prism/bin/prism"
-mode = ""
+mode = "--regret"
 tests = {
     "InstanteousRewardPropertyChecks": [
         Test(

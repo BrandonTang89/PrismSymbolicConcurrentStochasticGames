@@ -2066,8 +2066,8 @@ public class CSGModelChecker extends ProbModelChecker
 		SimpleMatrix mini_reg = new SimpleMatrix(ncols, 1);
 
 		// Average Strategies (Unnormalised)
-		SimpleMatrix maxi_avg = new SimpleMatrix(nrows, 1);
-		SimpleMatrix mini_avg = new SimpleMatrix(ncols, 1);
+		SimpleMatrix maxi_avg = maxi_strat.copy();
+		SimpleMatrix mini_avg = mini_strat.copy();
 
 		SimpleMatrix maxi_avg_strat = maxi_strat.copy();
 		SimpleMatrix mini_avg_strat = mini_strat.copy();
@@ -2084,13 +2084,12 @@ public class CSGModelChecker extends ProbModelChecker
 			SimpleMatrix instant_reg_mini = utility_mini.minus(SimpleMatrix.ones(ncols, 1).scale(payoff_mini));
 
 			// discount the cummulative regret
-
-			final double alpha_weight = Math.pow((double) iter, alpha) / Math.pow((double) iter, alpha);
-			final double beta_weight = Math.pow((double) iter, beta) / Math.pow((double) iter, beta);
+			final double alpha_weight = Math.pow((double) iter, alpha) / (1 + Math.pow((double) iter, alpha));
+			final double beta_weight = Math.pow((double) iter, beta) / (1 + Math.pow((double) iter, beta));
 
 			SimpleOperations.ElementOpReal discounter = new SimpleOperations.ElementOpReal()
 			{
-				@Override
+				@Override()
 				public double op(int row, int col, double value)
 				{
 					if (value >= 0) {
@@ -2110,7 +2109,7 @@ public class CSGModelChecker extends ProbModelChecker
 			// Compute new strategy by normalising positive cumulative regret
 			SimpleMatrix positive_reg = maxi_reg.elementOp(new SimpleOperations.ElementOpReal()
 			{
-				@Override
+				@Override()
 				public double op(int row, int col, double value)
 				{
 					if (value > 0) {
@@ -2129,7 +2128,7 @@ public class CSGModelChecker extends ProbModelChecker
 
 			positive_reg = mini_reg.elementOp(new SimpleOperations.ElementOpReal()
 			{
-				@Override
+				@Override()
 				public double op(int row, int col, double value)
 				{
 					if (value > 0) {
@@ -2147,14 +2146,14 @@ public class CSGModelChecker extends ProbModelChecker
 			}
 
 			// Update average strategies
-			double gamma_disc = Math.pow((double) (iter / (iter + 1)), gamma);
+			double gamma_disc = Math.pow((double) iter / (iter + 1), gamma);
 			maxi_avg = maxi_avg.scale(gamma_disc).plus(maxi_strat);
 			mini_avg = mini_avg.scale(gamma_disc).plus(mini_strat);
 
 			// Convergence check
 			double threshold = 4e-4;
 
-			if (iter % 1000 == 0) {
+			if (iter % 1000 == 1) {
 				mainLog.print(".");
 				mainLog.flush();
 				maxi_avg_strat = maxi_avg.scale(1.0 / maxi_avg.elementSum());
@@ -2163,7 +2162,7 @@ public class CSGModelChecker extends ProbModelChecker
 				double upper_bound = mgame.mult(mini_avg_strat).elementMax();
 				double lower_bound = mgame.transpose().mult(maxi_avg_strat).elementMin();
 
-				if (upper_bound - lower_bound < threshold) {
+				if (upper_bound - lower_bound <= threshold) {
 					break;
 				}
 			}

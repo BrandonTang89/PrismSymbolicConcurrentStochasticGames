@@ -3,20 +3,34 @@ from csgTests.bench_test_types import ModelCheckBenchmarkConfig
 extra_flags: list[str] = ["--regret"]
 
 BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
-    ModelCheckBenchmarkConfig(
-        name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)",
-        model_file="prism-examples/csgs/jamming/jamming4.prism",
-        props_file="prism-examples/csgs/jamming/jamming.props",
-        prop_index=1,
-        constants={"slots": 3},
-    ),
+    # ModelCheckBenchmarkConfig(
+    #     name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)",
+    #     model_file="prism-examples/csgs/jamming/jamming4.prism",
+    #     props_file="prism-examples/csgs/jamming/jamming.props",
+    #     prop_index=1,
+    #     constants={"slots": 3},
+    # ),
     # ModelCheckBenchmarkConfig(
     #     name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (small)",
     #     model_file="prism-examples/csgs/jamming/jamming6.prism",
     #     props_file="prism-examples/csgs/jamming/jamming.props",
     #     prop_index=1,
-    #     constants={"slots": 10},
+    #     constants={"slots": 3},
     # ),
+    # ModelCheckBenchmarkConfig(
+    #     name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (small)",
+    #     model_file="prism-examples/csgs/jamming/jamming6.prism",
+    #     props_file="prism-examples/csgs/jamming/jamming.props",
+    #     prop_index=1,
+    #     constants={"slots": 4},
+    # ),
+    ModelCheckBenchmarkConfig(
+        name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (small)",
+        model_file="prism-examples/csgs/jamming/jamming6.prism",
+        props_file="prism-examples/csgs/jamming/jamming.props",
+        prop_index=1,
+        constants={"slots": 5},
+    ),
     # ModelCheckBenchmarkConfig(
     #     name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)",
     #     model_file="prism-examples/csgs/jamming/jamming6.prism",
