@@ -45,7 +45,7 @@ public class CSGModelChecker extends NonProbModelChecker
 {
 
     // Configure between hybrid and symbolic
-    protected boolean use_hybrid = true;
+    protected boolean use_hybrid = false;
 
     // CSG Model
     protected CSGModel model;
@@ -70,7 +70,7 @@ public class CSGModelChecker extends NonProbModelChecker
             throw new PrismException("CSGModelChecker requires a CSGModel");
         }
         this.model = (CSGModel) m;
-        this.use_hybrid = should_use_hybrid;
+        this.use_hybrid = false;
 
         maxIters = prism.getMaxIters();
     }
@@ -1223,9 +1223,17 @@ public class CSGModelChecker extends NonProbModelChecker
         // min1 means coalition 1 is minimizing, max otherwise
         assert (min1 && !min2) || (!min1 && min2) : "1 Coalition is min, other max";
         if (!min1 && min2) {
-            return valMinMaxHybrid(Z, tr, c1ActVars, c2ActVars);
+            if (use_hybrid) {
+                return valMinMaxHybrid(Z, tr, c1ActVars, c2ActVars);
+            } else {
+                return valMaxMin(Z, tr, c1ActVars, c2ActVars);
+            }
         } else {
-            return valMinMaxHybrid(Z, tr, c2ActVars, c1ActVars);
+            if (use_hybrid) {
+                return valMinMaxHybrid(Z, tr, c2ActVars, c1ActVars);
+            } else {
+                return valMaxMin(Z, tr, c2ActVars, c1ActVars);
+            }
         }
     }
 

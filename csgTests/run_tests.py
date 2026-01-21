@@ -4,8 +4,10 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
 import networkx as nx
 from networkx.algorithms import isomorphism
+
 from csgTests.tests_def import (
     FileComparisonCheck,
     RegexCheck,

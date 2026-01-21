@@ -31,6 +31,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -40,6 +41,9 @@ import java.util.stream.Collectors;
 
 import explicit.rewards.STPGRewards;
 import org.apache.commons.math3.util.Precision;
+import org.ejml.simple.SimpleMatrix;
+import org.ejml.simple.SimpleOperations;
+import org.ejml.simple.SimpleOperations.ElementOpReal;
 
 import acceptance.AcceptanceRabin;
 import acceptance.AcceptanceRabin.RabinPair;
@@ -67,8 +71,7 @@ import strat.CSGStrategy;
 /**
  * Explicit-state model checker for concurrent stochastic games (CSGs).
  */
-public class CSGModelChecker extends ProbModelChecker
-{
+public class CSGModelChecker extends ProbModelChecker {
 	public static final int R_INFINITY = 0;
 	public static final int R_CUMULATIVE = 1;
 	public static final int R_ZERO = 2;
@@ -77,20 +80,31 @@ public class CSGModelChecker extends ProbModelChecker
 
 	// Info about the current coalitions for model checking
 	// (here, there are two, and the first always maximises)
-	
+
 	/** Number of players */
 	protected int numPlayers;
 	/** Number of coalitions */
 	protected int numCoalitions;
-	/** For each coalition, which players are in it (BitSet over 0-indexed player indices) */
+	/**
+	 * For each coalition, which players are in it (BitSet over 0-indexed player
+	 * indices)
+	 */
 	protected BitSet[] coalitionIndexes;
-	/** For each coalition, which actions are used by players in it
-	 * (BitSet over 1-indexed action indices, and including "idle" actions) */
+	/**
+	 * For each coalition, which actions are used by players in it
+	 * (BitSet over 1-indexed action indices, and including "idle" actions)
+	 */
 	protected BitSet[] actionIndexes;
-	
-	/** For the current coalition, the max number of rows in the matrix game across all CSG states */
+
+	/**
+	 * For the current coalition, the max number of rows in the matrix game across
+	 * all CSG states
+	 */
 	protected int maxRows;
-	/** For the current coalition, the max number of columns in the matrix game across all CSG states */
+	/**
+	 * For the current coalition, the max number of columns in the matrix game
+	 * across all CSG states
+	 */
 	protected int maxCols;
 	/** For each coalition, the max number of actions across all CSG states */
 	protected int[] maxNumActions;
@@ -99,33 +113,32 @@ public class CSGModelChecker extends ProbModelChecker
 
 	// Info about the current matrix game being built/solved for state s
 	// (as above, here, we assume that the first/second coalition maximise/mimimise
-	
+
 	/** For each coalition, a description of each coalition action in s */
 	protected ArrayList<ArrayList<String>> actions;
-	/** For each coalition, the indices of all coalition actions in s */ 
+	/** For each coalition, the indices of all coalition actions in s */
 	protected ArrayList<ArrayList<Integer>> strategies;
-	/** Matrix game values, stored as mapping from pairs of coalition action indices,
-	 *  as a BitSet, to the value, stored in a 1-element ArrayList */
+	/**
+	 * Matrix game values, stored as mapping from pairs of coalition action indices,
+	 * as a BitSet, to the value, stored in a 1-element ArrayList
+	 */
 	protected HashMap<BitSet, ArrayList<Double>> utilities;
 	/** CSG distribution used to compute value, again as mapping from BitSet */
 	protected HashMap<BitSet, ArrayList<Distribution<Double>>> probabilities;
-	
+
 	/** Total number of coalition actions in s */
 	protected int varIndex;
-	/** Minimum matrix value */ 
+	/** Minimum matrix value */
 	protected double minEntry;
 	/** True if all matrix values are equal */
 	protected boolean allEqual;
 
-
 	protected long timerVal;
-
 
 	/**
 	 * Create a new CSGModelChecker, inherit basic state from parent (unless null).
 	 */
-	public CSGModelChecker(PrismComponent parent) throws PrismException
-	{
+	public CSGModelChecker(PrismComponent parent) throws PrismException {
 		super(parent);
 		utilities = new HashMap<BitSet, ArrayList<Double>>();
 		probabilities = new HashMap<BitSet, ArrayList<Distribution<Double>>>();
@@ -137,15 +150,17 @@ public class CSGModelChecker extends ProbModelChecker
 
 	/**
 	 * Compute next-state probabilities.
-	 * i.e. compute the probability of being in a state in {@code target} in the next step.
-	 * @param csg The CSG
-	 * @param target Target states
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * i.e. compute the probability of being in a state in {@code target} in the
+	 * next step.
+	 * 
+	 * @param csg       The CSG
+	 * @param target    Target states
+	 * @param min1      Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2      Min or max probabilities for player 2 (true=min, false=max)
 	 * @param coalition The coalition of players which define player 1
 	 */
-	public ModelCheckerResult computeNextProbs(CSG<Double> csg, BitSet target, boolean min1, boolean min2, Coalition coalition) throws PrismException
-	{
+	public ModelCheckerResult computeNextProbs(CSG<Double> csg, BitSet target, boolean min1, boolean min2,
+			Coalition coalition) throws PrismException {
 		ModelCheckerResult res = new ModelCheckerResult();
 		LpSolve lp;
 		ArrayList<ArrayList<Double>> mgame = new ArrayList<ArrayList<Double>>();
@@ -200,18 +215,19 @@ public class CSGModelChecker extends ProbModelChecker
 	 * Compute bounded reachability/until probabilities.
 	 * i.e. compute the min/max probability of reaching a state in {@code target},
 	 * within k steps, and while remaining in states in {@code remain}.
-	 * @param csg The CSG
-	 * @param remain Remain in these states (optional: null means "all")
-	 * @param target Target states
-	 * @param k Bound
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * 
+	 * @param csg       The CSG
+	 * @param remain    Remain in these states (optional: null means "all")
+	 * @param target    Target states
+	 * @param k         Bound
+	 * @param min1      Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2      Min or max probabilities for player 2 (true=min, false=max)
 	 * @param coalition The coalition of players which define player 1
 	 */
-	public ModelCheckerResult computeBoundedReachProbs(CSG<Double> csg, BitSet remain, BitSet target, int k, boolean min1, boolean min2, Coalition coalition,
-			boolean genAdv) throws PrismException
-	{
-		// TODO: confirm that the case min1==min2 is not handled  
+	public ModelCheckerResult computeBoundedReachProbs(CSG<Double> csg, BitSet remain, BitSet target, int k,
+			boolean min1, boolean min2, Coalition coalition,
+			boolean genAdv) throws PrismException {
+		// TODO: confirm that the case min1==min2 is not handled
 		ModelCheckerResult res = null;
 		BitSet no = new BitSet();
 		BitSet yes = new BitSet();
@@ -223,11 +239,11 @@ public class CSGModelChecker extends ProbModelChecker
 		no.andNot(remain);
 		yes.or(target);
 		switch (solnMethod) {
-		case VALUE_ITERATION:
-			res = computeReachProbsValIter(csg, no, yes, k, true, min1);
-			break;
-		default:
-			throw new PrismException("Unknown CSG solution method " + solnMethod);
+			case VALUE_ITERATION:
+				res = computeReachProbsValIter(csg, no, yes, k, true, min1);
+				break;
+			default:
+				throw new PrismException("Unknown CSG solution method " + solnMethod);
 		}
 		return res;
 	}
@@ -236,15 +252,17 @@ public class CSGModelChecker extends ProbModelChecker
 	 * Compute until probabilities.
 	 * i.e. compute the min/max probability of reaching a state in {@code target},
 	 * and while remaining in states in {@code remain}.
-	 * @param csg The CSG
-	 * @param remain Remain in these states (optional: null means "all")
-	 * @param target Target states
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * 
+	 * @param csg       The CSG
+	 * @param remain    Remain in these states (optional: null means "all")
+	 * @param target    Target states
+	 * @param min1      Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2      Min or max probabilities for player 2 (true=min, false=max)
 	 * @param coalition The coalition of players which define player 1
 	 */
-	public ModelCheckerResult computeUntilProbs(CSG<Double> csg, BitSet remain, BitSet target, boolean min1, boolean min2, Coalition coalition) throws PrismException
-	{
+	public ModelCheckerResult computeUntilProbs(CSG<Double> csg, BitSet remain, BitSet target, boolean min1,
+			boolean min2, Coalition coalition)
+			throws PrismException {
 		return computeUntilProbs(csg, remain, target, maxIters, min1, min2, coalition);
 	}
 
@@ -252,40 +270,42 @@ public class CSGModelChecker extends ProbModelChecker
 	 * Compute bounded until probabilities.
 	 * i.e. compute the min/max probability of reaching a state in {@code target},
 	 * within k steps, and while remaining in states in {@code remain}.
-	 * @param csg The CSG
-	 * @param remain Remain in these states (optional: null means "all")
-	 * @param target Target states
-	 * @param k Bound
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * 
+	 * @param csg       The CSG
+	 * @param remain    Remain in these states (optional: null means "all")
+	 * @param target    Target states
+	 * @param k         Bound
+	 * @param min1      Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2      Min or max probabilities for player 2 (true=min, false=max)
 	 * @param coalition The coalition of players which define player 1
 	 */
-	public ModelCheckerResult computeBoundedUntilProbs(CSG<Double> csg, BitSet remain, BitSet target, int k, boolean min1, boolean min2, Coalition coalition)
-			throws PrismException
-	{
+	public ModelCheckerResult computeBoundedUntilProbs(CSG<Double> csg, BitSet remain, BitSet target, int k,
+			boolean min1, boolean min2, Coalition coalition)
+			throws PrismException {
 		return computeUntilProbs(csg, remain, target, k, min1, min2, coalition);
 	}
 
 	/**
 	 * Compute (possibly bounded) reachability probabilities.
 	 * i.e. compute the min/max probability of reaching a state in {@code target}.
-	 * @param csg The CSG
-	 * @param target Target states
-	 * @param bound Bound
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * 
+	 * @param csg       The CSG
+	 * @param target    Target states
+	 * @param bound     Bound
+	 * @param min1      Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2      Min or max probabilities for player 2 (true=min, false=max)
 	 * @param coalition The coalition of players which define player 1
 	 */
-	public ModelCheckerResult computeReachProbs(CSG<Double> csg, BitSet target, boolean min1, boolean min2, int bound, Coalition coalition,
-			boolean genAdv) throws PrismException
-	{
-		// TODO: confirm that the case min1==min2 is not handled  
+	public ModelCheckerResult computeReachProbs(CSG<Double> csg, BitSet target, boolean min1, boolean min2, int bound,
+			Coalition coalition, boolean genAdv)
+			throws PrismException {
+		// TODO: confirm that the case min1==min2 is not handled
 		ModelCheckerResult res = null;
 		BitSet no, yes;
 		int n, numYes, numNo;
 		long timerProb0, timerProb1;
 		boolean bounded = (bound != maxIters);
-		
+
 		if (verbosity >= 1)
 			mainLog.println("\nStarting probabilistic reachability...");
 		n = csg.getNumStates();
@@ -297,9 +317,11 @@ public class CSGModelChecker extends ProbModelChecker
 
 		yes.or(target);
 
-		// If <<C>>Pmax=?[F phi], sets coalition to compute <<N\C>>Pmax>=1 [G ¬phi] to compute the set "no", that is, the 
+		// If <<C>>Pmax=?[F phi], sets coalition to compute <<N\C>>Pmax>=1 [G ¬phi] to
+		// compute the set "no", that is, the
 		// set of states from which N\C can ensure that C will not to reach phi
-		// If <<C>>Pmin=?[F phi], sets coalition to compute <<C>>Pmax>=1 [G ¬phi] to compute the set "no", that is, the 
+		// If <<C>>Pmin=?[F phi], sets coalition to compute <<C>>Pmax>=1 [G ¬phi] to
+		// compute the set "no", that is, the
 		// set of states from which C can ensure not to reach phi
 
 		buildCoalitions(csg, coalition, !min1);
@@ -311,9 +333,11 @@ public class CSGModelChecker extends ProbModelChecker
 		}
 		timerProb0 = System.currentTimeMillis() - timerProb0;
 
-		// If <<C>>Pmax=?[F phi], sets coalition to compute <<C>>Pmax>=1 [F phi] to compute the set "yes"", that is, the
+		// If <<C>>Pmax=?[F phi], sets coalition to compute <<C>>Pmax>=1 [F phi] to
+		// compute the set "yes"", that is, the
 		// set of states from which C can reach phi with proability 1
-		// If <<C>>Pmin=? [F phi], sets coalition to compute <<N\C>>Pmax>=1 [F phi] to compute the set "yes", that is, the
+		// If <<C>>Pmin=? [F phi], sets coalition to compute <<N\C>>Pmax>=1 [F phi] to
+		// compute the set "yes", that is, the
 		// set of state from which N\C can force C to reach phi with probability 1
 
 		buildCoalitions(csg, coalition, min1);
@@ -331,14 +355,15 @@ public class CSGModelChecker extends ProbModelChecker
 		numNo = no.cardinality();
 
 		if (verbosity >= 1)
-			mainLog.println("target=" + target.cardinality() + ", yes=" + numYes + ", no=" + numNo + ", maybe=" + (n - (numYes + numNo)));
+			mainLog.println("target=" + target.cardinality() + ", yes=" + numYes + ", no=" + numNo + ", maybe="
+					+ (n - (numYes + numNo)));
 
 		switch (solnMethod) {
-		case VALUE_ITERATION:
-			res = computeReachProbsValIter(csg, no, yes, bound, false, min1);
-			break;
-		default:
-			throw new PrismException("Unknown CSG solution method " + solnMethod);
+			case VALUE_ITERATION:
+				res = computeReachProbsValIter(csg, no, yes, bound, false, min1);
+				break;
+			default:
+				throw new PrismException("Unknown CSG solution method " + solnMethod);
 		}
 
 		res.timeProb0 = timerProb0 / 1000.0;
@@ -352,24 +377,25 @@ public class CSGModelChecker extends ProbModelChecker
 	 * Compute (possibly bounded) reachability/until probabilities.
 	 * i.e. compute the min/max probability of reaching a state in {@code target},
 	 * and while remaining in states in {@code remain}.
-	 * @param csg The CSG
-	 * @param remain Remain in these states (optional: null means "all")
-	 * @param target Target states
-	 * @param bound Bound
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * 
+	 * @param csg       The CSG
+	 * @param remain    Remain in these states (optional: null means "all")
+	 * @param target    Target states
+	 * @param bound     Bound
+	 * @param min1      Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2      Min or max probabilities for player 2 (true=min, false=max)
 	 * @param coalition The coalition of players which define player 1
 	 */
-	public ModelCheckerResult computeUntilProbs(CSG<Double> csg, BitSet remain, BitSet target, int bound, boolean min1, boolean min2, Coalition coalition)
-			throws PrismException
-	{
-		// TODO: confirm that the case min1==min2 is not handled  
+	public ModelCheckerResult computeUntilProbs(CSG<Double> csg, BitSet remain, BitSet target, int bound, boolean min1,
+			boolean min2, Coalition coalition)
+			throws PrismException {
+		// TODO: confirm that the case min1==min2 is not handled
 		ModelCheckerResult res = null;
 		BitSet no, tmp, yes;
 		int n, numYes, numNo;
 		long timerProb0, timerProb1;
 		boolean bounded = (bound != maxIters);
-		
+
 		if (verbosity >= 1)
 			mainLog.println("\nStarting probabilistic reachability (until)...");
 		n = csg.getNumStates();
@@ -382,9 +408,11 @@ public class CSGModelChecker extends ProbModelChecker
 		tmp.andNot(target);
 		tmp.andNot(remain);
 
-		// If <<C>>Pmax=?[phi1 U phi2], sets coalition to compute <<N\C>>Pmax>=1 [G ¬phi2] to compute the set "no", that is, the 
+		// If <<C>>Pmax=?[phi1 U phi2], sets coalition to compute <<N\C>>Pmax>=1 [G
+		// ¬phi2] to compute the set "no", that is, the
 		// set of states from which N\C can ensure that C will not to reach phi2
-		// If <<C>>Pmin=?[phi1 U phi2], sets coalition to compute <<C>>Pmax>=1 [G ¬phi2] to compute the set "no", that is, the 
+		// If <<C>>Pmin=?[phi1 U phi2], sets coalition to compute <<C>>Pmax>=1 [G ¬phi2]
+		// to compute the set "no", that is, the
 		// set of states from which C can ensure not to reach phi2
 
 		buildCoalitions(csg, coalition, !min1);
@@ -402,11 +430,15 @@ public class CSGModelChecker extends ProbModelChecker
 		tmp.andNot(target);
 		no.or(tmp);
 
-		// If <<C>>Pmax=?[phi1 U ph2], sets coalition to compute <<C>>Pmax>=1 [F phi2] to compute the set "yes"", that is, the
-		// set of states from which C can reach phi with proability 1 while remaining in phi1
-		// If <<C>>Pmin=? [phi1 U phi2], sets coalition to compute <<N\C>>Pmax>=1 [F phi2] to compute the set "yes", that is, the
-		// set of state from which N\C can force C to reach phi with probability 1 while remaining in phi1
-		
+		// If <<C>>Pmax=?[phi1 U ph2], sets coalition to compute <<C>>Pmax>=1 [F phi2]
+		// to compute the set "yes"", that is, the
+		// set of states from which C can reach phi with proability 1 while remaining in
+		// phi1
+		// If <<C>>Pmin=? [phi1 U phi2], sets coalition to compute <<N\C>>Pmax>=1 [F
+		// phi2] to compute the set "yes", that is, the
+		// set of state from which N\C can force C to reach phi with probability 1 while
+		// remaining in phi1
+
 		buildCoalitions(csg, coalition, min1);
 		timerProb1 = System.currentTimeMillis();
 		if (!bounded && precomp && prob1) {
@@ -418,18 +450,19 @@ public class CSGModelChecker extends ProbModelChecker
 		}
 		timerProb1 = System.currentTimeMillis() - timerProb1;
 		yes.or(target);
-		
+
 		numYes = yes.cardinality();
 		numNo = no.cardinality();
 
 		if (verbosity >= 1)
-			mainLog.println("target=" + target.cardinality() + ", yes=" + numYes + ", no=" + numNo + ", maybe=" + (n - (numYes + numNo)));
+			mainLog.println("target=" + target.cardinality() + ", yes=" + numYes + ", no=" + numNo + ", maybe="
+					+ (n - (numYes + numNo)));
 		switch (solnMethod) {
-		case VALUE_ITERATION:
-			res = computeReachProbsValIter(csg, no, yes, bound, false, min1);
-			break;
-		default:
-			throw new PrismException("Unknown CSG solution method " + solnMethod);
+			case VALUE_ITERATION:
+				res = computeReachProbsValIter(csg, no, yes, bound, false, min1);
+				break;
+			default:
+				throw new PrismException("Unknown CSG solution method " + solnMethod);
 		}
 
 		res.timeProb0 = timerProb0 / 1000.0;
@@ -441,15 +474,16 @@ public class CSGModelChecker extends ProbModelChecker
 
 	/**
 	 * Compute reachability probabilities using value iteration.
-	 * @param csg The CSG
-	 * @param no Probability 0 states
-	 * @param yes Probability 1 states
-	 * @param limit Bound
+	 * 
+	 * @param csg     The CSG
+	 * @param no      Probability 0 states
+	 * @param yes     Probability 1 states
+	 * @param limit   Bound
 	 * @param bounded Is the problem (step) bounded?
-	 * @param min Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min     Min or max probabilities for player 1 (true=min, false=max)
 	 **/
-	public ModelCheckerResult computeReachProbsValIter(CSG<Double> csg, BitSet no, BitSet yes, int limit, boolean bounded, boolean min) throws PrismException
-	{
+	public ModelCheckerResult computeReachProbsValIter(CSG<Double> csg, BitSet no, BitSet yes, int limit,
+			boolean bounded, boolean min) throws PrismException {
 		if (genStrat && bounded) {
 			throw new PrismException("Strategy synthesis for bounded properties is not supported yet.");
 		}
@@ -537,17 +571,18 @@ public class CSGModelChecker extends ProbModelChecker
 	/**
 	 * Compute instantaneous expected rewards,
 	 * i.e. compute the min/max expected reward of the states after {@code k} steps.
-	 * @param csg The CSG
+	 * 
+	 * @param csg        The CSG
 	 * @param csgRewards The rewards
-	 * @param coalition The coalition of players which define player 1
-	 * @param k Bound
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * @param coalition  The coalition of players which define player 1
+	 * @param k          Bound
+	 * @param min1       Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2       Min or max probabilities for player 2 (true=min, false=max)
 	 */
-	public ModelCheckerResult computeInstantaneousRewards(CSG<Double> csg, CSGRewards<Double> csgRewards, Coalition coalition, int k, boolean min1, boolean min2)
-			throws PrismException
-	{
-		// TODO: confirm that the case min1==min2 is not handled  
+	public ModelCheckerResult computeInstantaneousRewards(CSG<Double> csg, CSGRewards<Double> csgRewards,
+			Coalition coalition, int k, boolean min1,
+			boolean min2) throws PrismException {
+		// TODO: confirm that the case min1==min2 is not handled
 		LpSolve lp;
 		ModelCheckerResult res = new ModelCheckerResult();
 		ArrayList<ArrayList<Double>> mgame = new ArrayList<ArrayList<Double>>();
@@ -587,7 +622,8 @@ public class CSGModelChecker extends ProbModelChecker
 			nsoln2 = ntmp;
 		}
 		timer = System.currentTimeMillis() - timer;
-		mainLog.println("Backwards transient instantaneous rewards computation took " + i + " iters and " + timer / 1000.0 + " seconds.");
+		mainLog.println("Backwards transient instantaneous rewards computation took " + i + " iters and "
+				+ timer / 1000.0 + " seconds.");
 		res.soln = nsol;
 		res.lastSoln = nsoln2;
 		res.numIters = i;
@@ -599,26 +635,28 @@ public class CSGModelChecker extends ProbModelChecker
 	/**
 	 * Compute expected cumulative rewards,
 	 * i.e. compute the min/max expected reward accumulated within {@code k} steps.
-	 * @param csg The CSG
+	 * 
+	 * @param csg        The CSG
 	 * @param csgRewards The rewards
-	 * @param coalition The coalition of players which define player 1
-	 * @param k Bound
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
-	 * @param genAdv Whether or not to generate a strategy
+	 * @param coalition  The coalition of players which define player 1
+	 * @param k          Bound
+	 * @param min1       Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2       Min or max probabilities for player 2 (true=min, false=max)
+	 * @param genAdv     Whether or not to generate a strategy
 	 */
-	public ModelCheckerResult computeCumulativeRewards(CSG<Double> csg, CSGRewards<Double> csgRewards, Coalition coalition, int k, boolean min1, boolean min2, boolean genAdv)
-			throws PrismException
-	{
-		// TODO: confirm that the case min1==min2 is not handled  
+	public ModelCheckerResult computeCumulativeRewards(CSG<Double> csg, CSGRewards<Double> csgRewards,
+			Coalition coalition, int k, boolean min1, boolean min2,
+			boolean genAdv) throws PrismException {
+		// TODO: confirm that the case min1==min2 is not handled
 		ModelCheckerResult res = new ModelCheckerResult();
 		buildCoalitions(csg, coalition, min1);
 		switch (solnMethod) {
-		case VALUE_ITERATION:
-			res = computeReachRewardsValIter(csg, csgRewards, new BitSet(), new BitSet(), new BitSet(), null, k, true, min1);
-			break;
-		default:
-			throw new PrismException("Unknown CSG solution method " + solnMethod);
+			case VALUE_ITERATION:
+				res = computeReachRewardsValIter(csg, csgRewards, new BitSet(), new BitSet(), new BitSet(), null, k,
+						true, min1);
+				break;
+			default:
+				throw new PrismException("Unknown CSG solution method " + solnMethod);
 		}
 		return res;
 	}
@@ -626,15 +664,17 @@ public class CSGModelChecker extends ProbModelChecker
 	/**
 	 * Compute expected total rewards,
 	 * i.e. compute the min/max expected reward accumulated.
-	 * @param csg The CSG
-	 * @param rewards The rewards
+	 * 
+	 * @param csg       The CSG
+	 * @param rewards   The rewards
 	 * @param coalition The coalition of players which define player 1
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * @param min1      Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2      Min or max probabilities for player 2 (true=min, false=max)
 	 */
-	public ModelCheckerResult computeTotalRewards(CSG<Double> csg, CSGRewards<Double> rewards, boolean min1, boolean min2, Coalition coalition) throws PrismException
-	{
-		// TODO: confirm that the case min1==min2 is not handled  
+	public ModelCheckerResult computeTotalRewards(CSG<Double> csg, CSGRewards<Double> rewards, boolean min1,
+			boolean min2, Coalition coalition)
+			throws PrismException {
+		// TODO: confirm that the case min1==min2 is not handled
 		ModelCheckerResult res = new ModelCheckerResult();
 		BitSet inf;
 		double rew;
@@ -670,17 +710,22 @@ public class CSGModelChecker extends ProbModelChecker
 				for (int c = 0; c < csg.getNumChoices(s); c++) {
 					mainLog.println(csg.getAction(s, c) + ": " + rewards.getTransitionReward(s, c));
 				}
-				throw new PrismException("If a transition reward is nonzero, all reward transitions going from the state must be");
+				throw new PrismException(
+						"If a transition reward is nonzero, all reward transitions going from the state must be");
 			}
 		}
 
 		zero.flip(0, n); // states with zero rewards
 
-		// If <<C>>Rmax=?[C], builds coalition to compute the set of zero rewards states that N/C can force C to reach and stay (FG zero),
-		// all other states are then states in which C can accumulate rewards indefinitely
+		// If <<C>>Rmax=?[C], builds coalition to compute the set of zero rewards states
+		// that N/C can force C to reach and stay (FG zero),
+		// all other states are then states in which C can accumulate rewards
+		// indefinitely
 
-		// If <<C>>Rmin=?[C], builds coalition to compute the set of zero rewards states that C can reach and stay without accumulating rewards,
-		// all other states are then states in which N/C can force C to accumulate rewards indefinitely
+		// If <<C>>Rmin=?[C], builds coalition to compute the set of zero rewards states
+		// that C can reach and stay without accumulating rewards,
+		// all other states are then states in which N/C can force C to accumulate
+		// rewards indefinitely
 
 		timerPrecomp = System.currentTimeMillis();
 		buildCoalitions(csg, coalition, !min1);
@@ -691,11 +736,11 @@ public class CSGModelChecker extends ProbModelChecker
 
 		// Standard max reward calculation, but with empty target set
 		switch (solnMethod) {
-		case VALUE_ITERATION:
-			res = computeReachRewardsValIter(csg, rewards, new BitSet(), null, inf, null, maxIters, false, min1);
-			break;
-		default:
-			throw new PrismException("Unknown CSG solution method " + solnMethod);
+			case VALUE_ITERATION:
+				res = computeReachRewardsValIter(csg, rewards, new BitSet(), null, inf, null, maxIters, false, min1);
+				break;
+			default:
+				throw new PrismException("Unknown CSG solution method " + solnMethod);
 		}
 
 		timer = System.currentTimeMillis() - timer;
@@ -708,45 +753,52 @@ public class CSGModelChecker extends ProbModelChecker
 
 	/**
 	 * Compute expected reachability rewards.
-	 * i.e. compute the min/max reward accumulated to reach a state in {@code target}.
-	 * @param csg The CSG
-	 * @param rewards The rewards
-	 * @param target Target states
+	 * i.e. compute the min/max reward accumulated to reach a state in
+	 * {@code target}.
+	 * 
+	 * @param csg                 The CSG
+	 * @param rewards             The rewards
+	 * @param target              Target states
 	 * @param unreachingSemantics How to handle paths not reaching target
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
-	 * @param coalition The coalition of players which define player 1
+	 * @param min1                Min or max probabilities for player 1 (true=min,
+	 *                            false=max)
+	 * @param min2                Min or max probabilities for player 2 (true=min,
+	 *                            false=max)
+	 * @param coalition           The coalition of players which define player 1
 	 */
-	public ModelCheckerResult computeReachRewards(CSG<Double> csg, CSGRewards<Double> rewards, BitSet target, int unreachingSemantics, boolean min1, boolean min2,
-			Coalition coalition) throws PrismException
-	{
-		// TODO: confirm that the case min1==min2 is not handled  
+	public ModelCheckerResult computeReachRewards(CSG<Double> csg, CSGRewards<Double> rewards, BitSet target,
+			int unreachingSemantics, boolean min1,
+			boolean min2, Coalition coalition) throws PrismException {
+		// TODO: confirm that the case min1==min2 is not handled
 		switch (unreachingSemantics) {
-		case R_INFINITY:
-			return computeReachRewardsInfinity(csg, coalition, rewards, target, min1, min2);
-		case R_CUMULATIVE:
-			return computeReachRewardsCumulative(csg, coalition, rewards, target, min1, min2, false);
-		case R_ZERO:
-			throw new PrismException("F0 is not yet supported for CSGs.");
-		default:
-			throw new PrismException("Unknown semantics for runs unreaching the target in CSGModelChecker: " + unreachingSemantics);
+			case R_INFINITY:
+				return computeReachRewardsInfinity(csg, coalition, rewards, target, min1, min2);
+			case R_CUMULATIVE:
+				return computeReachRewardsCumulative(csg, coalition, rewards, target, min1, min2, false);
+			case R_ZERO:
+				throw new PrismException("F0 is not yet supported for CSGs.");
+			default:
+				throw new PrismException(
+						"Unknown semantics for runs unreaching the target in CSGModelChecker: " + unreachingSemantics);
 		}
 	}
 
 	/**
 	 * Compute expected reachability rewards (infinite if not reaching target).
-	 * i.e. compute the min/max reward accumulated to reach a state in {@code target}.
-	 * @param csg The CSG
+	 * i.e. compute the min/max reward accumulated to reach a state in
+	 * {@code target}.
+	 * 
+	 * @param csg       The CSG
 	 * @param coalition The coalition of players which define player 1
-	 * @param rewards The rewards
-	 * @param target Target states
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * @param rewards   The rewards
+	 * @param target    Target states
+	 * @param min1      Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2      Min or max probabilities for player 2 (true=min, false=max)
 	 */
-	public ModelCheckerResult computeReachRewardsInfinity(CSG<Double> csg, Coalition coalition, CSGRewards<Double> rewards, BitSet target, boolean min1, boolean min2)
-			throws PrismException
-	{
-		// TODO: confirm that the case min1==min2 is not handled  
+	public ModelCheckerResult computeReachRewardsInfinity(CSG<Double> csg, Coalition coalition,
+			CSGRewards<Double> rewards, BitSet target, boolean min1,
+			boolean min2) throws PrismException {
+		// TODO: confirm that the case min1==min2 is not handled
 		ModelCheckerResult res = new ModelCheckerResult();
 		BitSet inf;
 		double[] init;
@@ -765,11 +817,15 @@ public class CSGModelChecker extends ProbModelChecker
 
 		init = new double[n];
 
-		// If <<C>>Rmax=?[F t], builds coalition to compute <<N\C>>P=1[F t] that is, the set of states from which C can be forced to reach t with prob 1. 
-		// The complement of this set is then <<C>>P<1[F t] as to maximize rewards C will try not reach the target and accumulate rewards indefinitely. 
+		// If <<C>>Rmax=?[F t], builds coalition to compute <<N\C>>P=1[F t] that is, the
+		// set of states from which C can be forced to reach t with prob 1.
+		// The complement of this set is then <<C>>P<1[F t] as to maximize rewards C
+		// will try not reach the target and accumulate rewards indefinitely.
 
-		// If <<C>>Rmin=?[F t], builds coalition to compute <<C>>P=1[F t] that is, the set of states from which C can reach the target with prob 1 and thus
-		// minimize rewards. The complement of this set is the set of states from which C can potentially be forced to accumulate rewards indefinitely. 
+		// If <<C>>Rmin=?[F t], builds coalition to compute <<C>>P=1[F t] that is, the
+		// set of states from which C can reach the target with prob 1 and thus
+		// minimize rewards. The complement of this set is the set of states from which
+		// C can potentially be forced to accumulate rewards indefinitely.
 
 		timerProb1 = System.currentTimeMillis();
 		buildCoalitions(csg, coalition, !min1);
@@ -784,7 +840,8 @@ public class CSGModelChecker extends ProbModelChecker
 			mainLog.println("target=" + numTarget + ", inf=" + numInf + ", rest=" + (n - (numTarget + numInf)));
 
 		// Computes rewards with epsilon instead of zero. This is used to get the
-		// over-approximation of the real result, which deals with the problem of staying 
+		// over-approximation of the real result, which deals with the problem of
+		// staying
 		// in zero components for free when infinity should be gained.
 
 		// First, get the minimum nonzero reward and maximal reward, will be
@@ -825,11 +882,12 @@ public class CSGModelChecker extends ProbModelChecker
 
 			// Computes the value when rewards are nonzero
 			switch (solnMethod) {
-			case VALUE_ITERATION:
-				init = computeReachRewardsValIter(csg, replaceZeroRewards(rewards, epsilon), target, null, inf, null, maxIters, false, min1).soln;
-				break;
-			default:
-				throw new PrismException("Unknown CSG solution method " + solnMethod);
+				case VALUE_ITERATION:
+					init = computeReachRewardsValIter(csg, replaceZeroRewards(rewards, epsilon), target, null, inf,
+							null, maxIters, false, min1).soln;
+					break;
+				default:
+					throw new PrismException("Unknown CSG solution method " + solnMethod);
 			}
 
 			// Set the value iteration result to be the initial solution for the
@@ -839,17 +897,18 @@ public class CSGModelChecker extends ProbModelChecker
 
 			if (verbosity >= 1) {
 				mainLog.println(
-						"Computed an over-approximation of the solution (in " + timerApprox / 1000.0 + " seconds), this will now be used to get the solution");
+						"Computed an over-approximation of the solution (in " + timerApprox / 1000.0
+								+ " seconds), this will now be used to get the solution");
 			}
 		}
 
 		// Compute real rewards
 		switch (solnMethod) {
-		case VALUE_ITERATION:
-			res = computeReachRewardsValIter(csg, rewards, target, null, inf, init, maxIters, false, min1);
-			break;
-		default:
-			throw new PrismException("Unknown CSG solution method " + solnMethod);
+			case VALUE_ITERATION:
+				res = computeReachRewardsValIter(csg, rewards, target, null, inf, init, maxIters, false, min1);
+				break;
+			default:
+				throw new PrismException("Unknown CSG solution method " + solnMethod);
 		}
 
 		timer = System.currentTimeMillis() - timer;
@@ -864,19 +923,22 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	/**
-	 * Compute expected reachability rewards (cumnulated value if not reaching target).
-	 * i.e. compute the min/max reward accumulated to reach a state in {@code target}.
-	 * @param csg The CSG
+	 * Compute expected reachability rewards (cumnulated value if not reaching
+	 * target).
+	 * i.e. compute the min/max reward accumulated to reach a state in
+	 * {@code target}.
+	 * 
+	 * @param csg       The CSG
 	 * @param coalition The coalition of players which define player 1
-	 * @param rewards The rewards
-	 * @param target Target states
-	 * @param min1 Min or max probabilities for player 1 (true=min, false=max)
-	 * @param min2 Min or max probabilities for player 2 (true=min, false=max)
+	 * @param rewards   The rewards
+	 * @param target    Target states
+	 * @param min1      Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min2      Min or max probabilities for player 2 (true=min, false=max)
 	 */
-	public ModelCheckerResult computeReachRewardsCumulative(CSG<Double> csg, Coalition coalition, CSGRewards<Double> rewards, BitSet target, boolean min1, boolean min2,
-			boolean genAdv) throws PrismException
-	{
-		// TODO: confirm that the case min1==min2 is not handled  
+	public ModelCheckerResult computeReachRewardsCumulative(CSG<Double> csg, Coalition coalition,
+			CSGRewards<Double> rewards, BitSet target, boolean min1,
+			boolean min2, boolean genAdv) throws PrismException {
+		// TODO: confirm that the case min1==min2 is not handled
 		ModelCheckerResult res = new ModelCheckerResult();
 		BitSet inf;
 		double rew;
@@ -915,17 +977,22 @@ public class CSGModelChecker extends ProbModelChecker
 				for (int c = 0; c < csg.getNumChoices(s); c++) {
 					mainLog.println(csg.getAction(s, c) + ": " + rewards.getTransitionReward(s, c));
 				}
-				throw new PrismException("If a transition reward is nonzero, all reward transitions going from the state must be");
+				throw new PrismException(
+						"If a transition reward is nonzero, all reward transitions going from the state must be");
 			}
 
 		}
 		zero.flip(0, n); // States with zero state rewards
 
-		// If <<C>>Rmax=?[C], builds coalition to compute the set of zero rewards states that N/C can force C to reach and stay (FG zero),
-		// all other states are then states in which C can accumulate rewards indefinitely
+		// If <<C>>Rmax=?[C], builds coalition to compute the set of zero rewards states
+		// that N/C can force C to reach and stay (FG zero),
+		// all other states are then states in which C can accumulate rewards
+		// indefinitely
 
-		// If <<C>>Rmin=?[C], builds coalition to compute the set of zero rewards states that C can reach and stay without accumulating rewards,
-		// all other states are then states in which N/C can force C to accumulate rewards indefinitely
+		// If <<C>>Rmin=?[C], builds coalition to compute the set of zero rewards states
+		// that C can reach and stay without accumulating rewards,
+		// all other states are then states in which N/C can force C to accumulate
+		// rewards indefinitely
 
 		timerPrecomp = System.currentTimeMillis();
 		buildCoalitions(csg, coalition, !min1);
@@ -941,11 +1008,11 @@ public class CSGModelChecker extends ProbModelChecker
 		buildCoalitions(csg, coalition, min1);
 
 		switch (solnMethod) {
-		case VALUE_ITERATION:
-			res = computeReachRewardsValIter(csg, rewards, target, null, inf, null, maxIters, false, min1);
-			break;
-		default:
-			throw new PrismException("Unknown CSG solution method " + solnMethod);
+			case VALUE_ITERATION:
+				res = computeReachRewardsValIter(csg, rewards, target, null, inf, null, maxIters, false, min1);
+				break;
+			default:
+				throw new PrismException("Unknown CSG solution method " + solnMethod);
 		}
 
 		timer = System.currentTimeMillis() - timer;
@@ -958,18 +1025,19 @@ public class CSGModelChecker extends ProbModelChecker
 
 	/**
 	 * Compute expected reachability rewards using value iteration.
-	 * @param csg The CSG
+	 * 
+	 * @param csg     The CSG
 	 * @param rewards The rewards
-	 * @param target Target states
-	 * @param known States whose value is known
-	 * @param inf States whose value is infinite
-	 * @param limit Bound
+	 * @param target  Target states
+	 * @param known   States whose value is known
+	 * @param inf     States whose value is infinite
+	 * @param limit   Bound
 	 * @param bounded Is the problem (step) bounded?
-	 * @param min Min or max probabilities for player 1 (true=min, false=max)
+	 * @param min     Min or max probabilities for player 1 (true=min, false=max)
 	 **/
-	public ModelCheckerResult computeReachRewardsValIter(CSG<Double> csg, CSGRewards<Double> rewards, BitSet target, BitSet known, BitSet inf, double init[], int limit,
-			boolean bounded, boolean min) throws PrismException
-	{
+	public ModelCheckerResult computeReachRewardsValIter(CSG<Double> csg, CSGRewards<Double> rewards, BitSet target,
+			BitSet known, BitSet inf, double init[],
+			int limit, boolean bounded, boolean min) throws PrismException {
 		if (genStrat && bounded) {
 			throw new PrismException("Strategy synthesis for bounded properties is not supported yet.");
 		}
@@ -1018,7 +1086,8 @@ public class CSGModelChecker extends ProbModelChecker
 		if (init != null) {
 			if (known != null) {
 				for (i = 0; i < csg.getNumStates(); i++)
-					nsol[i] = ntmp[i] = known.get(i) ? init[i] : target.get(i) ? 0.0 : inf.get(i) ? Double.POSITIVE_INFINITY : init[i];
+					nsol[i] = ntmp[i] = known.get(i) ? init[i]
+							: target.get(i) ? 0.0 : inf.get(i) ? Double.POSITIVE_INFINITY : init[i];
 			} else {
 				for (i = 0; i < csg.getNumStates(); i++)
 					nsol[i] = ntmp[i] = target.get(i) ? 0.0 : inf.get(i) ? Double.POSITIVE_INFINITY : init[i];
@@ -1065,19 +1134,21 @@ public class CSGModelChecker extends ProbModelChecker
 
 	/**
 	 * Deal with two-player bounded probabilistic reachability formulae
-	 * @param csg The CSG
+	 * 
+	 * @param csg        The CSG
 	 * @param coalitions A list of two coalitions
-	 * @param exprs The list of objectives
-	 * @param targets The list of sets of target states
-	 * @param remain The list of sets of states we need to remain in (in case of until)
-	 * @param bounds The list of the objectives' bounds (if applicable)
-	 * @param min Whether we're minimising for the first coalition
+	 * @param exprs      The list of objectives
+	 * @param targets    The list of sets of target states
+	 * @param remain     The list of sets of states we need to remain in (in case of
+	 *                   until)
+	 * @param bounds     The list of the objectives' bounds (if applicable)
+	 * @param min        Whether we're minimising for the first coalition
 	 * @return
 	 * @throws PrismException
 	 */
-	public ModelCheckerResult computeProbBoundedEquilibria(CSG<Double> csg, List<Coalition> coalitions, List<ExpressionTemporal> exprs, BitSet[] targets,
-			BitSet[] remain, int[] bounds, int eqType, int crit, boolean min) throws PrismException
-	{
+	public ModelCheckerResult computeProbBoundedEquilibria(CSG<Double> csg, List<Coalition> coalitions,
+			List<ExpressionTemporal> exprs, BitSet[] targets,
+			BitSet[] remain, int[] bounds, int eqType, int crit, boolean min) throws PrismException {
 		ModelCheckerResult res = new ModelCheckerResult();
 		CSGModelCheckerEquilibria csgeq = new CSGModelCheckerEquilibria(this);
 		csgeq.inheritSettings(this);
@@ -1087,17 +1158,19 @@ public class CSGModelChecker extends ProbModelChecker
 
 	/**
 	 * Deal with two-player probabilistic reachability formulae
-	 * @param csg The CSG
+	 * 
+	 * @param csg        The CSG
 	 * @param coalitions A list of two coalitions
-	 * @param targets The list of sets of target states
-	 * @param remain The list of sets of states we need to remain in (in case of until)
-	 * @param min Whether we're minimising for the first coalition
+	 * @param targets    The list of sets of target states
+	 * @param remain     The list of sets of states we need to remain in (in case of
+	 *                   until)
+	 * @param min        Whether we're minimising for the first coalition
 	 * @return
 	 * @throws PrismException
 	 */
-	public ModelCheckerResult computeProbReachEquilibria(CSG<Double> csg, List<Coalition> coalitions, BitSet[] targets, BitSet[] remain, int eqType, int crit, boolean min)
-			throws PrismException
-	{
+	public ModelCheckerResult computeProbReachEquilibria(CSG<Double> csg, List<Coalition> coalitions, BitSet[] targets,
+			BitSet[] remain, int eqType, int crit,
+			boolean min) throws PrismException {
 		ModelCheckerResult res = new ModelCheckerResult();
 		CSGModelCheckerEquilibria csgeq = new CSGModelCheckerEquilibria(this);
 		csgeq.inheritSettings(this);
@@ -1107,18 +1180,19 @@ public class CSGModelChecker extends ProbModelChecker
 
 	/**
 	 * Deal with two-player bounded reachability rewards
-	 * @param csg The CSG
+	 * 
+	 * @param csg        The CSG
 	 * @param coalitions A list of two coalitions
-	 * @param rewards The list of reward structures
-	 * @param exprs The list of objectives
-	 * @param bounds The list of the objectives' bounds (if applicable)
-	 * @param min Whether we're minimising for the first coalition
+	 * @param rewards    The list of reward structures
+	 * @param exprs      The list of objectives
+	 * @param bounds     The list of the objectives' bounds (if applicable)
+	 * @param min        Whether we're minimising for the first coalition
 	 * @return
 	 * @throws PrismException
 	 */
-	public ModelCheckerResult computeRewBoundedEquilibria(CSG<Double> csg, List<Coalition> coalitions, List<CSGRewards<Double>> rewards, List<ExpressionTemporal> exprs,
-			int[] bounds, int eqType, int crit, boolean min) throws PrismException
-	{
+	public ModelCheckerResult computeRewBoundedEquilibria(CSG<Double> csg, List<Coalition> coalitions,
+			List<CSGRewards<Double>> rewards,
+			List<ExpressionTemporal> exprs, int[] bounds, int eqType, int crit, boolean min) throws PrismException {
 		ModelCheckerResult res = new ModelCheckerResult();
 		CSGModelCheckerEquilibria csgeq = new CSGModelCheckerEquilibria(this);
 		csgeq.inheritSettings(this);
@@ -1128,17 +1202,18 @@ public class CSGModelChecker extends ProbModelChecker
 
 	/**
 	 * Deal with two-player reachability rewards formulae
-	 * @param csg The CSG
+	 * 
+	 * @param csg        The CSG
 	 * @param coalitions A list of two coalitions
-	 * @param rewards The list of reward structures
-	 * @param targets The list of sets of target states
-	 * @param min Whether we're minimising for the first coalition
+	 * @param rewards    The list of reward structures
+	 * @param targets    The list of sets of target states
+	 * @param min        Whether we're minimising for the first coalition
 	 * @return
 	 * @throws PrismException
 	 */
-	public ModelCheckerResult computeRewReachEquilibria(CSG<Double> csg, List<Coalition> coalitions, List<CSGRewards<Double>> rewards, BitSet[] targets, int eqType, int crit, boolean min)
-			throws PrismException
-	{
+	public ModelCheckerResult computeRewReachEquilibria(CSG<Double> csg, List<Coalition> coalitions,
+			List<CSGRewards<Double>> rewards, BitSet[] targets,
+			int eqType, int crit, boolean min) throws PrismException {
 		ModelCheckerResult res = new ModelCheckerResult();
 		CSGModelCheckerEquilibria csgeq = new CSGModelCheckerEquilibria(this);
 		csgeq.inheritSettings(this);
@@ -1148,21 +1223,25 @@ public class CSGModelChecker extends ProbModelChecker
 
 	/**
 	 * Deal with computing mixed bounded and unbounded equilibria.
-	 * @param csg The CSG
+	 * 
+	 * @param csg        The CSG
 	 * @param coalitions The list of coalitions
-	 * @param rewards The list of reward structures
-	 * @param exprs The list of objectives
-	 * @param bounded Index of the objectives which are bounded
-	 * @param targets The list of sets of target states
-	 * @param remain The list of sets of states we need to remain in (in case of until)
-	 * @param bounds The list of the objectives' bounds (if applicable)
-	 * @param min Whether we're minimising for the first coalition
+	 * @param rewards    The list of reward structures
+	 * @param exprs      The list of objectives
+	 * @param bounded    Index of the objectives which are bounded
+	 * @param targets    The list of sets of target states
+	 * @param remain     The list of sets of states we need to remain in (in case of
+	 *                   until)
+	 * @param bounds     The list of the objectives' bounds (if applicable)
+	 * @param min        Whether we're minimising for the first coalition
 	 * @return
 	 * @throws PrismException
 	 */
-	public ModelCheckerResult computeMixedEquilibria(CSG<Double> csg, List<Coalition> coalitions, List<CSGRewards<Double>> rewards, List<ExpressionTemporal> exprs,
-			BitSet bounded, BitSet[] targets, BitSet[] remain, int[] bounds, int eqType, int crit, boolean min) throws PrismException
-	{
+	public ModelCheckerResult computeMixedEquilibria(CSG<Double> csg, List<Coalition> coalitions,
+			List<CSGRewards<Double>> rewards,
+			List<ExpressionTemporal> exprs, BitSet bounded, BitSet[] targets, BitSet[] remain, int[] bounds, int eqType,
+			int crit, boolean min)
+			throws PrismException {
 		ModelCheckerResult res = new ModelCheckerResult();
 		CSGModelCheckerEquilibria csgeq = new CSGModelCheckerEquilibria(this);
 		csgeq.inheritSettings(this);
@@ -1175,9 +1254,9 @@ public class CSGModelChecker extends ProbModelChecker
 		boolean rew;
 
 		/*
-		Path currentRelativePath = Paths.get("");
-		String path = currentRelativePath.toAbsolutePath().toString();
-		*/
+		 * Path currentRelativePath = Paths.get("");
+		 * String path = currentRelativePath.toAbsolutePath().toString();
+		 */
 
 		rew = rewards != null;
 		index = bounded.nextSetBit(0);
@@ -1187,26 +1266,29 @@ public class CSGModelChecker extends ProbModelChecker
 
 		Arrays.fill(newremain, null);
 
-		/*		
-		LTL2DA ltl2da = new LTL2DA(this);
-		DA<BitSet,? extends AcceptanceOmega> daex = ltl2da.convertLTLFormulaToDA(exprs.get(index), csg.getConstantValues(), AcceptanceType.RABIN);
-		try(OutputStream out1 = 
-				new FileOutputStream(path + "/dra.dot")) {
-					try (PrintStream printStream = 
-							new PrintStream(out1)) {
-								da.printDot(printStream);
-								printStream.close();
-					}
-		}
-		catch(Exception e) {
-			e.printStackTrace();
-		}
-		*/
+		/*
+		 * LTL2DA ltl2da = new LTL2DA(this);
+		 * DA<BitSet,? extends AcceptanceOmega> daex =
+		 * ltl2da.convertLTLFormulaToDA(exprs.get(index), csg.getConstantValues(),
+		 * AcceptanceType.RABIN);
+		 * try(OutputStream out1 =
+		 * new FileOutputStream(path + "/dra.dot")) {
+		 * try (PrintStream printStream =
+		 * new PrintStream(out1)) {
+		 * da.printDot(printStream);
+		 * printStream.close();
+		 * }
+		 * }
+		 * catch(Exception e) {
+		 * e.printStackTrace();
+		 * }
+		 */
 
-		AcceptanceType[] allowedAcceptance = { AcceptanceType.RABIN, AcceptanceType.REACH, AcceptanceType.BUCHI, AcceptanceType.STREETT,
+		AcceptanceType[] allowedAcceptance = { AcceptanceType.RABIN, AcceptanceType.REACH, AcceptanceType.BUCHI,
+				AcceptanceType.STREETT,
 				AcceptanceType.GENERIC };
 
-		//csg.exportToDotFile(path + "/model.dot");
+		// csg.exportToDotFile(path + "/model.dot");
 
 		if (rew) {
 			BitSet all = new BitSet();
@@ -1216,29 +1298,29 @@ public class CSGModelChecker extends ProbModelChecker
 			labelBS.add(0, all);
 			targets[index] = all;
 			switch (exprs.get(index).getOperator()) {
-			case ExpressionTemporal.R_I:
-				da = constructDRAForInstant("L0", new IntegerBound(null, false, bounds[index] + 1, false));
-				break;
-			case ExpressionTemporal.R_C:
-				da = constructDRAForInstant("L0", new IntegerBound(null, false, bounds[index], false));
-				break;
+				case ExpressionTemporal.R_I:
+					da = constructDRAForInstant("L0", new IntegerBound(null, false, bounds[index] + 1, false));
+					break;
+				case ExpressionTemporal.R_C:
+					da = constructDRAForInstant("L0", new IntegerBound(null, false, bounds[index], false));
+					break;
 			}
 
 			DASimplifyAcceptance.simplifyAcceptance(this, da, AcceptanceType.REACH);
 
 			/*
-			try(OutputStream out1 = 
-					new FileOutputStream(path + "/dra.dot")) {
-						try (PrintStream printStream = 
-								new PrintStream(out1)) {
-									da.printDot(printStream);
-									printStream.close();
-						}
-			}
-			catch(Exception e) {
-				e.printStackTrace();
-			}
-			*/
+			 * try(OutputStream out1 =
+			 * new FileOutputStream(path + "/dra.dot")) {
+			 * try (PrintStream printStream =
+			 * new PrintStream(out1)) {
+			 * da.printDot(printStream);
+			 * printStream.close();
+			 * }
+			 * }
+			 * catch(Exception e) {
+			 * e.printStackTrace();
+			 * }
+			 */
 
 			mainLog.println("\nConstructing CSG-" + da.getAutomataType() + " product...");
 			product = ltlmc.constructProductModel(da, csg, labelBS, null);
@@ -1248,20 +1330,21 @@ public class CSGModelChecker extends ProbModelChecker
 		}
 
 		((ModelExplicit<Double>) product.productModel).clearInitialStates();
-		((ModelExplicit<Double>) product.productModel).addInitialState(product.getModelState(csg.getFirstInitialState()));
+		((ModelExplicit<Double>) product.productModel)
+				.addInitialState(product.getModelState(csg.getFirstInitialState()));
 
-		//product.productModel.exportToDotFile(path + "/product.dot");
+		// product.productModel.exportToDotFile(path + "/product.dot");
 
 		/*
-		try {
-			PrismFileLog pflog = new PrismFileLog(path + "/product.dot");
-			System.out.println(path + "/product.dot");
-			product.productModel.exportToDotFile(pflog, null, true);
-		}
-		catch(Exception e) {
-			e.printStackTrace();
-		}
-		*/
+		 * try {
+		 * PrismFileLog pflog = new PrismFileLog(path + "/product.dot");
+		 * System.out.println(path + "/product.dot");
+		 * product.productModel.exportToDotFile(pflog, null, true);
+		 * }
+		 * catch(Exception e) {
+		 * e.printStackTrace();
+		 * }
+		 */
 
 		if (product.getAcceptance() instanceof AcceptanceReach) {
 			mainLog.println("\nSkipping BSCC computation since acceptance is defined via goal states...");
@@ -1287,89 +1370,102 @@ public class CSGModelChecker extends ProbModelChecker
 				CSGRewards<Double> reward = new CSGRewardsSimple<>(product.productModel.getNumStates());
 				if (i != index) {
 					for (s = 0; s < product.productModel.getNumStates(); s++) {
-						((CSGRewardsSimple<Double>) reward).addToStateReward(s, rewards.get(i).getStateReward(product.getModelState(s)));
+						((CSGRewardsSimple<Double>) reward).addToStateReward(s,
+								rewards.get(i).getStateReward(product.getModelState(s)));
 						for (t = 0; t < product.productModel.getNumChoices(s); t++) {
-							((CSGRewardsSimple<Double>) reward).addToTransitionReward(s, t, rewards.get(i).getTransitionReward(product.getModelState(s), t));
+							((CSGRewardsSimple<Double>) reward).addToTransitionReward(s, t,
+									rewards.get(i).getTransitionReward(product.getModelState(s), t));
 						}
 					}
 				} else {
 					switch (exprs.get(index).getOperator()) {
-					case ExpressionTemporal.R_I:
-						for (s = 0; s < product.productModel.getNumStates(); s++) {
-							for (t = 0; t < product.productModel.getNumChoices(s); t++) {
-								for (Iterator<Integer> iter = product.productModel.getSuccessorsIterator(s, t); iter.hasNext();) {
-									int u = iter.next();
-									if (newtargets[index].get(u)) {
-										((CSGRewardsSimple<Double>) reward).addToStateReward(s, rewards.get(i).getStateReward(product.getModelState(s)));
+						case ExpressionTemporal.R_I:
+							for (s = 0; s < product.productModel.getNumStates(); s++) {
+								for (t = 0; t < product.productModel.getNumChoices(s); t++) {
+									for (Iterator<Integer> iter = product.productModel.getSuccessorsIterator(s, t); iter
+											.hasNext();) {
+										int u = iter.next();
+										if (newtargets[index].get(u)) {
+											((CSGRewardsSimple<Double>) reward).addToStateReward(s,
+													rewards.get(i).getStateReward(product.getModelState(s)));
+										}
 									}
-								}
-								((CSGRewardsSimple<Double>) reward).addToTransitionReward(s, t, 0.0);
-							}
-						}
-						break;
-					case ExpressionTemporal.R_C:
-						for (s = 0; s < product.productModel.getNumStates(); s++) {
-							if (!newtargets[index].get(s)) {
-								((CSGRewardsSimple<Double>) reward).addToStateReward(s, rewards.get(i).getStateReward(product.getModelState(s)));
-								for (t = 0; t < product.productModel.getNumChoices(s); t++) {
-									((CSGRewardsSimple<Double>) reward).addToTransitionReward(s, t, rewards.get(i).getTransitionReward(product.getModelState(s), t));
-								}
-							} else {
-								((CSGRewardsSimple<Double>) reward).addToStateReward(s, 0.0);
-								for (t = 0; t < product.productModel.getNumChoices(s); t++) {
 									((CSGRewardsSimple<Double>) reward).addToTransitionReward(s, t, 0.0);
 								}
 							}
-						}
-						break;
+							break;
+						case ExpressionTemporal.R_C:
+							for (s = 0; s < product.productModel.getNumStates(); s++) {
+								if (!newtargets[index].get(s)) {
+									((CSGRewardsSimple<Double>) reward).addToStateReward(s,
+											rewards.get(i).getStateReward(product.getModelState(s)));
+									for (t = 0; t < product.productModel.getNumChoices(s); t++) {
+										((CSGRewardsSimple<Double>) reward).addToTransitionReward(s, t,
+												rewards.get(i).getTransitionReward(product.getModelState(s), t));
+									}
+								} else {
+									((CSGRewardsSimple<Double>) reward).addToStateReward(s, 0.0);
+									for (t = 0; t < product.productModel.getNumChoices(s); t++) {
+										((CSGRewardsSimple<Double>) reward).addToTransitionReward(s, t, 0.0);
+									}
+								}
+							}
+							break;
 					}
 				}
 				newrewards.add(i, reward);
 			}
 			/*** Optional filtering ***/
 			/*
-			CSG csg_rm = new CSG(csg.getPlayers());
-			List<CSGRewards> csg_rew_rm = new ArrayList<CSGRewards>();
-			map_state = new HashMap<Integer, Integer>();
-			list_state = new ArrayList<State>();
-			map_state.put(product.productModel.getFirstInitialState(), csg_rm.addState());
-			csg_rm.addInitialState(map_state.get(product.productModel.getFirstInitialState()));
-			for (i = 0; i < rewards.size(); i++) {
-				csg_rew_rm.add(i, new CSGRewardsSimple(product.productModel.getNumStates()));
-			}
-			filterStates(product.productModel, csg_rm, newrewards, csg_rew_rm, product.productModel.getFirstInitialState());
-			csg_rm.setVarList(csg.getVarList());
-			csg_rm.setStatesList(list_state);
-			csg_rm.setActions(csg.getActions());
-			csg_rm.setPlayers(csg.getPlayers());
-			csg_rm.setIndexes(csg.getIndexes());
-			csg_rm.setIdles(csg.getIdles());
-			csg_rm.exportToDotFile(path + "/filtered.dot");
-			BitSet[] filtered_targets = new BitSet[targets.length];
-			for (i = 0; i < targets.length; i++) {
-				filtered_targets[i] = new BitSet();
-				for (s = newtargets[i].nextSetBit(0); s >= 0; s = newtargets[i].nextSetBit(s + 1)) {
-					if (map_state.get(s) != null)
-						filtered_targets[i].set(map_state.get(s));
-					System.out.println(map_state.get(s));
-				}
-			}
-			res = csgeq.computeReachEquilibria(csg_rm, coalitions, csg_rew_rm, filtered_targets, null);			
-			*/
-			res = csgeq.computeReachEquilibria(product.productModel, coalitions, newrewards, newtargets, null, eqType, crit, min);
+			 * CSG csg_rm = new CSG(csg.getPlayers());
+			 * List<CSGRewards> csg_rew_rm = new ArrayList<CSGRewards>();
+			 * map_state = new HashMap<Integer, Integer>();
+			 * list_state = new ArrayList<State>();
+			 * map_state.put(product.productModel.getFirstInitialState(),
+			 * csg_rm.addState());
+			 * csg_rm.addInitialState(map_state.get(product.productModel.
+			 * getFirstInitialState()));
+			 * for (i = 0; i < rewards.size(); i++) {
+			 * csg_rew_rm.add(i, new CSGRewardsSimple(product.productModel.getNumStates()));
+			 * }
+			 * filterStates(product.productModel, csg_rm, newrewards, csg_rew_rm,
+			 * product.productModel.getFirstInitialState());
+			 * csg_rm.setVarList(csg.getVarList());
+			 * csg_rm.setStatesList(list_state);
+			 * csg_rm.setActions(csg.getActions());
+			 * csg_rm.setPlayers(csg.getPlayers());
+			 * csg_rm.setIndexes(csg.getIndexes());
+			 * csg_rm.setIdles(csg.getIdles());
+			 * csg_rm.exportToDotFile(path + "/filtered.dot");
+			 * BitSet[] filtered_targets = new BitSet[targets.length];
+			 * for (i = 0; i < targets.length; i++) {
+			 * filtered_targets[i] = new BitSet();
+			 * for (s = newtargets[i].nextSetBit(0); s >= 0; s = newtargets[i].nextSetBit(s
+			 * + 1)) {
+			 * if (map_state.get(s) != null)
+			 * filtered_targets[i].set(map_state.get(s));
+			 * System.out.println(map_state.get(s));
+			 * }
+			 * }
+			 * res = csgeq.computeReachEquilibria(csg_rm, coalitions, csg_rew_rm,
+			 * filtered_targets, null);
+			 */
+			res = csgeq.computeReachEquilibria(product.productModel, coalitions, newrewards, newtargets, null, eqType,
+					crit, min);
 		} else {
-			res = csgeq.computeReachEquilibria(product.productModel, coalitions, null, newtargets, newremain, eqType, crit, min);
+			res = csgeq.computeReachEquilibria(product.productModel, coalitions, null, newtargets, newremain, eqType,
+					crit, min);
 		}
 		return res;
 	}
 
 	// Precomputation methods (almost surely)
-	
+
 	/*
-	 * Auxiliary method (as defined in L. Alfaro and T. Henzinger, Concurrent Omega-Regular Games)
+	 * Auxiliary method (as defined in L. Alfaro and T. Henzinger, Concurrent
+	 * Omega-Regular Games)
 	 */
-	public BitSet A(ArrayList<ArrayList<Distribution<Double>>> mdist, BitSet v2, BitSet y)
-	{
+	public BitSet A(ArrayList<ArrayList<Distribution<Double>>> mdist, BitSet v2, BitSet y) {
 		BitSet result = new BitSet();
 		int col, row;
 		boolean b;
@@ -1386,10 +1482,10 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	/*
-	 * Auxiliary method (as defined in L. Alfaro and T. Henzinger, Concurrent Omega-Regular Games)
+	 * Auxiliary method (as defined in L. Alfaro and T. Henzinger, Concurrent
+	 * Omega-Regular Games)
 	 */
-	public BitSet B(ArrayList<ArrayList<Distribution<Double>>> mdist, BitSet v1, BitSet x)
-	{
+	public BitSet B(ArrayList<ArrayList<Distribution<Double>>> mdist, BitSet v1, BitSet x) {
 		BitSet result = new BitSet();
 		int col, row;
 		boolean b;
@@ -1407,10 +1503,10 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	/*
-	 * Auxiliary method for AF (as defined in L. Alfaro and T. Henzinger, Concurrent Omega-Regular Games)
+	 * Auxiliary method for AF (as defined in L. Alfaro and T. Henzinger, Concurrent
+	 * Omega-Regular Games)
 	 */
-	public BitSet apreXY(CSG<Double> csg, BitSet x, BitSet y) throws PrismException
-	{
+	public BitSet apreXY(CSG<Double> csg, BitSet x, BitSet y) throws PrismException {
 		ArrayList<ArrayList<Distribution<Double>>> mdist;
 		BitSet result = new BitSet();
 		int s;
@@ -1424,8 +1520,7 @@ public class CSGModelChecker extends ProbModelChecker
 	/*
 	 * Eventually b
 	 */
-	public BitSet AF(CSG<Double> csg, BitSet b) throws PrismException
-	{
+	public BitSet AF(CSG<Double> csg, BitSet b) throws PrismException {
 		int n = csg.getNumStates();
 		BitSet x, y, sol1;
 		x = new BitSet();
@@ -1455,8 +1550,7 @@ public class CSGModelChecker extends ProbModelChecker
 	/*
 	 * Eventually b, while remaining in a
 	 */
-	public BitSet AF(CSG<Double> csg, BitSet a, BitSet b) throws PrismException
-	{
+	public BitSet AF(CSG<Double> csg, BitSet a, BitSet b) throws PrismException {
 		int n = csg.getNumStates();
 		BitSet x, y, sol1;
 		x = new BitSet();
@@ -1485,10 +1579,10 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	/*
-	 * Auxiliary method for AFG (as defined in L. Alfaro and T. Henzinger, Concurrent Omega-Regular Games)
+	 * Auxiliary method for AFG (as defined in L. Alfaro and T. Henzinger,
+	 * Concurrent Omega-Regular Games)
 	 */
-	public boolean apreXYZ(ArrayList<ArrayList<Distribution<Double>>> mdist, BitSet x, BitSet y, BitSet z)
-	{
+	public boolean apreXYZ(ArrayList<ArrayList<Distribution<Double>>> mdist, BitSet x, BitSet y, BitSet z) {
 		BitSet a, ab, e, v;
 		e = new BitSet();
 		a = new BitSet();
@@ -1510,10 +1604,10 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	/*
-	 * Auxiliary method for AFG (as defined in L. Alfaro and T. Henzinger, Concurrent Omega-Regular Games)
+	 * Auxiliary method for AFG (as defined in L. Alfaro and T. Henzinger,
+	 * Concurrent Omega-Regular Games)
 	 */
-	public BitSet apreXYZ(CSG<Double> csg, BitSet x, BitSet y, BitSet z) throws PrismException
-	{
+	public BitSet apreXYZ(CSG<Double> csg, BitSet x, BitSet y, BitSet z) throws PrismException {
 		ArrayList<ArrayList<Distribution<Double>>> mdist;
 		BitSet result = new BitSet();
 		for (int s = 0; s < csg.getNumStates(); s++) {
@@ -1526,8 +1620,7 @@ public class CSGModelChecker extends ProbModelChecker
 	/*
 	 * Eventually globally b
 	 */
-	public BitSet AFG(CSG<Double> csg, BitSet b) throws PrismException
-	{
+	public BitSet AFG(CSG<Double> csg, BitSet b) throws PrismException {
 		int n = csg.getNumStates();
 		BitSet x, y, z, sol1, sol2;
 		x = new BitSet();
@@ -1570,8 +1663,7 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	// exists a row. forall col. dist(row, col) subset x
-	public boolean pre1(ArrayList<ArrayList<Distribution<Double>>> mdist, BitSet x)
-	{
+	public boolean pre1(ArrayList<ArrayList<Distribution<Double>>> mdist, BitSet x) {
 		int row, col;
 		boolean b = false;
 		for (row = 0; row < mdist.size(); row++) {
@@ -1586,8 +1678,7 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	// exists act_1. forall act_2. forall successor. successor in x
-	public void pre1(CSG<Double> csg, BitSet x, BitSet sol) throws PrismException
-	{
+	public void pre1(CSG<Double> csg, BitSet x, BitSet sol) throws PrismException {
 		ArrayList<ArrayList<Distribution<Double>>> mdist;
 		for (int s = 0; s < csg.getNumStates(); s++) {
 			mdist = buildMatrixDist(csg, s);
@@ -1598,8 +1689,7 @@ public class CSGModelChecker extends ProbModelChecker
 	/*
 	 * Globally b
 	 */
-	public BitSet G(CSG<Double> csg, BitSet b) throws PrismException
-	{
+	public BitSet G(CSG<Double> csg, BitSet b) throws PrismException {
 		int n = csg.getNumStates();
 		BitSet sol1, x;
 		sol1 = new BitSet();
@@ -1618,23 +1708,24 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	// Utility methods for CSG solving
-	
+
 	/**
 	 * Compute and store information about coalitions (for a zero-sum problem):
 	 * - numPlayers and numCoalitions
 	 * - coalitionIndexes (players in each coalition)
 	 * - actionIndexes (actions for each coalition)
 	 * 
-	 * This assumes that the first coalition (0) maximises and the second (1) minimises.
+	 * This assumes that the first coalition (0) maximises and the second (1)
+	 * minimises.
 	 * 
-	 * Also find the max size of the resulting matrix game needed across any CSG state.
+	 * Also find the max size of the resulting matrix game needed across any CSG
+	 * state.
 	 * 
-	 * @param csg The CSG
+	 * @param csg       The CSG
 	 * @param coalition The coalition of players which aims to minimise/maximise
-	 * @param min Min or max values for the coalition (true=min, false=max)
+	 * @param min       Min or max values for the coalition (true=min, false=max)
 	 */
-	public void buildCoalitions(CSG<Double> csg, Coalition coalition, boolean min) throws PrismException
-	{
+	public void buildCoalitions(CSG<Double> csg, Coalition coalition, boolean min) throws PrismException {
 		if (coalition == null || coalition.isEmpty()) {
 			throw new PrismException("Coalitions must not be empty");
 		}
@@ -1679,10 +1770,10 @@ public class CSGModelChecker extends ProbModelChecker
 	/**
 	 * Find the max size of the matrix game needed across any CSG state,
 	 * for the current coalition (as stored in coalitionIndexes).
-	 * Also compute/report the average number of actions for each coalition across all CSG states.
+	 * Also compute/report the average number of actions for each coalition across
+	 * all CSG states.
 	 */
-	public void findMaxRowsCols(CSG<Double> csg)
-	{
+	public void findMaxRowsCols(CSG<Double> csg) {
 		int p, mc, mr, s;
 		maxRows = 0;
 		maxCols = 0;
@@ -1704,19 +1795,20 @@ public class CSGModelChecker extends ProbModelChecker
 		}
 		avgNumActions[0] /= csg.getNumStates();
 		avgNumActions[1] /= csg.getNumStates();
-		mainLog.println("Max/avg (actions): " + "(" + maxRows + "," + maxCols + ")/(" + PrismUtils.formatDouble2dp(avgNumActions[0]) + ","
+		mainLog.println("Max/avg (actions): " + "(" + maxRows + "," + maxCols + ")/("
+				+ PrismUtils.formatDouble2dp(avgNumActions[0]) + ","
 				+ PrismUtils.formatDouble2dp(avgNumActions[1]) + ")");
 	}
 
 	/**
-	 * Build a matrix game with the transition distributions for state s. 
+	 * Build a matrix game with the transition distributions for state s.
+	 * 
 	 * @param csg The CSG
-	 * @param s Index of state to build matrix game for 
+	 * @param s   Index of state to build matrix game for
 	 * @return
 	 * @throws PrismException
 	 */
-	public ArrayList<ArrayList<Distribution<Double>>> buildMatrixDist(CSG<Double> csg, int s) throws PrismException
-	{
+	public ArrayList<ArrayList<Distribution<Double>>> buildMatrixDist(CSG<Double> csg, int s) throws PrismException {
 		ArrayList<ArrayList<Distribution<Double>>> mdist = new ArrayList<>();
 		BitSet action = new BitSet();
 		int col, row;
@@ -1740,23 +1832,26 @@ public class CSGModelChecker extends ProbModelChecker
 	/**
 	 * Build the matrix game to solve a CSG state s.
 	 * This is returned as a list of rows, where each row is a list of values.
-	 * Rows correspond to the maximising coalition, columns to the minimising one. 
-	 * <br><br>
-	 * If argument {@code mmap} is non-null, it is filled with a list of coalition actions
+	 * Rows correspond to the maximising coalition, columns to the minimising one.
+	 * <br>
+	 * <br>
+	 * If argument {@code mmap} is non-null, it is filled with a list of coalition
+	 * actions
 	 * for the coalition for which a strategy is being synthesised.
 	 * The list is stored as a map from (ascending integer) indices to
 	 * BitSets containing the indices of the actions in the coalition action.
 	 * 
-	 * @param csg The CSG
-	 * @param r The rewards
+	 * @param csg  The CSG
+	 * @param r    The rewards
 	 * @param mmap Map in which to store coalition action indices
-	 * @param val Array (over states) of values to multiply by when computing matrix values
-	 * @param s Index of state to build matrix game for 
-	 * @param min Min or max values for the coalition (true=min, false=max)
+	 * @param val  Array (over states) of values to multiply by when computing
+	 *             matrix values
+	 * @param s    Index of state to build matrix game for
+	 * @param min  Min or max values for the coalition (true=min, false=max)
 	 */
-	public ArrayList<ArrayList<Double>> buildMatrixGame(CSG<Double> csg, CSGRewards<Double> r, Map<Integer, BitSet> mmap, double[] val, int s, boolean min)
-			throws PrismException
-	{
+	public ArrayList<ArrayList<Double>> buildMatrixGame(CSG<Double> csg, CSGRewards<Double> r,
+			Map<Integer, BitSet> mmap, double[] val, int s, boolean min)
+			throws PrismException {
 		ArrayList<ArrayList<Double>> mgame = new ArrayList<ArrayList<Double>>();
 		ArrayList<CSGRewards<Double>> rewards = null;
 		Map<BitSet, Integer> imap = new HashMap<BitSet, Integer>();
@@ -1769,9 +1864,12 @@ public class CSGModelChecker extends ProbModelChecker
 			rewards.add(0, r);
 		}
 		buildStepGame(csg, rewards, imap, val, s);
-		// Reverse map for coalition actions (i.e., store mapping from their integer indices,
-		// to the coalition actions, represented as BitSets storing the indices of their actions.
-		// If requested (for strategy synthesis), store a copy of the coalition actions for one coalition.
+		// Reverse map for coalition actions (i.e., store mapping from their integer
+		// indices,
+		// to the coalition actions, represented as BitSets storing the indices of their
+		// actions.
+		// If requested (for strategy synthesis), store a copy of the coalition actions
+		// for one coalition.
 		rmap = imap.entrySet().stream().collect(Collectors.toMap(Map.Entry::getValue, Map.Entry::getKey));
 		if (mmap != null) {
 			if (min) {
@@ -1792,7 +1890,7 @@ public class CSGModelChecker extends ProbModelChecker
 			// For each coalition action of the minimising coalition
 			for (col = 0; col < strategies.get(1).size(); col++) {
 				action.set(strategies.get(1).get(col));
-				// Find corresponding matrix value, store 
+				// Find corresponding matrix value, store
 				if (utilities.containsKey(action)) {
 					mgame.get(row).add(col, utilities.get(action).get(0));
 				} else
@@ -1808,26 +1906,31 @@ public class CSGModelChecker extends ProbModelChecker
 	 * A list of all coalition actions (comprising one action, incl. "idle",
 	 * for each player in the coalition), used by either coalition in this state,
 	 * is computed and stored in {@code imap}, as a mapping from BitSets (of
-	 * the indices of actions in the coalition action) to their index in this list. 
+	 * the indices of actions in the coalition action) to their index in this list.
 	 * Matrix game info is stored in fields:
 	 * <ul>
-	 * <li> actions (for each coalition, a description of each coalition action in s)
-	 * <li> strategies (for each coalition, the indices of all coalition actions in s) 
-	 * <li> utilities (matrix game values, stored as mapping from pairs of coalition action
-	 *     indices, as a BitSet, to the value, stored in a 1-element ArrayList)
-	 * <li> probabilities (CSG distribution used to compute value, again as mapping from BitSet)
-	 * <li> varIndex (total number of coalition actions in s)
-	 * <li> minEntry (minimum matrix value) 
-	 * <li> allEqual (true if all matrix values are equal)
+	 * <li>actions (for each coalition, a description of each coalition action in s)
+	 * <li>strategies (for each coalition, the indices of all coalition actions in
+	 * s)
+	 * <li>utilities (matrix game values, stored as mapping from pairs of coalition
+	 * action
+	 * indices, as a BitSet, to the value, stored in a 1-element ArrayList)
+	 * <li>probabilities (CSG distribution used to compute value, again as mapping
+	 * from BitSet)
+	 * <li>varIndex (total number of coalition actions in s)
+	 * <li>minEntry (minimum matrix value)
+	 * <li>allEqual (true if all matrix values are equal)
 	 * </ul>
-	 * @param csg The CSG
-	 * @param rewards The rewards (contained in a 1-element list) 
-	 * @param imap Map in which to store coalition actions and indices
-	 * @param val Array (over states) of values to multiply by when computing matrix values
-	 * @param s Index of state to build matrix game for 
+	 * 
+	 * @param csg     The CSG
+	 * @param rewards The rewards (contained in a 1-element list)
+	 * @param imap    Map in which to store coalition actions and indices
+	 * @param val     Array (over states) of values to multiply by when computing
+	 *                matrix values
+	 * @param s       Index of state to build matrix game for
 	 */
-	public void buildStepGame(CSG<Double> csg, List<CSGRewards<Double>> rewards, Map<BitSet, Integer> imap, double[] val, int s) throws PrismException
-	{
+	public void buildStepGame(CSG<Double> csg, List<CSGRewards<Double>> rewards, Map<BitSet, Integer> imap,
+			double[] val, int s) throws PrismException {
 		BitSet jidx;
 		BitSet indexes = new BitSet();
 		BitSet tmp = new BitSet();
@@ -1864,10 +1967,11 @@ public class CSGModelChecker extends ProbModelChecker
 					indexes.set(csg.getIdleForPlayer(p));
 			}
 			// For each coalition: update strategies/action lists.
-			// Also build coalition action index pair as bitset to store value 
+			// Also build coalition action index pair as bitset to store value
 			for (c = 0; c < 2; c++) {
 				v = 0.0;
-				// Build bitset of indices of actions (incl. idle) used by coalition c in choice t
+				// Build bitset of indices of actions (incl. idle) used by coalition c in choice
+				// t
 				tmp.clear();
 				tmp.or(actionIndexes[c]);
 				tmp.and(indexes);
@@ -1910,169 +2014,329 @@ public class CSGModelChecker extends ProbModelChecker
 			minEntry = (minEntry > v) ? v : minEntry;
 			u = v;
 		}
-		//System.out.println("## state " + csg.getStatesList().get(s));
-		//System.out.println("-- actions " + actions);
-		//System.out.println("-- strategies " + strategies);		
-		//System.out.println("-- utilities " + utilities);
-		//System.out.println("-- imap " + imap);
+		// System.out.println("## state " + csg.getStatesList().get(s));
+		// System.out.println("-- actions " + actions);
+		// System.out.println("-- strategies " + strategies);
+		// System.out.println("-- utilities " + utilities);
+		// System.out.println("-- imap " + imap);
+	}
+
+	public double val_regret(LpSolve lp, ArrayList<ArrayList<Double>> mgame, List<Map<BitSet, Double>> strat,
+			Map<Integer, BitSet> rmap, int s, boolean rew,
+			boolean min) throws PrismException {
+		if (genStrat) {
+			throw new PrismException("Strategy generation not supported for regret minimisation");
+		}
+
+		if (min) {
+			// Transform to maximisation problem by tranposing the matrix
+			int nrows = mgame.size(); // Number of rows
+			int ncols = mgame.get(0).size(); // Number of columns
+			SimpleMatrix mgame_max = new SimpleMatrix(ncols, nrows);
+			for (int col = 0; col < ncols; col++) {
+				for (int row = 0; row < nrows; row++) {
+					mgame_max.set(col, row, (double) mgame.get(row).get(col));
+				}
+			}
+			return val_regret(mgame_max);
+		} else {
+			// Maximisation problem
+			SimpleMatrix mgame_max = new SimpleMatrix(mgame.size(), mgame.get(0).size());
+			for (int row = 0; row < mgame.size(); row++) {
+				for (int col = 0; col < mgame.get(0).size(); col++) {
+					mgame_max.set(row, col, (double) mgame.get(row).get(col));
+				}
+			}
+			return val_regret(mgame_max);
+		}
+	}
+
+	// ArrayList<Double>
+
+	public double val_regret(SimpleMatrix mgame) {
+		// row is the maximiser, column is the minimiser
+		int nrows = mgame.getNumRows(); // Number of rows
+		int ncols = mgame.getNumCols(); // Number of columns
+		double alpha = 1.5;
+		double beta = 0.5;
+		double gamma = 2.0;
+
+		SimpleMatrix maxi_strat = SimpleMatrix.ones(nrows, 1).scale(1.0 / nrows);
+		SimpleMatrix mini_strat = SimpleMatrix.ones(ncols, 1).scale(1.0 / ncols);
+
+		// Cummulative regrets
+		SimpleMatrix maxi_reg = new SimpleMatrix(nrows, 1);
+		SimpleMatrix mini_reg = new SimpleMatrix(ncols, 1);
+
+		// Average Strategies (Unnormalised)
+		SimpleMatrix maxi_avg = new SimpleMatrix(nrows, 1);
+		SimpleMatrix mini_avg = new SimpleMatrix(ncols, 1);
+
+		SimpleMatrix maxi_avg_strat = maxi_strat.copy();
+		SimpleMatrix mini_avg_strat = mini_strat.copy();
+
+		double maxi_iter = 100000;
+		for (int iter = 1; iter < maxi_iter; iter++) {
+			SimpleMatrix utility_maxi = mgame.mult(mini_strat);
+			SimpleMatrix utility_mini = mgame.transpose().mult(maxi_strat).scale(-1.0);
+
+			double payoff_maxi = maxi_strat.transpose().mult(utility_maxi).get(0);
+			double payoff_mini = mini_strat.transpose().mult(utility_mini).get(0);
+
+			SimpleMatrix instant_reg_maxi = utility_maxi.minus(SimpleMatrix.ones(nrows, 1).scale(payoff_maxi));
+			SimpleMatrix instant_reg_mini = utility_mini.minus(SimpleMatrix.ones(ncols, 1).scale(payoff_mini));
+
+			// discount the cummulative regret
+
+			final double alpha_weight = Math.pow((double) iter, alpha) / Math.pow((double) iter, alpha);
+			final double beta_weight = Math.pow((double) iter, beta) / Math.pow((double) iter, beta);
+
+			SimpleOperations.ElementOpReal discounter = new SimpleOperations.ElementOpReal() {
+				@Override
+				public double op(int row, int col, double value) {
+					if (value >= 0) {
+						return value * alpha_weight;
+					} else {
+						return value * beta_weight;
+					}
+				}
+			};
+			maxi_reg = maxi_reg.elementOp(discounter);
+			mini_reg = mini_reg.elementOp(discounter);
+
+			// add instant regret
+			maxi_reg = maxi_reg.plus(instant_reg_maxi);
+			mini_reg = mini_reg.plus(instant_reg_mini);
+
+			// Compute new strategy by normalising positive cumulative regret
+			SimpleMatrix positive_reg = maxi_reg.elementOp(new SimpleOperations.ElementOpReal() {
+				@Override
+				public double op(int row, int col, double value) {
+					if (value > 0) {
+						return value;
+					} else {
+						return 0.0;
+					}
+				}
+			});
+			final double sum_positive_reg_maxi = positive_reg.elementSum();
+			if (sum_positive_reg_maxi > 0) {
+				maxi_strat = positive_reg.scale(1.0 / sum_positive_reg_maxi);
+			} else {
+				maxi_strat = SimpleMatrix.ones(nrows, 1).scale(1.0 / nrows);
+			}
+
+			positive_reg = mini_reg.elementOp(new SimpleOperations.ElementOpReal() {
+				@Override
+				public double op(int row, int col, double value) {
+					if (value > 0) {
+						return value;
+					} else {
+						return 0.0;
+					}
+				}
+			});
+			final double sum_positive_reg_mini = positive_reg.elementSum();
+			if (sum_positive_reg_mini > 0) {
+				mini_strat = positive_reg.scale(1.0 / sum_positive_reg_mini);
+			} else {
+				mini_strat = SimpleMatrix.ones(ncols, 1).scale(1.0 / ncols);
+			}
+
+			// Update average strategies
+			double gamma_disc = Math.pow((double) (iter / (iter + 1)), gamma);
+			maxi_avg = maxi_avg.scale(gamma_disc).plus(maxi_strat);
+			mini_avg = mini_avg.scale(gamma_disc).plus(mini_strat);
+
+			// Convergence check
+			double threshold = 4e-4;
+
+			if (iter % 1000 == 0) {
+				mainLog.print(".");
+				mainLog.flush();
+				maxi_avg_strat = maxi_avg.scale(1.0 / maxi_avg.elementSum());
+				mini_avg_strat = mini_avg.scale(1.0 / mini_avg.elementSum());
+
+				double upper_bound = mgame.mult(mini_avg_strat).elementMax();
+				double lower_bound = mgame.transpose().mult(maxi_avg_strat).elementMin();
+
+				if (upper_bound - lower_bound < threshold) {
+					break;
+				}
+			}
+		}
+
+		mainLog.println("");
+		return maxi_avg_strat.transpose().mult(mgame).mult(mini_avg_strat).get(0);
 	}
 
 	/**
 	 * Solve a matrix game and return its value.
-	 * If requested, store an optimal strategy for the coalition being solved for.   
+	 * If requested, store an optimal strategy for the coalition being solved for.
 	 * 
-	 * @param lp LpSolve instance to use for solving
+	 * @param lp    LpSolve instance to use for solving
 	 * @param mgame The matrix
-	 * @param strat Storage for strategy (as map from coalition actions to probability of selection)
-	 * @param rmap List of coalition actions for the coalition to solve for
-	 *             (stored as a map from (ascending integer) indices to
-	 *             BitSets containing the indices of the actions in the coalition action)
-	 * @param s Index of state matrix game is for 
-	 * @param rew Are we solving a reward (true) or probability (false) problem?
-	 * @param min Are we minimising or maximising? (dictates which coalition to solve for) 
+	 * @param strat Storage for strategy (as map from coalition actions to
+	 *              probability of selection)
+	 * @param rmap  List of coalition actions for the coalition to solve for
+	 *              (stored as a map from (ascending integer) indices to
+	 *              BitSets containing the indices of the actions in the coalition
+	 *              action)
+	 * @param s     Index of state matrix game is for
+	 * @param rew   Are we solving a reward (true) or probability (false) problem?
+	 * @param min   Are we minimising or maximising? (dictates which coalition to
+	 *              solve for)
 	 */
-	public double val(LpSolve lp, ArrayList<ArrayList<Double>> mgame, List<Map<BitSet, Double>> strat, Map<Integer, BitSet> rmap, int s, boolean rew,
-			boolean min) throws PrismException
-	{
-		long timer = System.currentTimeMillis();
-		int nrows = mgame.size(); // Number of rows
-		int ncols = mgame.get(0).size(); // Number of columns
-		double res = Double.NaN;
-		Map<BitSet, Double> d = new HashMap<BitSet, Double>();
-		// Special cases
-		if (allEqual) {
-			if (genStrat) {
-				d.put(rmap.get(0), 1.0);
-				strat.set(s, d);
-			}
-			return minEntry;
-		} else if (nrows == 1) {
-			int srow = 0;
-			res = Double.POSITIVE_INFINITY;
-			for (int col = 0; col < ncols; col++) {
-				if (res > mgame.get(0).get(col)) {
-					res = mgame.get(0).get(col);
-					srow = (min) ? col : 0;
-				}
-			}
-			if (genStrat) {
-				d.put(rmap.get(srow), 1.0); // In case of min, rmap maps columns not rows
-				strat.set(s, d);
-			}
-			return res;
-		} else if (ncols == 1) {
-			int scol = 0;
-			res = Double.NEGATIVE_INFINITY;
-			for (int row = 0; row < nrows; row++) {
-				if (res < mgame.get(row).get(0)) {
-					res = mgame.get(row).get(0);
-					scol = (min) ? 0 : row;
-				}
-			}
-			if (genStrat) {
-				d.put(rmap.get(scol), 1.0);
-				strat.set(s, d);
-			}
-			return res;
-		} else {
-			// Should add check for trivial games
-			int infty;
-			infty = valInfinity(mgame);
-			if (infty != -1) {
-				res = Double.POSITIVE_INFINITY;
-				if (genStrat) {
-					d.put(rmap.get(infty), 1.0);
-				}
-				return res;
-			} else {
-				try {
-					if (min)
-						lp.resizeLp(0, maxCols + 1);
-					else
-						lp.resizeLp(0, maxRows + 1);
-					buildLPLpsolve(lp, mgame, rew, min);
-				} catch (LpSolveException e1) {
-					throw new PrismException("Exception raised by lpSolve when building linear program for state  " + s);
-				}
-				//lp.unscale();
-				//lp.setPresolve(LpSolve.PRESOLVE_ROWS, lp.getPresolveloops());
-				//lp.setPresolve(LpSolve.PRESOLVE_COLS, lp.getPresolveloops());
-				//lp.setPresolve(LpSolve.PRESOLVE_ROWDOMINATE, lp.getPresolveloops());
-				//lp.setPresolve(LpSolve.PRESOLVE_COLDOMINATE, lp.getPresolveloops());
-				//lp.setPresolve(LpSolve.PRESOLVE_BOUNDS, lp.getPresolveloops());
-				//lp.setPresolve(LpSolve.PRESOLVE_REDUCEGCD, lp.getPresolveloops());
-				//lp.setScaling(LpSolve.SCALE_GEOMETRIC);
-				//lp.setScaling(LpSolve.SCALE_POWER2);
-				//lp.setScaling(LpSolve.SCALE_EQUILIBRATE);
-				try {
-					int status = lp.solve();
-					if (status == LpSolve.OPTIMAL) {
-						res = lp.getObjective();
-						double[] values = (min) ? new double[maxCols + 1] : new double[maxRows + 1];
-						lp.getVariables(values);
-						if (genStrat) {
-							for (int row = 1; row <= nrows; row++) {
-								if (values[row] > 0)
-									d.put(rmap.get(row - 1), values[row]);
-							}
-							strat.set(s, d);
-						}
-					} else {
-						throw new PrismException("lpSolve could not find an optimal solution for state " + s);
-					}
-				} catch (Exception e) {
-					mainLog.println(
-							"Exception raised by lpSolve when computing value for state " + s + ". lpSolve status: " + lp.getStatustext(lp.getStatus()));
-					mainLog.println("Rounding up entries...");
-					ArrayList<ArrayList<Double>> mcopy = new ArrayList<ArrayList<Double>>(mgame);
-					mgame.clear();
-					for (int row = 0; row < nrows; row++) {
-						mgame.add(row, new ArrayList<Double>());
-						for (int col = 0; col < ncols; col++) {
-							mgame.get(row).add(col, Precision.round(mcopy.get(row).get(col), 9, BigDecimal.ROUND_FLOOR));
-						}
-					}
-					mcopy.clear();
-					try {
-						if (min)
-							lp.resizeLp(0, maxCols + 1);
-						else
-							lp.resizeLp(0, maxRows + 1);
-						buildLPLpsolve(lp, mgame, rew, min);
-						int status = lp.solve();
-						if (status == LpSolve.OPTIMAL) {
-							res = lp.getObjective();
-							double[] values = (min) ? new double[maxCols + 1] : new double[maxRows + 1];
-							lp.getVariables(values);
-							if (genStrat) {
-								for (int row = 1; row <= nrows; row++) {
-									if (values[row] > 0)
-										d.put(rmap.get(row - 1), values[row]);
-								}
-								strat.set(s, d);
-							}
-						} else {
-							throw new PrismException("Rounding up failed for state " + s + ". Failed to compute solution");
-						}
-					} catch (LpSolveException e2) {
-						throw new PrismException("Rounding up failed for state " + s + ". Failed to compute solution");
-					}
-					return res;
-				}
-			}
-		}
-		timer = System.currentTimeMillis() - timer;
-		timerVal += timer;
-		return res;
+	public double val(LpSolve lp, ArrayList<ArrayList<Double>> mgame, List<Map<BitSet, Double>> strat,
+			Map<Integer, BitSet> rmap, int s, boolean rew,
+			boolean min) throws PrismException {
+		return (val_regret(lp, mgame, strat, rmap, s, rew, min));
+
+		// long timer = System.currentTimeMillis();
+		// int nrows = mgame.size(); // Number of rows
+		// int ncols = mgame.get(0).size(); // Number of columns
+		// double res = Double.NaN;
+		// Map<BitSet, Double> d = new HashMap<BitSet, Double>();
+		// // Special cases
+		// if (allEqual) {
+		// if (genStrat) {
+		// d.put(rmap.get(0), 1.0);
+		// strat.set(s, d);
+		// }
+		// return minEntry;
+		// } else if (nrows == 1) {
+		// int srow = 0;
+		// res = Double.POSITIVE_INFINITY;
+		// for (int col = 0; col < ncols; col++) {
+		// if (res > mgame.get(0).get(col)) {
+		// res = mgame.get(0).get(col);
+		// srow = (min) ? col : 0;
+		// }
+		// }
+		// if (genStrat) {
+		// d.put(rmap.get(srow), 1.0); // In case of min, rmap maps columns not rows
+		// strat.set(s, d);
+		// }
+		// return res;
+		// } else if (ncols == 1) {
+		// int scol = 0;
+		// res = Double.NEGATIVE_INFINITY;
+		// for (int row = 0; row < nrows; row++) {
+		// if (res < mgame.get(row).get(0)) {
+		// res = mgame.get(row).get(0);
+		// scol = (min) ? 0 : row;
+		// }
+		// }
+		// if (genStrat) {
+		// d.put(rmap.get(scol), 1.0);
+		// strat.set(s, d);
+		// }
+		// return res;
+		// } else {
+		// // Should add check for trivial games
+		// int infty;
+		// infty = valInfinity(mgame);
+		// if (infty != -1) {
+		// res = Double.POSITIVE_INFINITY;
+		// if (genStrat) {
+		// d.put(rmap.get(infty), 1.0);
+		// }
+		// return res;
+		// } else {
+		// try {
+		// if (min)
+		// lp.resizeLp(0, maxCols + 1);
+		// else
+		// lp.resizeLp(0, maxRows + 1);
+		// buildLPLpsolve(lp, mgame, rew, min);
+		// } catch (LpSolveException e1) {
+		// throw new PrismException("Exception raised by lpSolve when building linear
+		// program for state " + s);
+		// }
+		// //lp.unscale();
+		// //lp.setPresolve(LpSolve.PRESOLVE_ROWS, lp.getPresolveloops());
+		// //lp.setPresolve(LpSolve.PRESOLVE_COLS, lp.getPresolveloops());
+		// //lp.setPresolve(LpSolve.PRESOLVE_ROWDOMINATE, lp.getPresolveloops());
+		// //lp.setPresolve(LpSolve.PRESOLVE_COLDOMINATE, lp.getPresolveloops());
+		// //lp.setPresolve(LpSolve.PRESOLVE_BOUNDS, lp.getPresolveloops());
+		// //lp.setPresolve(LpSolve.PRESOLVE_REDUCEGCD, lp.getPresolveloops());
+		// //lp.setScaling(LpSolve.SCALE_GEOMETRIC);
+		// //lp.setScaling(LpSolve.SCALE_POWER2);
+		// //lp.setScaling(LpSolve.SCALE_EQUILIBRATE);
+		// try {
+		// int status = lp.solve();
+		// if (status == LpSolve.OPTIMAL) {
+		// res = lp.getObjective();
+		// double[] values = (min) ? new double[maxCols + 1] : new double[maxRows + 1];
+		// lp.getVariables(values);
+		// if (genStrat) {
+		// for (int row = 1; row <= nrows; row++) {
+		// if (values[row] > 0)
+		// d.put(rmap.get(row - 1), values[row]);
+		// }
+		// strat.set(s, d);
+		// }
+		// } else {
+		// throw new PrismException("lpSolve could not find an optimal solution for
+		// state " + s);
+		// }
+		// } catch (Exception e) {
+		// mainLog.println(
+		// "Exception raised by lpSolve when computing value for state " + s + ".
+		// lpSolve status: " + lp.getStatustext(lp.getStatus()));
+		// mainLog.println("Rounding up entries...");
+		// ArrayList<ArrayList<Double>> mcopy = new ArrayList<ArrayList<Double>>(mgame);
+		// mgame.clear();
+		// for (int row = 0; row < nrows; row++) {
+		// mgame.add(row, new ArrayList<Double>());
+		// for (int col = 0; col < ncols; col++) {
+		// mgame.get(row).add(col, Precision.round(mcopy.get(row).get(col), 9,
+		// BigDecimal.ROUND_FLOOR));
+		// }
+		// }
+		// mcopy.clear();
+		// try {
+		// if (min)
+		// lp.resizeLp(0, maxCols + 1);
+		// else
+		// lp.resizeLp(0, maxRows + 1);
+		// buildLPLpsolve(lp, mgame, rew, min);
+		// int status = lp.solve();
+		// if (status == LpSolve.OPTIMAL) {
+		// res = lp.getObjective();
+		// double[] values = (min) ? new double[maxCols + 1] : new double[maxRows + 1];
+		// lp.getVariables(values);
+		// if (genStrat) {
+		// for (int row = 1; row <= nrows; row++) {
+		// if (values[row] > 0)
+		// d.put(rmap.get(row - 1), values[row]);
+		// }
+		// strat.set(s, d);
+		// }
+		// } else {
+		// throw new PrismException("Rounding up failed for state " + s + ". Failed to
+		// compute solution");
+		// }
+		// } catch (LpSolveException e2) {
+		// throw new PrismException("Rounding up failed for state " + s + ". Failed to
+		// compute solution");
+		// }
+		// return res;
+		// }
+		// }
+		// }
+		// timer = System.currentTimeMillis() - timer;
+		// timerVal += timer;
+		// return res;
 	}
 
 	/**
 	 * Deal with infinite cases in solving a matrix game.
-	 * If all values in some row are +inf, return the index of that row (it's optimal).
-	 * Then remove any column containing a +inf and return -1. 
+	 * If all values in some row are +inf, return the index of that row (it's
+	 * optimal).
+	 * Then remove any column containing a +inf and return -1.
 	 */
-	public int valInfinity(ArrayList<ArrayList<Double>> mgame)
-	{
+	public int valInfinity(ArrayList<ArrayList<Double>> mgame) {
 		BitSet hasInf = new BitSet();
 		int row, col;
 		boolean infRow;
@@ -2114,13 +2378,14 @@ public class CSGModelChecker extends ProbModelChecker
 	/**
 	 * Build the linear program to solve a matrix game.
 	 * 
-	 * @param lp LpSolve instance to use for constructing the LP
+	 * @param lp    LpSolve instance to use for constructing the LP
 	 * @param mgame The matrix
-	 * @param rew Are we solving a reward (true) or probability (false) problem?
-	 * @param min Are we minimising or maximising? (dictates which coalition to solve for) 
+	 * @param rew   Are we solving a reward (true) or probability (false) problem?
+	 * @param min   Are we minimising or maximising? (dictates which coalition to
+	 *              solve for)
 	 */
-	public void buildLPLpsolve(LpSolve lp, ArrayList<ArrayList<Double>> mgame, boolean rew, boolean min) throws LpSolveException
-	{
+	public void buildLPLpsolve(LpSolve lp, ArrayList<ArrayList<Double>> mgame, boolean rew, boolean min)
+			throws LpSolveException {
 		int nrows = (min) ? mgame.get(0).size() : mgame.size(); // Number of rows
 		int ncols = (min) ? mgame.size() : mgame.get(0).size(); // Number of columns
 		int[] vari = new int[nrows + 1]; // Indexes of variables, should be m + 1 for an m x n matrix
@@ -2183,20 +2448,20 @@ public class CSGModelChecker extends ProbModelChecker
 			lp.setMinim();
 		else
 			lp.setMaxim();
-		//lp.printLp();
+		// lp.printLp();
 	}
 
 	/**
 	 * Update the strategy
 	 *
-	 * @param kstrat The strategies for all states computed in iteration k
-	 * @param lstrat The overall strategy
-	 * @param k Iteration k, if bounded
-	 * @param s The index of the state
+	 * @param kstrat  The strategies for all states computed in iteration k
+	 * @param lstrat  The overall strategy
+	 * @param k       Iteration k, if bounded
+	 * @param s       The index of the state
 	 * @param bounded
 	 */
-	public void updateStrategy(List<Map<BitSet, Double>> kstrat, List<List<List<Map<BitSet, Double>>>> lstrat, int k, int s, boolean bounded)
-	{
+	public void updateStrategy(List<Map<BitSet, Double>> kstrat, List<List<List<Map<BitSet, Double>>>> lstrat, int k,
+			int s, boolean bounded) {
 		// player -> iteration -> state -> indexes -> value
 		if (bounded) {
 			if (lstrat.get(0).get(k).get(s) == null || !lstrat.get(0).get(k - 1).get(s).equals(kstrat.get(s))) {
@@ -2214,13 +2479,14 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	/**
-	 * Constructs the DRA for the CSGxDRA product when computing mixed bounded equilibria.
+	 * Constructs the DRA for the CSGxDRA product when computing mixed bounded
+	 * equilibria.
+	 * 
 	 * @param labelA Label for accepting states
 	 * @param bounds Bound for either cumulative or instant rewards
 	 * @return
 	 */
-	public static DA<BitSet, AcceptanceRabin> constructDRAForInstant(String labelA, IntegerBound bounds)
-	{
+	public static DA<BitSet, AcceptanceRabin> constructDRAForInstant(String labelA, IntegerBound bounds) {
 		DA<BitSet, AcceptanceRabin> dra;
 		List<String> apList = new ArrayList<String>();
 		BitSet edge_no, edge_yes;
@@ -2287,8 +2553,8 @@ public class CSGModelChecker extends ProbModelChecker
 	protected HashMap<Integer, Integer> map_state;
 	protected List<State> list_state;
 
-	public void filterStates(CSG<Double> csg, CSGSimple<Double> csg_rm, List<CSGRewards<Double>> rewards, List<CSGRewards<Double>> rew_rm, int s)
-	{
+	public void filterStates(CSG<Double> csg, CSGSimple<Double> csg_rm, List<CSGRewards<Double>> rewards,
+			List<CSGRewards<Double>> rew_rm, int s) {
 		int i;
 		list_state.add(csg.getStatesList().get(s));
 		for (int c = 0; c < csg.getNumChoices(s); c++) { // gets all choices
@@ -2305,14 +2571,16 @@ public class CSGModelChecker extends ProbModelChecker
 			if (rewards != null && rew_rm != null) {
 				for (int r = 0; r < rewards.size(); r++) {
 					if (rewards.get(r) != null && rew_rm.get(r) != null)
-						((CSGRewardsSimple<Double>) rew_rm.get(r)).addToTransitionReward(map_state.get(s), i, rewards.get(r).getTransitionReward(s, c));
+						((CSGRewardsSimple<Double>) rew_rm.get(r)).addToTransitionReward(map_state.get(s), i,
+								rewards.get(r).getTransitionReward(s, c));
 				}
 			}
 		}
 		if (rewards != null && rew_rm != null) {
 			for (int r = 0; r < rewards.size(); r++) {
 				if (rewards.get(r) != null && rew_rm.get(r) != null)
-					((CSGRewardsSimple<Double>) rew_rm.get(r)).addToStateReward(map_state.get(s), rewards.get(r).getStateReward(s));
+					((CSGRewardsSimple<Double>) rew_rm.get(r)).addToStateReward(map_state.get(s),
+							rewards.get(r).getStateReward(s));
 			}
 		}
 	}

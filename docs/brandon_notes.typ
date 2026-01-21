@@ -944,7 +944,6 @@ todo: explain hybrid minimax via LP
 = Case Studies and Experimental Results
 == CSG Benchmarks
 == Experimental Results for Model Construction
-#pagebreak()
 For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `N/A` values in the following table.
 
 #table(

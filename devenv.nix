@@ -7,6 +7,7 @@
 {
   # https://devenv.sh/packages/
   packages = [
+    pkgs.jdt-language-server
     pkgs.graphviz
     pkgs.gcc
     pkgs.python3Packages.ruff
@@ -28,6 +29,6 @@
       jdk.package = pkgs.jdk;
     };
   };
-
+  
   # See full reference at https://devenv.sh/reference/options/
 }

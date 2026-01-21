@@ -17,5 +17,8 @@
 	<classpathentry kind="lib" path="lib/nailgun-server.jar"/>
 	<classpathentry kind="lib" path="lib/ppl_java.jar"/>
 	<classpathentry kind="lib" path="lib/commons-math3-3.3.jar"/>
+	<classpathentry kind="lib" path="lib/ejml-simple-0.43.jar"/>
+	<classpathentry kind="lib" path="lib/ejml-core-0.43.jar"/>
+	<classpathentry kind="lib" path="lib/ejml-ddense-0.43.jar"/>
 	<classpathentry kind="output" path="classes"/>
 </classpath>
