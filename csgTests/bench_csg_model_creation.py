@@ -8,21 +8,12 @@ import argparse
 import re
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from statistics import mean, stdev
 from typing import Any
 
-
-@dataclass
-class BenchmarkConfig:
-    """Configuration for a single benchmark."""
-
-    name: str  # Descriptive name for the benchmark
-    model_file: str  # Path to the .prism file
-    constants: dict[str, Any] = field(
-        default_factory=dict
-    )  # Constants to pass (e.g., {"K": 1, "td": 1})
-    runs: int = 3  # Number of times to run for averaging
+from csgTests.bench_test_types import ModelCreationBenchmarkConfig
+from csgTests.bench_def_model_creation import BENCHMARKS
 
 
 @dataclass
@@ -50,7 +41,7 @@ def format_constants(constants: dict[str, Any]) -> str:
 
 def extract_metrics(output: str) -> dict[str, Any]:
     """Extract metrics from PRISM output using regex."""
-    metrics = {}
+    metrics: dict[str, Any] = {}
 
     # Extract number of states
     states_match = re.search(r"States:\s+(\d+)", output)
@@ -80,7 +71,7 @@ def extract_metrics(output: str) -> dict[str, Any]:
 
 
 def run_benchmark(
-    config: BenchmarkConfig, use_mtbdd: bool = True, verbose: bool = False
+    config: ModelCreationBenchmarkConfig, use_mtbdd: bool = True, verbose: bool = False
 ) -> BenchmarkResult:
     """Run a benchmark with specified configuration."""
     mode = "MTBDD" if use_mtbdd else "Explicit"
@@ -108,7 +99,7 @@ def run_benchmark(
             print(f"  Run {run_num + 1}/{config.runs}...", end="", flush=True)
 
         try:
-            result = subprocess.run(
+            proc_result = subprocess.run(
                 cmd,
                 shell=True,
                 capture_output=True,
@@ -116,17 +107,17 @@ def run_benchmark(
                 timeout=300,  # 5 minute timeout
             )
 
-            if result.returncode != 0:
-                error = f"Command failed with exit code {result.returncode}"
+            if proc_result.returncode != 0:
+                error = f"Command failed with exit code {proc_result.returncode}"
                 if verbose:
                     print(" FAILED")
                     print(f"  Error: {error}")
-                    if result.stderr:
-                        print(f"  Stderr: {result.stderr[:200]}")
+                    if proc_result.stderr:
+                        print(f"  Stderr: {proc_result.stderr[:200]}")
                 break
 
             # Extract metrics
-            output = result.stdout + result.stderr
+            output = proc_result.stdout + proc_result.stderr
             metrics = extract_metrics(output)
             last_metrics = metrics
 
@@ -244,104 +235,6 @@ def export_csv(results: list[BenchmarkResult], filename: str):
             )
 
     print(f"\nResults exported to: {filename}")
-
-
-# Define benchmark configurations
-BENCHMARKS = [
-    BenchmarkConfig(
-        name="Jamming 4 (small)",
-        model_file="prism-examples/csgs/jamming/jamming4.prism",
-        constants={"slots": 10},
-    ),
-    BenchmarkConfig(
-        name="Jamming 4 (medium)",
-        model_file="prism-examples/csgs/jamming/jamming4.prism",
-        constants={"slots": 25},
-    ),
-    BenchmarkConfig(
-        name="Jamming 4 (big)",
-        model_file="prism-examples/csgs/jamming/jamming4.prism",
-        constants={"slots": 50},
-    ),
-    BenchmarkConfig(
-        name="Aloha Backoff 3 (small)",
-        model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
-        constants={"bcmax": 3, "D": 5, "q": 0.8},
-    ),
-    BenchmarkConfig(
-        name="Aloha Backoff 3 (medium)",
-        model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
-        constants={"bcmax": 4, "D": 5, "q": 0.8},
-    ),
-    BenchmarkConfig(
-        name="Aloha Backoff 3 (big)",
-        model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
-        constants={"bcmax": 6, "D": 5, "q": 0.8},
-    ),
-    BenchmarkConfig(
-        name="Power Control 2 (small)",
-        model_file="prism-examples/csgs/power_control/power_control2.prism",
-        constants={"powmax": 25, "emax": 25, "fail": 0.1},
-    ),
-    BenchmarkConfig(
-        name="Power Control 2 (medium)",
-        model_file="prism-examples/csgs/power_control/power_control2.prism",
-        constants={"powmax": 50, "emax": 50, "fail": 0.1},
-    ),
-    BenchmarkConfig(
-        name="Power Control 2 (big)",
-        model_file="prism-examples/csgs/power_control/power_control2.prism",
-        constants={"powmax": 75, "emax": 75, "fail": 0.1},
-    ),
-    BenchmarkConfig(
-        name="IDS Simple (small)",
-        model_file="prism-examples/csgs/ids/ids_simple.prism",
-        constants={"rounds": 2500, "K": 2500},
-    ),
-    BenchmarkConfig(
-        name="IDS Simple (medium)",
-        model_file="prism-examples/csgs/ids/ids_simple.prism",
-        constants={"rounds": 5000, "K": 5000},
-    ),
-    BenchmarkConfig(
-        name="IDS Simple (big)",
-        model_file="prism-examples/csgs/ids/ids_simple.prism",
-        constants={"rounds": 10000, "K": 10000},
-    ),
-    # Robot Coordination benchmarks
-    BenchmarkConfig(
-        name="Robot Coordination 2 (small)",
-        model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
-        constants={"q": 0.1, "l": 10},
-    ),
-    BenchmarkConfig(
-        name="Robot Coordination 2 (medium)",
-        model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
-        constants={"q": 0.1, "l": 20},
-    ),
-    # Public Good benchmarks
-    BenchmarkConfig(
-        name="Public Good (small)",
-        model_file="prism-examples/csgs/public_good/public_good_game2.prism",
-        constants={"kmax": 5, "emax": 5, "einit": 5, "f": "1"},
-    ),
-    BenchmarkConfig(
-        name="Public Good (medium)",
-        model_file="prism-examples/csgs/public_good/public_good_game2.prism",
-        constants={"kmax": 10, "emax": 10, "einit": 10, "f": "1"},
-    ),
-    # User Centric benchmarks
-    BenchmarkConfig(
-        name="User Centric (small)",
-        model_file="prism-examples/csgs/user-centric/user-centric.prism",
-        constants={"K": 1, "td": 1},
-    ),
-    BenchmarkConfig(
-        name="User Centric (medium)",
-        model_file="prism-examples/csgs/user-centric/user-centric.prism",
-        constants={"K": 2, "td": 2},
-    ),
-]
 
 
 def parse_args():
