@@ -45,7 +45,7 @@ public class CSGModelChecker extends NonProbModelChecker
 {
 
     // Configure between hybrid and symbolic
-    protected boolean use_hybrid = false;
+    protected boolean useRegretMatching = getSettings().getBoolean(PrismSettings.PRISM_CSG_REGRET);
 
     // CSG Model
     protected CSGModel model;
@@ -62,7 +62,7 @@ public class CSGModelChecker extends NonProbModelChecker
     // Max iterations for value iteration of Until
     protected int maxIters;
 
-    public CSGModelChecker(Prism prism, Model m, PropertiesFile pf, boolean should_use_hybrid) throws PrismException
+    public CSGModelChecker(Prism prism, Model m, PropertiesFile pf) throws PrismException
     {
         super(prism, m, pf);
 
@@ -70,8 +70,6 @@ public class CSGModelChecker extends NonProbModelChecker
             throw new PrismException("CSGModelChecker requires a CSGModel");
         }
         this.model = (CSGModel) m;
-        this.use_hybrid = false;
-
         maxIters = prism.getMaxIters();
     }
 
@@ -777,7 +775,7 @@ public class CSGModelChecker extends NonProbModelChecker
         target = JDD.SwapVariables(target, allDDRowVars, allDDColVars);
 
         // Max (P1) and min (P2)
-        if (use_hybrid) {
+        if (!useRegretMatching) {
             target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
         }
         JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
@@ -1165,7 +1163,7 @@ public class CSGModelChecker extends NonProbModelChecker
             JDDNode target = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
 
             // FOR HYBRID: Artifically support all relevant elements
-            if (use_hybrid) {
+            if (!useRegretMatching) {
                 target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
             }
 
@@ -1223,21 +1221,21 @@ public class CSGModelChecker extends NonProbModelChecker
         // min1 means coalition 1 is minimizing, max otherwise
         assert (min1 && !min2) || (!min1 && min2) : "1 Coalition is min, other max";
         if (!min1 && min2) {
-            if (use_hybrid) {
-                return valMinMaxHybrid(Z, tr, c1ActVars, c2ActVars);
+            if (useRegretMatching) {
+                return valMaxMinRegret(Z, tr, c1ActVars, c2ActVars);
             } else {
-                return valMaxMin(Z, tr, c1ActVars, c2ActVars);
+                return valMinMaxHybrid(Z, tr, c1ActVars, c2ActVars);
             }
         } else {
-            if (use_hybrid) {
-                return valMinMaxHybrid(Z, tr, c2ActVars, c1ActVars);
+            if (useRegretMatching) {
+                return valMaxMinRegret(Z, tr, c2ActVars, c1ActVars);
             } else {
-                return valMaxMin(Z, tr, c2ActVars, c1ActVars);
+                return valMinMaxHybrid(Z, tr, c2ActVars, c1ActVars);
             }
         }
     }
 
-    JDDNode valMaxMin(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+    JDDNode valMaxMinRegret(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
         // Function to symbolically solve for the minimax value of
         // Z: Act_maxi X Act_mini -> (S -> [0,1])

@@ -135,6 +135,8 @@ public class PrismSettings implements Observer
 
 	// csg and equilibria
 	public static final String PRISM_ZS_LP_SCALE_FACTOR			= "prism.lpscalefactor";
+	public static final String PRISM_CSG_REGRET				= "prism.csgRegret";
+
 
     // multi-objective synthesis for games
 	public static final     String PRISM_MULTI_GAUSS_SEIDEL					= "prism.multiGaussSeidel";
@@ -374,7 +376,10 @@ public class PrismSettings implements Observer
 																			"Accuracy of conjunctive query value iteration is increased by the increase factor after every iteration." },
 			// CSG ZERO-SUM LP SCALE FACTOR
 			{ DOUBLE_TYPE,		PRISM_ZS_LP_SCALE_FACTOR, 					"Scale factor for LPs",			"4.5", 				Double.valueOf(1.0), 			"1,",
-																			"Scale factor used when building linear programs for solving matrix games"},
+														"Scale factor used when building linear programs for solving matrix games"},
+			{ BOOLEAN_TYPE,		PRISM_CSG_REGRET,					"Use regret matching for CSGs",			"4.6",			Boolean.valueOf(false),				"",
+														"Use regret matching instead of LP/hybrid to solve CSG matrix games"},
+
 
 			// OUTPUT OPTIONS:
 			{ BOOLEAN_TYPE,		PRISM_VERBOSE,							"Verbose output",						"2.1",		Boolean.valueOf(false),															"",																							
@@ -1195,6 +1200,10 @@ public class PrismSettings implements Observer
 				throw new PrismException("No value specified for -" + sw + " switch");
 			}
 		}
+		else if (sw.equals("regret")) {
+			set(PRISM_CSG_REGRET, true);
+		}
+
 
 		// Interval iterations
 		else if (sw.equals("intervaliter") ||
@@ -2137,7 +2146,9 @@ public class PrismSettings implements Observer
 		mainLog.println();
 		mainLog.println("CSG EQUILIBRIA COMPUTATION");
 		mainLog.println("-lpscalefactor <n> ............. Scale factor used when building linear programs for solving matrix games [default: 1.0]");
+		mainLog.println("-regret ....................... Use regret matching for CSG matrix games");
 		mainLog.println();
+
 		mainLog.println("OUTPUT OPTIONS:");
 		mainLog.println("-verbose (or -v) ............... Verbose mode: print out state lists and probability vectors");
 		mainLog.println("-extraddinfo ................... Display extra info about some (MT)BDDs");

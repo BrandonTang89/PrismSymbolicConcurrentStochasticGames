@@ -20,7 +20,7 @@
 	<classpathentry kind="lib" path="prism/lib/com.microsoft.z3.jar"/>
 	<classpathentry kind="lib" path="prism/lib/yices.jar"/>
 	<classpathentry kind="lib" path="prism/lib/ejml-simple-0.43.jar"/>
-	<classpathentry kind="lib" path="prism/lib/ejml-core-0.43.jar-0.43.jar"/>
-	<classpathentry kind="lib" path="prism/lib/ejml-ddense-0.43.jar-0.43.jar"/>
+	<classpathentry kind="lib" path="prism/lib/ejml-core-0.43.jar"/>
+	<classpathentry kind="lib" path="prism/lib/ejml-ddense-0.43.jar"/>
 	<classpathentry kind="output" path="prism/classes"/>
 </classpath>
