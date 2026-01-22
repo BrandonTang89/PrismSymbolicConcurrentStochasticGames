@@ -136,6 +136,8 @@ public class PrismSettings implements Observer
 	// csg and equilibria
 	public static final String PRISM_ZS_LP_SCALE_FACTOR			= "prism.lpscalefactor";
 	public static final String PRISM_CSG_REGRET				= "prism.csgRegret";
+	public static final String PRISM_CSG_LPCACHE				= "prism.csgLpCache";
+
 
 
     // multi-objective synthesis for games
@@ -379,6 +381,8 @@ public class PrismSettings implements Observer
 														"Scale factor used when building linear programs for solving matrix games"},
 			{ BOOLEAN_TYPE,		PRISM_CSG_REGRET,					"Use regret matching for CSGs",			"4.6",			Boolean.valueOf(false),				"",
 														"Use regret matching instead of LP/hybrid to solve CSG matrix games"},
+			{ BOOLEAN_TYPE,		PRISM_CSG_LPCACHE,					"Use LP caching for CSGs",			"4.7",			Boolean.valueOf(false),				"",
+														"Use hash-based caching to avoid re-solving identical LP problems in CSG matrix games"},
 
 
 			// OUTPUT OPTIONS:
@@ -1202,6 +1206,9 @@ public class PrismSettings implements Observer
 		}
 		else if (sw.equals("regret")) {
 			set(PRISM_CSG_REGRET, true);
+		}
+		else if (sw.equals("lpcache")) {
+			set(PRISM_CSG_LPCACHE, true);
 		}
 
 
@@ -2146,7 +2153,8 @@ public class PrismSettings implements Observer
 		mainLog.println();
 		mainLog.println("CSG EQUILIBRIA COMPUTATION");
 		mainLog.println("-lpscalefactor <n> ............. Scale factor used when building linear programs for solving matrix games [default: 1.0]");
-		mainLog.println("-regret ....................... Use regret matching for CSG matrix games");
+		mainLog.println("-regret ........................ Use regret matching for CSG matrix games");
+		mainLog.println("-lpcache ....................... Use LP caching for CSG matrix games");
 		mainLog.println();
 
 		mainLog.println("OUTPUT OPTIONS:");

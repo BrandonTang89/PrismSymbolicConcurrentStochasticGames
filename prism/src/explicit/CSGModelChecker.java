@@ -79,6 +79,9 @@ public class CSGModelChecker extends ProbModelChecker
 
 	protected double scaleFactor = getSettings().getDouble(PrismSettings.PRISM_ZS_LP_SCALE_FACTOR);
 	protected boolean useRegretMatching = getSettings().getBoolean(PrismSettings.PRISM_CSG_REGRET);
+	protected boolean useLPCache = getSettings().getBoolean(PrismSettings.PRISM_CSG_LPCACHE);
+	// Use hash-based caching: map from 64-bit hash code to cached LP solution
+	protected Map<Long, Double> lpCache;
 
 	// Info about the current coalitions for model checking
 	// (here, there are two, and the first always maximises)
@@ -143,6 +146,14 @@ public class CSGModelChecker extends ProbModelChecker
 	public CSGModelChecker(PrismComponent parent) throws PrismException
 	{
 		super(parent);
+		// Validate that useLPCache and useRegretMatching are not both enabled
+		if (useLPCache && useRegretMatching) {
+			throw new PrismException("Cannot enable both LP caching and regret matching simultaneously");
+		}
+		if (useLPCache) {
+			lpCache = new HashMap<>();
+		}
+
 		utilities = new HashMap<BitSet, ArrayList<Double>>();
 		probabilities = new HashMap<BitSet, ArrayList<Distribution<Double>>>();
 		actions = new ArrayList<ArrayList<String>>();
@@ -2173,6 +2184,34 @@ public class CSGModelChecker extends ProbModelChecker
 	}
 
 	/**
+	 * Compute a 64-bit hash code for the LP problem defined by the matrix game and min flag.
+	 * This uses a custom hash that combines the matrix dimensions, values, and min flag.
+	 * Using 64-bit reduces collision probability compared to 32-bit hashing.
+	 * 
+	 * @param mgame The matrix game
+	 * @param min   Whether we're minimising
+	 * @return 64-bit hash code for this LP problem
+	 */
+	private long computeLPHash(ArrayList<ArrayList<Double>> mgame, boolean min) {
+		long hash = 17L;
+		hash = 31L * hash + mgame.size(); // nrows
+		hash = 31L * hash + (mgame.isEmpty() ? 0 : mgame.get(0).size()); // ncols
+		hash = 31L * hash + (min ? 1L : 0L);
+		
+		// Hash the matrix values
+		for (ArrayList<Double> row : mgame) {
+			for (Double val : row) {
+				// Use Double.hashCode() for proper floating point hashing
+				// Spread the 32-bit hash into 64 bits for better distribution
+				long valHash = (val == null ? 0 : val.hashCode());
+				hash = 31L * hash + valHash;
+			}
+		}
+		
+		return hash;
+	}
+
+	/**
 	 * Solve a matrix game and return its value.
 	 * If requested, store an optimal strategy for the coalition being solved for.
 	 * 
@@ -2195,7 +2234,18 @@ public class CSGModelChecker extends ProbModelChecker
 		if (useRegretMatching) {
 			return val_regret(lp, mgame, strat, rmap, s, rew, min);
 		}
-		return val_lp(lp, mgame, strat, rmap, s, rew, min);
+		if (useLPCache) {
+			long cacheKey = computeLPHash(mgame, min);
+			if (lpCache.containsKey(cacheKey)) {
+				return lpCache.get(cacheKey);
+			}
+
+			double result = val_lp(lp, mgame, strat, rmap, s, rew, min);
+			lpCache.put(cacheKey, result);
+			return result;
+		} else {
+			return val_lp(lp, mgame, strat, rmap, s, rew, min);
+		}
 	}
 
 	public double val_lp(LpSolve lp, ArrayList<ArrayList<Double>> mgame, List<Map<BitSet, Double>> strat, Map<Integer, BitSet> rmap, int s, boolean rew,

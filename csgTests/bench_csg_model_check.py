@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Benchmarking script for CSG model checking.
-Compares MTBDD vs Explicit model checking for a set of property checks.
+Compares model chechking with different flags
 
 Usage similar to bench_csg_model_creation.py
 """
@@ -15,8 +15,14 @@ from statistics import mean, stdev
 from typing import Any, List, Optional
 
 from csgTests.bench_test_types import ModelCheckBenchmarkConfig
-# from csgTests.bench_def_model_check import BENCHMARKS, extra_flags
-from csgTests.bench_def_model_check_regret import BENCHMARKS, extra_flags
+from csgTests.bench_def_model_check import BENCHMARKS, extra_flags
+# from csgTests.bench_def_model_check_regret import BENCHMARKS, extra_flags
+
+comparison_modes: dict[str, str] = {
+    "MTBDD": "-mtbdd",
+    "Exp w Cache": "--lpcache",
+    "Explicit": "",
+}
 
 
 timeout = 600  # seconds (10 minutes)
@@ -25,7 +31,7 @@ timeout = 600  # seconds (10 minutes)
 @dataclass
 class BenchmarkResult:
     name: str
-    mode: str  # MTBDD or Explicit
+    mode: str
     constants: str
     prop_index: int
     results: Optional[List[float]] = None
@@ -83,9 +89,8 @@ def extract_metrics(output: str) -> dict:
 
 
 def run_benchmark(
-    config: ModelCheckBenchmarkConfig, use_mtbdd: bool = True, verbose: bool = False
+    config: ModelCheckBenchmarkConfig, mode: str, mode_flags: str, verbose: bool = False
 ) -> BenchmarkResult:
-    mode = "MTBDD" if use_mtbdd else "Explicit"
     const_str = format_constants(config.constants) or "none"
 
     cmd_parts = [
@@ -95,11 +100,11 @@ def run_benchmark(
         "-prop",
         str(config.prop_index),
     ] + extra_flags
-    
+
     if config.constants:
         cmd_parts.extend(["-const", format_constants(config.constants)])
-    if use_mtbdd:
-        cmd_parts.append("-mtbdd")
+    if mode_flags:
+        cmd_parts.extend(mode_flags.split())
 
     cmd = " ".join(cmd_parts)
 
@@ -170,14 +175,10 @@ def run_benchmark(
 
 
 def print_results_table(results: List[BenchmarkResult]):
-    print("\n" + "=" * 140)
-    print("MODEL CHECK BENCHMARK RESULTS")
-    print("=" * 140)
-
-    header = f"{'Name':<30} {'Mode':<8} {'Prop':<6} {'Constants':<20} {'Results':<15} {'States':<8} {'Trans':<8} {'Precomp(s)':<12} {'Time(s)':<12} {'Runs':<5} {'Error':<10}"
-    print(header)
-    print("-" * 140)
-
+    # Prepare all row data first
+    headers = ["Name", "Mode", "Prop", "Constants", "Results", "States", "Trans", "Precomp(s)", "Time(s)", "Runs", "Error"]
+    
+    rows: List[List[str]] = []
     for r in results:
         results_str = ",".join(f"{v:.9g}" for v in r.results) if r.results else "N/A"
         states_str = str(r.num_states) if r.num_states else "N/A"
@@ -193,11 +194,44 @@ def print_results_table(results: List[BenchmarkResult]):
             else "N/A"
         )
         err = r.error or ""
-
-        row = f"{r.name:<30} {r.mode:<8} {r.prop_index:<6} {r.constants:<20} {results_str:<15} {states_str:<8} {trans_str:<8} {precomp_str:<12} {time_str:<12} {r.runs:<5} {err:<10}"
-        print(row)
-
-    print("=" * 140)
+        
+        rows.append([
+            r.name,
+            r.mode,
+            str(r.prop_index),
+            r.constants,
+            results_str,
+            states_str,
+            trans_str,
+            precomp_str,
+            time_str,
+            str(r.runs),
+            err,
+        ])
+    
+    # Calculate column widths (max of header and all data)
+    col_widths = [len(h) for h in headers]
+    for row in rows:
+        for i, cell in enumerate(row):
+            col_widths[i] = max(col_widths[i], len(cell))
+    
+    # Build format string
+    total_width = sum(col_widths) + len(col_widths) - 1  # columns + spaces between
+    
+    def format_row(values: List[str]) -> str:
+        return " ".join(f"{val:<{col_widths[i]}}" for i, val in enumerate(values))
+    
+    # Print table
+    print("\n" + "=" * total_width)
+    print("MODEL CHECK BENCHMARK RESULTS")
+    print("=" * total_width)
+    print(format_row(headers))
+    print("-" * total_width)
+    
+    for row in rows:
+        print(format_row(row))
+    
+    print("=" * total_width)
 
 
 def parse_args():
@@ -219,14 +253,11 @@ def parse_args():
         help="Number of runs per benchmark for averaging (default: 3)",
     )
     parser.add_argument(
-        "--mtbdd-only",
-        action="store_true",
-        help="Only run MTBDD mode (skip explicit construction)",
-    )
-    parser.add_argument(
-        "--explicit-only",
-        action="store_true",
-        help="Only run explicit construction mode (skip MTBDD)",
+        "-m",
+        "--modes",
+        nargs="+",
+        choices=list(comparison_modes.keys()),
+        help=f"Run only specified modes (choices: {', '.join(comparison_modes.keys())})",
     )
     parser.add_argument(
         "-v",
@@ -280,7 +311,7 @@ def export_csv(results: List[BenchmarkResult], filename: str):
     print(f"\nResults exported to: {filename}")
 
 
-def main():
+def main() -> int:
     args = parse_args()
 
     benchmarks = BENCHMARKS
@@ -297,17 +328,14 @@ def main():
         print("No benchmarks selected!")
         return 1
 
+    # Determine which modes to run
+    selected_modes = args.modes if args.modes else list(comparison_modes.keys())
+
     for bench in benchmarks:
         bench.runs = args.runs
 
     print(f"Running {len(benchmarks)} benchmark(s) with {args.runs} run(s) each")
-    print("Modes: ", end="")
-    if args.mtbdd_only:
-        print("MTBDD only")
-    elif args.explicit_only:
-        print("Explicit only")
-    else:
-        print("MTBDD + Explicit")
+    print(f"Modes: {', '.join(selected_modes)}")
 
     results: List[BenchmarkResult] = []
 
@@ -315,11 +343,9 @@ def main():
         print(f"\n[{i}/{len(benchmarks)}] {bench.name}")
         print("-" * 60)
 
-        if not args.explicit_only:
-            results.append(run_benchmark(bench, use_mtbdd=True, verbose=args.verbose))
-
-        if not args.mtbdd_only:
-            results.append(run_benchmark(bench, use_mtbdd=False, verbose=args.verbose))
+        for mode_name in selected_modes:
+            mode_flags = comparison_modes[mode_name]
+            results.append(run_benchmark(bench, mode=mode_name, mode_flags=mode_flags, verbose=args.verbose))
 
     print_results_table(results)
 
