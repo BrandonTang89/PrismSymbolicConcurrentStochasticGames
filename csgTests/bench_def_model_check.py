@@ -1,7 +1,5 @@
 from csgTests.bench_test_types import ModelCheckBenchmarkConfig
 
-extra_flags: list[str] = []
-
 BENCHMARKS = [
     ModelCheckBenchmarkConfig(
         name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)",

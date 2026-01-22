@@ -15,15 +15,19 @@ from statistics import mean, stdev
 from typing import Any, List, Optional
 
 from csgTests.bench_test_types import ModelCheckBenchmarkConfig
-from csgTests.bench_def_model_check import BENCHMARKS, extra_flags
-# from csgTests.bench_def_model_check_regret import BENCHMARKS, extra_flags
 
-comparison_modes: dict[str, str] = {
+from csgTests.bench_def_model_check_regret import REGRET_BENCHMARKS
+from csgTests.bench_def_model_check import BENCHMARKS
+
+comparison_modes_regret = {
+    "MTBDD w Reg": "-mtbdd --regret",
+    "Explicit w Reg": "--regret",
+}
+comparison_modes = {
     "MTBDD": "-mtbdd",
     "Exp w Cache": "--lpcache",
     "Explicit": "",
 }
-
 
 timeout = 600  # seconds (10 minutes)
 
@@ -99,7 +103,7 @@ def run_benchmark(
         config.props_file,
         "-prop",
         str(config.prop_index),
-    ] + extra_flags
+    ]
 
     if config.constants:
         cmd_parts.extend(["-const", format_constants(config.constants)])
@@ -176,8 +180,20 @@ def run_benchmark(
 
 def print_results_table(results: List[BenchmarkResult]):
     # Prepare all row data first
-    headers = ["Name", "Mode", "Prop", "Constants", "Results", "States", "Trans", "Precomp(s)", "Time(s)", "Runs", "Error"]
-    
+    headers = [
+        "Name",
+        "Mode",
+        "Prop",
+        "Constants",
+        "Results",
+        "States",
+        "Trans",
+        "Precomp(s)",
+        "Time(s)",
+        "Runs",
+        "Error",
+    ]
+
     rows: List[List[str]] = []
     for r in results:
         results_str = ",".join(f"{v:.9g}" for v in r.results) if r.results else "N/A"
@@ -194,43 +210,45 @@ def print_results_table(results: List[BenchmarkResult]):
             else "N/A"
         )
         err = r.error or ""
-        
-        rows.append([
-            r.name,
-            r.mode,
-            str(r.prop_index),
-            r.constants,
-            results_str,
-            states_str,
-            trans_str,
-            precomp_str,
-            time_str,
-            str(r.runs),
-            err,
-        ])
-    
+
+        rows.append(
+            [
+                r.name,
+                r.mode,
+                str(r.prop_index),
+                r.constants,
+                results_str,
+                states_str,
+                trans_str,
+                precomp_str,
+                time_str,
+                str(r.runs),
+                err,
+            ]
+        )
+
     # Calculate column widths (max of header and all data)
     col_widths = [len(h) for h in headers]
     for row in rows:
         for i, cell in enumerate(row):
             col_widths[i] = max(col_widths[i], len(cell))
-    
+
     # Build format string
     total_width = sum(col_widths) + len(col_widths) - 1  # columns + spaces between
-    
+
     def format_row(values: List[str]) -> str:
         return " ".join(f"{val:<{col_widths[i]}}" for i, val in enumerate(values))
-    
+
     # Print table
     print("\n" + "=" * total_width)
     print("MODEL CHECK BENCHMARK RESULTS")
     print("=" * total_width)
     print(format_row(headers))
     print("-" * total_width)
-    
+
     for row in rows:
         print(format_row(row))
-    
+
     print("=" * total_width)
 
 
@@ -256,8 +274,12 @@ def parse_args():
         "-m",
         "--modes",
         nargs="+",
-        choices=list(comparison_modes.keys()),
-        help=f"Run only specified modes (choices: {', '.join(comparison_modes.keys())})",
+        help=f"Run only specified modes (default modes: {', '.join(comparison_modes.keys())}; regret modes: {', '.join(comparison_modes_regret.keys())})",
+    )
+    parser.add_argument(
+        "--regret",
+        action="store_true",
+        help="Use regret benchmarks and comparison modes",
     )
     parser.add_argument(
         "-v",
@@ -314,11 +336,19 @@ def export_csv(results: List[BenchmarkResult], filename: str):
 def main() -> int:
     args = parse_args()
 
-    benchmarks = BENCHMARKS
+    # Select benchmark set and comparison modes based on --regret flag
+    if args.regret:
+        all_benchmarks = REGRET_BENCHMARKS
+        available_modes = comparison_modes_regret
+    else:
+        all_benchmarks = BENCHMARKS
+        available_modes = comparison_modes
+
+    benchmarks = all_benchmarks
     if args.benchmarks:
         benchmarks = [
             b
-            for b in BENCHMARKS
+            for b in all_benchmarks
             if any(
                 filter_str.lower() in b.name.lower() for filter_str in args.benchmarks
             )
@@ -329,7 +359,14 @@ def main() -> int:
         return 1
 
     # Determine which modes to run
-    selected_modes = args.modes if args.modes else list(comparison_modes.keys())
+    selected_modes = args.modes if args.modes else list(available_modes.keys())
+
+    # Validate selected modes
+    invalid_modes = [m for m in selected_modes if m not in available_modes]
+    if invalid_modes:
+        print(f"Invalid modes: {', '.join(invalid_modes)}")
+        print(f"Available modes: {', '.join(available_modes.keys())}")
+        return 1
 
     for bench in benchmarks:
         bench.runs = args.runs
@@ -344,8 +381,12 @@ def main() -> int:
         print("-" * 60)
 
         for mode_name in selected_modes:
-            mode_flags = comparison_modes[mode_name]
-            results.append(run_benchmark(bench, mode=mode_name, mode_flags=mode_flags, verbose=args.verbose))
+            mode_flags = available_modes[mode_name]
+            results.append(
+                run_benchmark(
+                    bench, mode=mode_name, mode_flags=mode_flags, verbose=args.verbose
+                )
+            )
 
     print_results_table(results)
 

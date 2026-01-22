@@ -151,17 +151,12 @@ Symbolic Verification of Concurrent Stochastic Games using...
 }
 
 == Todo
-- hybrid approach theory
-- theory for reward based properties
+- Hybrid approach theory
+- Theory for reward based properties
+- Description of explicit version with Caching
+- Benchmarks for Regret Matching Comparison
+- Memory usage for both model construction and model checking
 
-== Potential To-Dos
-- Strategy synthesis
-- Do checks during module translations
-
-== Running
-```bash
-dos2unix prism/bin/prism && prism/bin/prism prism/tiny_csg.prism prism/tiny_csg.props -prop 4 -mtbdd
-```
 
 = Introduction
 

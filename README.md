@@ -1,52 +1,13 @@
 # PRISM-games
 
-This is PRISM-games, an extension of the PRISM model checker
-for verification and strategy synthesis for stochastic multi-player games.
+This is Brandon's fork of PRISM-Games, extending it with symbolic model checking for CSGs.
 
-
-## Installation
-
-Up-to-date installation instructions can be found here:
-
-http://www.prismmodelchecker.org/games/installation.php
-
-Very abbreviated instructions for installing/running PRISM are as follows:
-
-For Windows binary distributions:
-
- * to install, run `prism-XXX-win64-installer.exe`
- * to run, use Desktop/Start menu shortcuts or double-click `bin\xprism.bat`
-
-For other binary distributions:
-
- * to install, enter the PRISM directory and type `./install.sh`
- * to run, execute `bin/xprism` or `bin/prism`
-
-For source code distributions:
-
- * enter the PRISM directory and type `cd prism` then `make`
- * to check the install, type `make test` or `etc/tests/run.sh`
- * to run, execute `bin/xprism` or `bin/prism`
-
-If you have problems check the manual, especially the section "Common Problems And Questions".
-
-
-## Documentation
-
-Included in this release is a manual for the version of PRISM
-on which PRISM-games is based.
-
-Documentation specifically for PRISM-games can be found here:
-
-  http://www.prismmodelchecker.org/games/
-
-For other PRISM-related information, see the website:
-
-  https://www.prismmodelchecker.org/doc
-
-Information for developers is kept here:
-
-  https://github.com/prismmodelchecker/prism/wiki
+## Build and Test
+Activate the `devenv` environment before building or running.
+- Use `build` to build the project.
+- Use `python3 -m csgTests.bench_csg_model_check -v` to run model checking benchmarks
+- Use `python3 -m csgTests.bench_csg_model_check -v --regret` to run model checking benchmarks with regret matching enabled.
+- Use `python3 -m csgTests.bench_csg_model_creation -v` to run model creation benchmarks.
 
 ## Licensing
 
@@ -118,20 +79,3 @@ We also gratefully acknowledge contributions to the PRISM code-base from
 For more details see:
 
   https://www.prismmodelchecker.org/people.php
-
-
-## Contact
-
-If you have problems or questions regarding PRISM, please use the help forum provided. See:
-
-  https://www.prismmodelchecker.org/support.php
-
-Other comments and feedback about any aspect of PRISM are also very welcome. Please contact:
-
-  Dave Parker  
-  (david.parker@cs.ox.ac.uk)  
-  Department of Computer Science  
-  University of Oxford  
-  Oxford  
-  OX1 3QG
-  UK

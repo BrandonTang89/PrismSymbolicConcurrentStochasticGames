@@ -1,8 +1,7 @@
 from csgTests.bench_test_types import ModelCheckBenchmarkConfig
 
-extra_flags: list[str] = ["--regret"]
 
-BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
+REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
     # ModelCheckBenchmarkConfig(
     #     name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)",
     #     model_file="prism-examples/csgs/jamming/jamming4.prism",
