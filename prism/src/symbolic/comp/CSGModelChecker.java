@@ -775,9 +775,9 @@ public class CSGModelChecker extends NonProbModelChecker
         target = JDD.SwapVariables(target, allDDRowVars, allDDColVars);
 
         // Max (P1) and min (P2)
-        if (!useRegretMatching) {
-            target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
-        }
+        // if (!useRegretMatching) {
+        target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+        // }
         JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
 
         sol = val(sol, trans, min1, min2);
@@ -1163,9 +1163,9 @@ public class CSGModelChecker extends NonProbModelChecker
             JDDNode target = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
 
             // FOR HYBRID: Artifically support all relevant elements
-            if (!useRegretMatching) {
-                target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
-            }
+            // if (!useRegretMatching) {
+            target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+            // }
 
             JDDNode Z = JDD.MatrixMultiply(tr.copy(), target, allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
@@ -1223,18 +1223,26 @@ public class CSGModelChecker extends NonProbModelChecker
         if (!min1 && min2) {
             if (useRegretMatching) {
                 return valMaxMinRegret(Z, tr, c1ActVars, c2ActVars);
+                // return valMinMaxCombined(Z, tr, c1ActVars, c2ActVars);
             } else {
                 return valMinMaxHybrid(Z, tr, c1ActVars, c2ActVars);
             }
         } else {
             if (useRegretMatching) {
                 return valMaxMinRegret(Z, tr, c2ActVars, c1ActVars);
+                // return valMinMaxCombined(Z, tr, c2ActVars, c1ActVars);
             } else {
                 return valMinMaxHybrid(Z, tr, c2ActVars, c1ActVars);
             }
         }
     }
 
+    /** 
+     * Minmax via Symbolic Discounted Regret Matching
+     * 
+     * <br> Generally (much) slower than the hybrid version
+     * <br> [REFS: <i>result</i>; DEREFS: Z]
+     */
     JDDNode valMaxMinRegret(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
         // Function to symbolically solve for the minimax value of
@@ -1411,8 +1419,163 @@ public class CSGModelChecker extends NonProbModelChecker
     }
 
     /**
+     * Combined Min-Max Regret Matching with Hybrid Solver
+     * <br>- Performs a fixed number of regret matching iterations
+     * <br>- Unconverged states are passsed to hybrid solver
+     * <br> 
+     * <br> Doesn't really perform any better than Hybrid by itself
+     * <br> Not used.
+     * <br>[ REFS: <i>result</i>; DEREFS: Z ]
+     */
+    JDDNode valMinMaxCombined(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+    {
+        // Function to symbolically solve for the minimax value of
+        // Z: Act_maxi X Act_mini -> (S -> [0,1])
+
+        if (miniVars.getNumVars() == 0) {
+            // no minimiser, just return max over maximiser
+            JDDNode result = JDD.MaxAbstract(Z.copy(), maxiVars);
+            JDD.Deref(Z);
+            return result;
+        } else if (maxiVars.getNumVars() == 0) {
+            // no maximiser, just return min over minimiser
+            JDDNode result = JDD.MinAbstract(Z.copy(), miniVars);
+            JDD.Deref(Z);
+            return result;
+        }
+
+        // Uses Discounted Regret Matching Algorithm
+        int maxIter = 1000;
+        mainLog.print("Using Regret Matching for " + maxIter + " iterations\n");
+
+        JDDNode tmp = JDD.SumAbstract(tr.copy(), allDDColVars);
+        JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
+        JDDNode avail_mini = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), maxiVars), 0.5);
+        JDD.Deref(tmp);
+
+        JDDNode uniform_maxi = JDD.Apply(JDD.DIVIDE, avail_maxi.copy(), JDD.SumAbstract(avail_maxi.copy(), maxiVars));
+        JDDNode uniform_mini = JDD.Apply(JDD.DIVIDE, avail_mini.copy(), JDD.SumAbstract(avail_mini.copy(), miniVars));
+
+        JDDNode strategy_maxi = uniform_maxi.copy();
+        JDDNode strategy_mini = uniform_mini.copy();
+        JDDNode regret_maxi = JDD.Constant(0);
+        JDDNode regret_mini = JDD.Constant(0);
+
+        JDDNode total_strategy_maxi = JDD.Constant(0);
+        JDDNode total_strategy_mini = JDD.Constant(0);
+
+        int iters = 0;
+        double threshold = 1e-8;
+
+        double alpha = 1.5;
+        double beta = 0.0;
+        double gamma = 2.0;
+
+        while (iters < maxIter) {
+            iters++;
+
+            JDDNode util_maxi = JDD.Times(JDD.MatrixMultiply(Z.copy(), strategy_mini.copy(), miniVars, JDD.CMU), avail_maxi.copy());
+            JDDNode util_mini = JDD.Times(JDD.Constant(-1), JDD.MatrixMultiply(Z.copy(), strategy_maxi.copy(), maxiVars, JDD.CMU), avail_mini.copy());
+
+            JDDNode current_payoff_maxi = JDD.Times(JDD.MatrixMultiply(strategy_maxi.copy(), util_maxi.copy(), maxiVars, JDD.CMU), avail_maxi.copy());
+            JDDNode current_payoff_mini = JDD.Times(JDD.MatrixMultiply(strategy_mini.copy(), util_mini.copy(), miniVars, JDD.CMU), avail_mini.copy());
+
+            JDDNode instant_regret_maxi = JDD.Apply(JDD.MINUS, util_maxi, current_payoff_maxi);
+            JDDNode instant_regret_mini = JDD.Apply(JDD.MINUS, util_mini, current_payoff_mini);
+
+            // Discount the previous cummulative regret
+            double alpha_weight = Math.pow((double) iters, alpha);
+            double beta_weight = Math.pow((double) iters, beta);
+            JDDNode regret_maxi_disc = JDD.ITE(JDD.GreaterThan(regret_maxi.copy(), 0.0),
+                    JDD.Apply(JDD.TIMES, regret_maxi.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
+                    JDD.Apply(JDD.TIMES, regret_maxi.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
+            JDDNode regret_mini_disc = JDD.ITE(JDD.GreaterThan(regret_mini.copy(), 0.0),
+                    JDD.Apply(JDD.TIMES, regret_mini.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
+                    JDD.Apply(JDD.TIMES, regret_mini.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
+            JDD.Deref(regret_maxi);
+            JDD.Deref(regret_mini);
+
+            // Add instant regret
+            regret_maxi = JDD.Apply(JDD.PLUS, regret_maxi_disc, instant_regret_maxi);
+            regret_mini = JDD.Apply(JDD.PLUS, regret_mini_disc, instant_regret_mini);
+
+            // Compute new strategies based on positive part
+            JDDNode positive_regret_maxi = JDD.Max(JDD.Constant(0), regret_maxi.copy());
+            JDDNode positive_regret_mini = JDD.Max(JDD.Constant(0), regret_mini.copy());
+            JDDNode regret_sum_maxi = JDD.SumAbstract(positive_regret_maxi.copy(), maxiVars);
+            JDDNode regret_sum_mini = JDD.SumAbstract(positive_regret_mini.copy(), miniVars);
+
+            JDD.Deref(strategy_maxi);
+            JDD.Deref(strategy_mini);
+            strategy_maxi = JDD.ITE(JDD.GreaterThan(regret_sum_maxi.copy(), 0.0), JDD.Apply(JDD.DIVIDE, positive_regret_maxi.copy(), regret_sum_maxi),
+                    uniform_maxi.copy());
+            strategy_mini = JDD.ITE(JDD.GreaterThan(regret_sum_mini.copy(), 0.0), JDD.Apply(JDD.DIVIDE, positive_regret_mini.copy(), regret_sum_mini),
+                    uniform_mini.copy());
+            JDD.Deref(positive_regret_maxi);
+            JDD.Deref(positive_regret_mini);
+
+            // Update average strategy
+            double new_weight = Math.pow((double) iters / (double) (iters + 1), gamma);
+            total_strategy_maxi = JDD.Plus(JDD.Times(total_strategy_maxi, JDD.Constant(new_weight)), strategy_maxi.copy());
+            total_strategy_mini = JDD.Plus(JDD.Times(total_strategy_mini, JDD.Constant(new_weight)), strategy_mini.copy());
+        }
+
+        // Normalise the total strategies to get averages
+        JDDNode sum_ave_maxi = JDD.SumAbstract(total_strategy_maxi.copy(), maxiVars);
+        JDDNode sum_ave_mini = JDD.SumAbstract(total_strategy_mini.copy(), miniVars);
+        JDDNode ave_strategy_maxi = JDD.Apply(JDD.DIVIDE, total_strategy_maxi.copy(), sum_ave_maxi);
+        JDDNode ave_strategy_mini = JDD.Apply(JDD.DIVIDE, total_strategy_mini.copy(), sum_ave_mini);
+
+        // Check Convergence
+        JDDNode upperBound = JDD.MaxAbstract(JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars); // valid if all entries in Z are >= 0
+        JDDNode mini_ave_util = JDD.MatrixMultiply(Z.copy(), ave_strategy_maxi.copy(), maxiVars, JDD.CMU);
+        JDDNode mini_ave_util_masked = JDD.Plus(JDD.Not(avail_mini.copy()), mini_ave_util);
+        JDDNode lowerBound = JDD.MinAbstract(mini_ave_util_masked.copy(), miniVars);
+
+        JDD.Deref(mini_ave_util_masked);
+
+        JDDNode diff = JDD.Apply(JDD.MINUS, upperBound, lowerBound);
+
+        JDDNode result = JDD.MatrixMultiply(ave_strategy_maxi.copy(), JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars,
+                JDD.CMU);
+
+        JDD.Deref(ave_strategy_maxi);
+        JDD.Deref(ave_strategy_mini);
+
+        boolean done = JDD.FindMax(diff) < threshold;
+        mainLog.println("Done: " + done + " after " + iters + " iterations. Max Diff: " + JDD.FindMax(diff));
+        JDDNode finishedStates = JDD.LessThanEquals(diff, threshold);
+        JDDNode unfinishedZ = JDD.Times(Z, JDD.Not(finishedStates.copy()));
+        JDDNode finishedResult = JDD.Times(result, finishedStates.copy());
+
+        if (!unfinishedZ.equals(JDD.ZERO)) {
+            mainLog.println("Continuing hybrid solve for unfinished states...");
+            JDDNode modifiedTr = JDD.Times(tr.copy(), JDD.Not(finishedStates.copy()));
+            finishedResult = JDD.Plus(finishedResult, valMinMaxHybrid(unfinishedZ, modifiedTr, maxiVars, miniVars));
+            JDD.Deref(modifiedTr);
+        } else {
+            JDD.Deref(unfinishedZ);
+        }
+
+        JDD.Deref(finishedStates);
+        JDD.Deref(avail_maxi);
+        JDD.Deref(avail_mini);
+        JDD.Deref(uniform_maxi);
+        JDD.Deref(uniform_mini);
+        JDD.Deref(regret_maxi);
+        JDD.Deref(regret_mini);
+        JDD.Deref(strategy_maxi);
+        JDD.Deref(strategy_mini);
+        JDD.Deref(total_strategy_maxi);
+        JDD.Deref(total_strategy_mini);
+
+        return finishedResult;
+    }
+
+    /**
      * Hybrid solver: split Z over action variables, solve each state's matrix via LP,
      * and return a vector MTBDD with constant values per state.
+     * <br>[ REFS: <i>result</i>; DEREFS: Z ]
      */
     JDDNode valMinMaxHybrid(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {

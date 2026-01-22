@@ -2024,8 +2024,10 @@ public class CSGModelChecker extends ProbModelChecker
 			throw new PrismException("Strategy generation not supported for regret minimisation");
 		}
 
-		if (min) {
-			// Transform to maximisation problem by tranposing the matrix
+		// I believe the existing code says that the coalition in question owns the column?
+		// Conventionally we solve for row maximiser column minimiser, so we may need to transpose
+		if (!min) {
+			// swap from maximising columns to maximising rows
 			int nrows = mgame.size(); // Number of rows
 			int ncols = mgame.get(0).size(); // Number of columns
 			SimpleMatrix mgame_max = new SimpleMatrix(ncols, nrows);
@@ -2036,7 +2038,7 @@ public class CSGModelChecker extends ProbModelChecker
 			}
 			return val_regret(mgame_max);
 		} else {
-			// Maximisation problem
+			// minimising columns is already maximising rows
 			SimpleMatrix mgame_max = new SimpleMatrix(mgame.size(), mgame.get(0).size());
 			for (int row = 0; row < mgame.size(); row++) {
 				for (int col = 0; col < mgame.get(0).size(); col++) {
@@ -2046,8 +2048,6 @@ public class CSGModelChecker extends ProbModelChecker
 			return val_regret(mgame_max);
 		}
 	}
-
-	// ArrayList<Double>
 
 	public double val_regret(SimpleMatrix mgame)
 	{
