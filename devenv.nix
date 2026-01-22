@@ -5,16 +5,15 @@
   ...
 }:
 {
-  # https://devenv.sh/packages/
   packages = [
     pkgs.jdt-language-server
     pkgs.graphviz
     pkgs.gcc
     pkgs.python3Packages.ruff
     pkgs.pyright
+    pkgs.dos2unix
   ];
 
-  # https://devenv.sh/languages/
   languages = {
     python = {
       enable = true;
@@ -29,6 +28,17 @@
       jdk.package = pkgs.jdk;
     };
   };
-  
-  # See full reference at https://devenv.sh/reference/options/
+
+  scripts = {
+    build.exec = ''
+      make -C prism
+      dos2unix prism/bin/*
+    '';
+    clean-temp.exec = ''
+      rm results.csv
+      rm out.pdf
+      rm prism/out.dot
+      rm prism/out.pdf
+    '';
+  };
 }
