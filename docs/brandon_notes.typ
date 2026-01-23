@@ -660,7 +660,7 @@ We can run the bounded-until value iteration to get $v_0, v_1, v_2, ...$ until w
 
 $ supnorm(v_n, v_(n-1)) < epsilon $
 where
-- supnorm is defined as $supnorm(f, g) = max_(s in S) |f(s) - g(s)|$
+- supnorm is defined as $supnorm(f, g) = max_(s in S) |f(s) - g(s)|$, i.e. the maximum absolute error
 - $epsilon in RR^+$ is a small constant representing the acceptable error
 
 At which point, we can return $v(phi_1 until() phi_2) = v_n + s_1$.
@@ -1023,6 +1023,12 @@ For some bigger testcases, it is possible for either the symbolic or explicit mo
     [rounds=100, K=100], [*0.01*], [*0.80*], [*0.81*], [0.16], [0.90], [1.06],
 )
 
+
+For regret matching:
+- `<<usr1>>R{"time"}min=?[F s1=3]` with minimally sized constants took times out for the symbolic version (> 10 minutes)
+
+- `<<robot1>>Pmax=? [ !"crash" U "goal1" ]` with l = 10
+  - by the 6th value iteration, the number of terminals for Z reaches 11740
 
 = Conclusion
 == Furtherwork

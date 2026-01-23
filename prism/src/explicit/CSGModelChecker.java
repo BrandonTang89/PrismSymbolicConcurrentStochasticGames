@@ -560,7 +560,13 @@ public class CSGModelChecker extends ProbModelChecker
 				}
 			}
 			k++;
-			done = PrismUtils.doublesAreClose(nsol, ntmp, termCritParam, termCrit == TermCrit.RELATIVE);
+			done = PrismUtils.doublesAreClose(nsol, ntmp, termCritParam, termCrit == TermCrit.ABSOLUTE);
+			// double maxDiff = 0.0;
+			// for (i = 0; i < nsol.length; i++) {
+			// 	maxDiff = Math.max(maxDiff, Math.abs(nsol[i] - ntmp[i]));
+			// }
+			// mainLog.println("Max absolute difference: " + maxDiff);
+
 			if (!done && k == maxIters) {
 				throw new PrismException("Could not converge after " + maxIters + " iterations");
 			} else if (k == limit) {
@@ -1117,7 +1123,7 @@ public class CSGModelChecker extends ProbModelChecker
 				}
 			}
 			k++;
-			done = PrismUtils.doublesAreClose(nsol, ntmp, termCritParam, termCrit == TermCrit.RELATIVE);
+			done = PrismUtils.doublesAreClose(nsol, ntmp, termCritParam, termCrit == TermCrit.ABSOLUTE);
 			if (!done && k == maxIters) {
 				throw new PrismException("Could not converge after " + maxIters + " iterations");
 			} else if (k == limit) {
@@ -2035,25 +2041,29 @@ public class CSGModelChecker extends ProbModelChecker
 			throw new PrismException("Strategy generation not supported for regret minimisation");
 		}
 
-		// I believe the existing code says that the coalition in question owns the column?
-		// Conventionally we solve for row maximiser column minimiser, so we may need to transpose
-		if (!min) {
-			// swap from maximising columns to maximising rows
+		if (min) {
 			int nrows = mgame.size(); // Number of rows
 			int ncols = mgame.get(0).size(); // Number of columns
 			SimpleMatrix mgame_max = new SimpleMatrix(ncols, nrows);
 			for (int col = 0; col < ncols; col++) {
 				for (int row = 0; row < nrows; row++) {
-					mgame_max.set(col, row, (double) mgame.get(row).get(col));
+					if (mgame.get(row).get(col) == 0) {
+						mgame_max.set(row, col, 1e-10);
+					} else {
+						mgame_max.set(row, col, (double) mgame.get(row).get(col));
+					}
 				}
 			}
 			return val_regret(mgame_max);
 		} else {
-			// minimising columns is already maximising rows
 			SimpleMatrix mgame_max = new SimpleMatrix(mgame.size(), mgame.get(0).size());
 			for (int row = 0; row < mgame.size(); row++) {
 				for (int col = 0; col < mgame.get(0).size(); col++) {
-					mgame_max.set(row, col, (double) mgame.get(row).get(col));
+					if (mgame.get(row).get(col) == 0) { // for consistency with symbolic regret matching
+						mgame_max.set(row, col, 1e-10);
+					} else {
+						mgame_max.set(row, col, (double) mgame.get(row).get(col));
+					}
 				}
 			}
 			return val_regret(mgame_max);
@@ -2065,8 +2075,8 @@ public class CSGModelChecker extends ProbModelChecker
 		// row is the maximiser, column is the minimiser
 		int nrows = mgame.getNumRows(); // Number of rows
 		int ncols = mgame.getNumCols(); // Number of columns
-		double alpha = 1.5;
-		double beta = 0.5;
+		double alpha = 1.5; // same parameters as symbolic regret matching
+		double beta = 0.0;
 		double gamma = 2.0;
 
 		SimpleMatrix maxi_strat = SimpleMatrix.ones(nrows, 1).scale(1.0 / nrows);
@@ -2083,8 +2093,8 @@ public class CSGModelChecker extends ProbModelChecker
 		SimpleMatrix maxi_avg_strat = maxi_strat.copy();
 		SimpleMatrix mini_avg_strat = mini_strat.copy();
 
-		double maxi_iter = 100000;
-		for (int iter = 1; iter < maxi_iter; iter++) {
+		double maxIters = 100000;
+		for (int iter = 1; iter < maxIters; iter++) {
 			SimpleMatrix utility_maxi = mgame.mult(mini_strat);
 			SimpleMatrix utility_mini = mgame.transpose().mult(maxi_strat).scale(-1.0);
 
@@ -2165,8 +2175,8 @@ public class CSGModelChecker extends ProbModelChecker
 			double threshold = 4e-4;
 
 			if (iter % 1000 == 1) {
-				mainLog.print(".");
-				mainLog.flush();
+				// mainLog.print(".");
+				// mainLog.flush();
 				maxi_avg_strat = maxi_avg.scale(1.0 / maxi_avg.elementSum());
 				mini_avg_strat = mini_avg.scale(1.0 / mini_avg.elementSum());
 
@@ -2179,7 +2189,7 @@ public class CSGModelChecker extends ProbModelChecker
 			}
 		}
 
-		mainLog.println("");
+		// mainLog.println("");
 		return maxi_avg_strat.transpose().mult(mgame).mult(mini_avg_strat).get(0);
 	}
 
@@ -2192,12 +2202,13 @@ public class CSGModelChecker extends ProbModelChecker
 	 * @param min   Whether we're minimising
 	 * @return 64-bit hash code for this LP problem
 	 */
-	private long computeLPHash(ArrayList<ArrayList<Double>> mgame, boolean min) {
+	private long computeLPHash(ArrayList<ArrayList<Double>> mgame, boolean min)
+	{
 		long hash = 17L;
 		hash = 31L * hash + mgame.size(); // nrows
 		hash = 31L * hash + (mgame.isEmpty() ? 0 : mgame.get(0).size()); // ncols
 		hash = 31L * hash + (min ? 1L : 0L);
-		
+
 		// Hash the matrix values
 		for (ArrayList<Double> row : mgame) {
 			for (Double val : row) {
@@ -2207,7 +2218,7 @@ public class CSGModelChecker extends ProbModelChecker
 				hash = 31L * hash + valHash;
 			}
 		}
-		
+
 		return hash;
 	}
 

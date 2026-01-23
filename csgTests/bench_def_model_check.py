@@ -2,6 +2,13 @@ from csgTests.bench_test_types import ModelCheckBenchmarkConfig
 
 BENCHMARKS = [
     ModelCheckBenchmarkConfig(
+        name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (small)",
+        model_file="prism-examples/csgs/jamming/jamming4.prism",
+        props_file="prism-examples/csgs/jamming/jamming.props",
+        prop_index=1,
+        constants={"slots": 10},
+    ),
+    ModelCheckBenchmarkConfig(
         name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)",
         model_file="prism-examples/csgs/jamming/jamming4.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
@@ -22,6 +29,13 @@ BENCHMARKS = [
         prop_index=1,
         constants={"slots": 23},
     ),
+    ModelCheckBenchmarkConfig(  # LP fails to solve
+        name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (large)",
+        model_file="prism-examples/csgs/jamming/jamming6.prism",
+        props_file="prism-examples/csgs/jamming/jamming.props",
+        prop_index=1,
+        constants={"slots": 24},
+    ),
     ModelCheckBenchmarkConfig(
         name='Jamming 6:<<user>> R{"rew"}max=? [ F t=slots+1 ] (small)',
         model_file="prism-examples/csgs/jamming/jamming6.prism",
@@ -41,10 +55,24 @@ BENCHMARKS = [
         model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
         props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
         prop_index=3,
+        constants={"bcmax": 4, "D": 4, "q": 0.8},
+    ),
+    ModelCheckBenchmarkConfig(
+        name="Aloha Backoff 3: <<usr1>>Pmax=?[F (s1=3 & t<=D)] (medium)",
+        model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
+        props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
+        prop_index=3,
         constants={"bcmax": 4, "D": 5, "q": 0.8},
     ),
     ModelCheckBenchmarkConfig(
         name='Aloha Backoff 3: <<usr1>>R{"time"}min=?[F s1=3] (small)',
+        model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
+        props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
+        prop_index=1,
+        constants={"bcmax": 2, "D": 2, "q": 0.8},
+    ),
+    ModelCheckBenchmarkConfig(
+        name='Aloha Backoff 3: <<usr1>>R{"time"}min=?[F s1=3] (medium)',
         model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
         props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
         prop_index=1,

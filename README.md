@@ -9,6 +9,11 @@ Activate the `devenv` environment before building or running.
 - Use `python3 -m csgTests.bench_csg_model_check -v --regret` to run model checking benchmarks with regret matching enabled.
 - Use `python3 -m csgTests.bench_csg_model_creation -v` to run model creation benchmarks.
 
+Added flags:
+- `-mtbdd`: Enable MTBDD-based symbolic model checking for CSGs.
+- `--regret`: Enable regret matching for CSG model checking (works for both symbolic and explicit engines).
+- `--lpcache`: Enable caching of linear programming solutions to speed up CSG model checking, only works with explicit engine without `--regret`.
+
 ## Licensing
 
 PRISM-games is distributed under the GNU General Public License (GPL), version 2.

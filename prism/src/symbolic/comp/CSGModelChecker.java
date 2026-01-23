@@ -455,6 +455,10 @@ public class CSGModelChecker extends NonProbModelChecker
             // Matrix multiply: trans * target; add transition rewards
             sol = JDD.MatrixMultiply(tr.copy(), sol, allDDColVars, JDD.CMU);
             sol = JDD.Apply(JDD.PLUS, sol, trr.copy());
+
+            // Avoid zeros
+            sol = JDD.ITE(JDD.Constant(0.0), JDD.Constant(1e-10), sol);
+
             // Max (P1) and min (P2)
             sol = val(sol, tr, min1, min2);
             // Add state rewards
@@ -776,7 +780,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // Max (P1) and min (P2)
         // if (!useRegretMatching) {
-        target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+        target = JDD.ITE(JDD.Constant(0.0), JDD.Constant(1e-10), target); // Avoid zeros
         // }
         JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
 
@@ -1164,7 +1168,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
             // FOR HYBRID: Artifically support all relevant elements
             // if (!useRegretMatching) {
-            target = JDD.Max(target, JDD.Constant(1e-10)); // Avoid zeros
+            target = JDD.ITE(JDD.Constant(0.0), JDD.Constant(1e-10), target);
             // }
 
             JDDNode Z = JDD.MatrixMultiply(tr.copy(), target, allDDColVars, JDD.CMU);
@@ -1263,6 +1267,7 @@ public class CSGModelChecker extends NonProbModelChecker
         // Uses Discounted Regret Matching Algorithm
 
         mainLog.print("Using Regret Matching: ");
+        mainLog.print("(Z terms: " + JDD.GetNumTerminals(Z) + ")");
 
         JDDNode tmp = JDD.SumAbstract(tr.copy(), allDDColVars);
         JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
