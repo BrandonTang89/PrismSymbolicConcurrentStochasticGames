@@ -37,7 +37,7 @@
 
 // Title Page
 #let author = "1075201"
-#let title = "Symbolic Verification of Concurrent Stochastic Games"
+#let title = "Symbolic Verification for Concurrent Stochastic Games"
 
 #align(center)[
   #block(text(weight: "bold", 1.75em, title))
@@ -121,6 +121,9 @@ Symbolic Verification of Concurrent Stochastic Games using...
 #let det = "det"
 #let reachable = "reachable"
 #let apre = "apre"
+#let nent = $tack.double.not$
+#let rew = "rew"
+#let Sat = "Sat"
 
 #let until(..args) = {
   let k = args.pos().at(0, default: none)
@@ -168,7 +171,6 @@ In this paper, we present a theoretical procedure for transforming a CSG defined
 These theoretical ideas are implemented in the Prism Games tool, with the ADD operations being performed using Java bindings to the Colorado University Decision Diagram (CUDD) library @cuddLibrary, similar to other symbolic model checking algorithms in Prism.
 
 = Preliminaries
-
 == Concurrent Stochastic Games
 We formally define a concurrent stochastic game@automaticVerificationOfConcurrentStochasticSystems as the following 8 tuple:
 $ G = (N, S, overline(S), A, Delta, delta, AP, L) $
@@ -179,17 +181,220 @@ Where
 - $A = (A_1 union {bot}) times ... times (A_n union {bot})$ where
   - $A_p$ is a finite set of actions available to player $p in N$ with $A_i inter A_j = emptyset$ for all $i != j$
   - and $bot$ is an idle action, with $bot in.not A_p$ for any $p in N$
-- $Delta subset.eq S times (union_(i=1)^n A_i)$ is a set defining valid actions, where $a_i$ can be taken (by the relevant player) in state $s$ if and only if $(s, a_i) in Delta$
+- $Delta subset.eq S times union_(i=1)^n A_i)$ is a set defining valid actions, where $a_i$ can be taken (by the relevant player) in state $s$ if and only if $(s, a_i) in Delta$
 - $delta: S times A -> Dist(S)$ is a probabilistic transition function, i.e. $delta(s, arrow(a))(s') in [0, 1]$ represents the probability of transitioning to $s'$ from $s$ when $arrow(a)$ is taken
 - $AP$ is a set of atomic propositions and $L: S -> 2^AP$ is a labelling function for defining properties
 
-A concurrent stochastic game starts from some $s in overline(S)$. Each state, each player $p in N$ will choose some action $a_p$ where $a_p in A_p$ and $(S, a_p) in Delta$. If a player $p$ has no available actions, we say that $p$ is deadlocked, in which case $p$ will perform the idle action $bot$. Note that $p$ cannot take the idle action if $p$ is not deadlocked.
+A concurrent stochastic game starts from some $s in overline(S)$. Each state, each player $p in N$ will choose some action $a_p$ where $a_p in A_p$ and $(S, a_p) in Delta$. If a player $p$ has no available actions, we say that $p$ is stuck, in which case $p$ will perform the idle action, $a_p = bot$. Note that $p$ cannot take the idle action if $p$ is not stuck.
 
 The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the action tuple selected, which will result in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
 
+Players of $N$ decide on what actions to take at each stage of the game based on their strategy. The strategy of player $p$ is defined as $sigma_p: "FPaths"_G -> Dist(A_p)$ where $sigma_p (tau)(a_p)$ gives the probability of player $p$ taking action $a_p$ after observing the finite path $tau$ in the game. A strategy profile is a tuple of strategies, one for each player, i.e. $sigma = (sigma_1, ..., sigma_n)$.
+
+The set of possible strategies for player $p$ is denoted as $Sigma_p$, and the set of possible strategy profiles is $Sigma = Sigma_1 times ... times Sigma_n$.
+
+=== Reward Structures
+We focus on CSGs that are extended with reward structures. A reward structure $r = (r_state^r, r_trans^r)$ is defined by a state reward function and a transition reward function:
+
+$
+  r_state^r : & S -> RR \
+  r_trans^r : & S times A -> RR
+$
+
+Conceptually, $r_state^r (s)$ gives the reward obtained (by a coalition) when the game is in state $s$, while $r_trans^r (s, arrow(a))$ gives the reward obtained when the players select action tuple $arrow(a)$ at state $s$.
+
+While we allow for both positive and negative rewards, they may have to satisfy some restrictions for our model checking algorithms to work.
+
+We can define several reward structures in a CSG and will be discussing model checking on reward structures independently.
+
+== Zero-Sum Properties of Concurrent Stochastic Games
+Properties of CSGs are defined in the reward-extended probabilistic alternating-time temporate Logic (rPATL) @automaticVerificationOfConcurrentStochasticSystems. We will focus on a stripped down subset of rPATL that only supports 2-coalition zero-sum properties.
+
+=== Syntax
+The syntax of rPATL is given by the following grammar:
+$
+  phi := & tru | a | not phi | phi and phi | cl C cr mono(P)_(~q)[psi] | cl C cr mono(R)^r_(~x)[rho] \
+  psi := & next phi | phi until(k) phi | phi until() phi \
+  rho := & mono(I)^(=k) | mono(C)^(<= k) | mono(F) phi
+$
+
+Where
+- $a$ is an atomic proposition
+- $C subset.eq N$ is a coalition of players
+- $~ in {<, <=, >=, >}$
+- $k in NN, q in QQ inter [0, 1], x in QQ$
+
+Also for convenience, we define the "finally" and the "globally" operators for path formulae as syntactic sugar:
+$
+  F phi & := tru until() phi \
+  G phi & := not (F (not phi))
+$
+
+=== Semantics
+The syntax of rPATL distinguishes between state formulae ($phi$), path formulae ($psi$) and reward formulae ($rho$). State formulae are evaluated over states $S$ in the game, while path and reward formulae are evaluated over infinite traces in the game. An infinite trace $tau$ comprises of an infinite alternating sequence of states and action tuples, i.e. $t := s_0, arrow(a)_0, s_1, arrow(a)_1, ...$ which corresponds to the game starting in state $s_0$, then action tuple $arrow(a)_0$ is taken, resulting in a transition to state $s_1$, and so on.
+
+The satisfaction relation $ent$ of states over state formulae $phi$ is defined inductively over the structure of $phi$. The propositional logic fragments $(tru, a, not, and)$ are defined in their usual way.
+
+A state satisfies a formula $cl C cr mono(P)_(~q)[psi]$ if the coalition of players
+C can ensure that the probability of the path formula $psi$ being satisfied is $~q$,
+regardless of the actions of the other players ($N \\ C$) in the game.
+
+A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ can ensure that the expected value of the reward formula $rho$ for reward structure $r$ is $~x$, whatever the other players do.
+
+These can be formalised by first defining the coalition game $G^C$ with respect to a fixed coalition $C$. We have that $G^C = ({C, N\\C}, S, overline(S), (A_C, A_(N\\C)), Delta^C, delta, AP)$. We have
+- $A_D = product_(p in D) (A_i union {bot})$ for $D in {C, N\\C}$
+- $(s, a_d) in Delta^C$ if and only if each $a_i$ in $a_d$ is a valid action by $a_i$ at state $s$, i.e. $(a_i != bot and (s, a_i) in Delta)$ or $(a_i = bot and forall_(a' in A_i) (s, a') in.not Delta)$ for each $a_i in a_d$
+
+We thus have
+$
+  s ent cl C cr mono(P)_(~q)[psi] <=> exists sigma_C in Sigma_C forall sigma_(N\\C) in Sigma_(N\\C) . EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^psi) ~ q \
+  s ent cl C cr mono(R)^r_(~x)[rho] <=> exists sigma_C in Sigma_C forall sigma_(N\\C) in Sigma_(N\\C) . EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^rho) ~ x
+$
+
+where
+$
+  X^psi & = 1 "if" tau ent psi "and" 0 "otherwise" \
+  X^rho & = rew(r, tau)(rho) \
+$
+
+The satisfaction of path formulae $pi ent psi$ and the random variable $rew(r, rho)(tau)$ for a random trace $tau$ are defined inductively on the structure of $psi$ and $rho$ respectively.
+
+A path formulae $phi$ can include the next operator $next phi$, the bounded until operator $phi_1 until(k) phi_2$ and the unbounded until operator $phi_1 until() phi_2$. These have the usual semantics as in Probabilistic Computation Tree Logic (PCTL) @PCTL and thus are satisfied in the typical way.
+
+$
+                tau ent next phi & <=> s_1 ent phi \
+  tau ent (phi_1 until(k) phi_2) & <=> exists_(0<=i<=k) (s_i ent phi_2 and (forall_(0<=j<i)
+                                       space s_j ent phi_1)) \
+   tau ent (phi_1 until() phi_2) & <=> exists_i>=0(s_i ent phi_2 and (forall_(0<=j<i) space s_j ent phi_1)) \
+$
+
+A reward formulae $rho$ can include the instantaneous reward operator $mono(I)^(=k)$, the cumulative reward operator $mono(C)^(<= k)$ and the final reward operator $mono(F) phi$. These are measured on a trace $tau = s_0, arrow(a)_1, s_1, arrow(a)_2, ...$ as follows:
+
+$
+  rew(r, tau)(mono(I)^(=k)) & := r^r_state (s_k) \
+  rew(r, tau) (mono(C)^(<=k)) & := r(tau(. .k)) = sum_(i=1)^k (r^r_state (s_i) + r^r_trans (s_(i-1), arrow(a)_i)) \
+  rew(r, tau) (mono(F) phi) & := cases((tau(. .k)) "where" s_k ent phi "and" forall i < k space (s_i nent phi) &"if" exists k "s.t." s_k ent phi, infinity &"otherwise") \
+$
+
+=== Quantitative Queries
+In addition to the above properties that have a boolean satisfaction relation, we can also consider quantitative queries that ask for the largest/smallest probability/average reward that a coalition can achieve. We will later see that this can be computed as part of the model checking procedure for the above properties.
+
+$
+  cl C cr P_(max=?) [psi](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^psi) \
+  cl C cr R^(r)_(max=?) [rho](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^rho) \
+$
+
+== Model Checking CSG Properties
+Here, we present algorithms for model checking the various zero-sum properties described above. These algorithms typically rely on the process of solving matrix games, which is typically done in an explicit manner using linear programming. We thus define $val(Z)$ to be the minimax value of the matrix game defined by the payoff matrix $Z in QQ^(n times m)$.
+
+As is typical in formal methods, we check properties recursively over the structure of the formula. The base cases $tru, a$ are straightforward, and the propositional logic operators $not, and$ are handled in the usual way.
+
+Derivtion and proof of these algorithms is not the focus of the paper, but rather the mechanical actions of the algorithms. For more information about the theory behind these algorithms can be found in @GabrielPhD.
+
+We consider the model checking of probabilistic properties, followed by reward properties.
+
+=== Probabilistic Properties
+To find states that satisfys $cl C cr mono(P)_(~q)[psi]$, we first find $cl C cr mono(P)_(max=?) [psi]$ for all states, then compare the resulting probabilities with $q$ using $~$. We thus explain how to find $cl C cr mono(P)_(max=?) [psi]$.
+
+For path formulae $psi$, we consider each case separately.
+
+*Next*
+
+This can be done with a single solve of a matrix game:
+
+$ cl C cr P_(max=?)[X phi](s) = val(Z) $
+
+with $Z_(i, j) = sum_(s' in Sat(phi)) delta^C (s, (a_i, b_j) (s'))$ where $a_i$ and $b_j$ range over all possible actions for coalition $C$ and $N\\C$ in state $s$ respectively.
+
+
+*Bounded Until*
+
+We need to use value iteration to recursively solve a series of matrix games for each step of the bounded until.
+
+$
+  cl C cr P_(max=?)[phi_1 until(k) phi_2](s) = cases(1 & "if " s in Sat(phi_2), 0 & "else if " s in.not Sat(phi_1), 0 &"else if" k = 0, val(Z) &"otherwise") \
+  Z_(i, j) = sum_(s' in S) delta^C (s, (a_i, b_j))(s') times cl C cr P_(max=?)[phi_1 until(k-1) phi_2](s')
+$
+
+where $a_i$ and $b_j$ range over all possible actions for coalition $C$ and $N\\C$ in state $s$ respectively.
+
+*Unbounded Until*
+
+An unbounded until can be simulated by a bounded until with a sufficiently large bound. We can thus do the value iteration for bounded until until the values converge within some small epsilon $epsilon > 0$.
+
+Furthermore, we can also use qualitative reachability and safety precomputations to speed up convergence, some of which can be seen in @concurrentOmegaRegularGames. These can be used to find the states such that $cl C cr P_(max=?) [phi_1 until() phi_2](s) = 1$ or $0$ directly, allowing us to only perform value iteration on the remaining states.
+
+These are incorporated into the value iteration as follows:
+
+$
+  cl C cr P_(max=?)[phi_1 until() phi_2](s) = v^s_n \
+  v^s_n = cases(1 & "if " cl C cr P_(max=?)[phi_1 until() phi_2](s) = 1, 0 & "else if " cl C cr P_(max=?)[phi_1 until() phi_2](s) = 0, 0 &"else if" n = 0, val(Z^n) &"otherwise") \
+  Z^n_(i,j) = sum_(s' in S) delta^C (s, (a_i, b_j))(s') times v^(s')_(n-1)
+$
+
+=== Reward Properties
+Similarly to probabilistic properties, to find states that satisfy $cl C cr mono(R)^r_(~x)[rho]$, we first find $cl C cr mono(R)^(r)_(max=?) [rho]$ for all states, then compare the resulting expected rewards with $x$ using $~$. We thus explain how to find $cl C cr mono(R)^(r)_(max=?) [rho]$.
+
+For reward formulae $rho$, we consider each case separately.
+
+*Instantaneous Reward*
+
+We use value iteration to recursively compute the values of $cl C cr mono(R)^(r)_(max=?) [I^(=n)]$ for $0 <= n <= k$
+
+$
+  cl C cr R^(r)_(max=?)[I^(=n)](s) = cases(r(s) & "if" n = 0, val(Z) & "otherwise")\
+  Z_(i,j) = sum_(s' in S) delta^C (s, (a_i, b_j))(s') times cl C cr R^(r)_(max=?)[I^(=(n-1))](s')
+$
+
+*Bounded Cumulative Rewards*
+
+We use value iteration to recursively compute the values of $cl C cr mono(R)^(r)_(max=?) [C^(<= n)]$ for $0 <= n <= k$
+
+$
+  cl C cr R^(r)_(max=?)[C^(<= n)](s) = cases(0 & "if" n = 0, val(Z) & "otherwise") \
+  Z_(i,j) = r^r_trans (s, (a, b)) + r^r_state (s) + sum_(s' in S) (delta^C (s, (a_i, b_j))(s') times cl C cr R^(r)_(max=?)[C^(<= (n-1))](s'))
+$
+
+*Expected Reachability*
+
+We need to use value iteration twice to deal with this. We first start by finding the set of states for which the reward is infinite $S^rho_infinity$. This exactly the the set of states where $cl C cr P_(<1) [F phi]$ as at these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl N\\C cr P_(=1) [F phi]$ which we can use the precomputation algorithm for unbounded until in probabilistic properties to find.
+
+We then select a $gamma > 0$ and construct $r_gamma = (r_state^gamma, r_trans^gamma)$ with
+
+$
+            r_state^gamma (s) = & cases(r^r_state (s) &"if" r^r_state (s) != 0, gamma &"otherwise") \
+  r_trans^gamma (s, arrow(a)) = & cases(r^r_trans (s, arrow(a)) &"if" r^r_trans (s, arrow(a)) != 0, gamma &"otherwise")
+$
+
+And apply value iteration to approximate $cl C cr R^(r_gamma)_(max=?)[F phi]$ via
+
+$
+  cl C cr R^(r_gamma)_(max=?)[F phi] = lim_(n->infinity) v^s_n\
+  v^s_n = cases(
+    0 & "if" s in Sat(phi),
+    infinity & "if" s in S^rho_infinity,
+    0 & "if " n = 0,
+    val(Z) & "otherwise"
+  ) \
+  Z_(i,j) = r^(gamma)_trans (s, (a, b)) + r^(gamma)_state (s) + sum_(s' in S) delta^C (s, (a_i, b_j))(s') times v^(s')_(n-1)
+$
+
+And then we do another value iteration with the original reward structure $r$ but with initial values from the previous iteration to get the final values of $cl C cr R^(r)_(max=?)[F phi]$.
+
+$
+  cl C cr R^(r)_(max=?)[F phi] = lim_(n->infinity) u^s_n\
+  u^s_n = cases(
+    0 & "if" s in Sat(phi),
+    infinity & "if" s in S^rho_infinity,
+    cl C cr R^(r_gamma)_(max=?)[F phi](s) & "if " n = 0,
+    val(Z) & "otherwise"
+  ) \
+  Z_(i,j) = r^r_trans (s, (a, b)) + r^r_state (s) + sum_(s' in S) delta^C (s, (a_i, b_j))(s') times u^(s')_(n-1)
+$
+
 == Algebraic Decision Diagrams
 
-Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams (MTBDDs) are a generalization of Binary Decision Diagrams (BDDs) where the terminal nodes can take values from some algebraic set rather than just {0, 1}. In our case, we will mostly be using ADDs where the terminal nodes take values from [0, 1] representing probabilities.
+Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams (MTBDDs) are a generalization of Binary Decision Diagrams (BDDs) where the terminal nodes can take values from some algebraic set rather than just {0, 1}. In our case, we will mostly be using ADDs where the terminal nodes take values from $RR$, representing probabilities or rewards.
 
 There are standard operations defined over ADDs that generalize the operations defined over BDDs, including
 - $Apply(op, B_1, B_2)$
@@ -212,18 +417,18 @@ We also define the following operator for convenience:
   - Where $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$ and
   - $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$
   - Now $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$.
-  - Note that $cal(D)$ can also a set of functions, e.g. $cal(D) = S -> [0, 1]$
+  - Note that $cal(D)$ doesn't have to be the algebraic set that the ADDs are defined over. Crucially $cal(D)$ can be a set of ADDs/functions, e.g. $cal(D) = S -> RR$ will be used later on.
 
 == Prism-Games
 todo: talk about prism games
 
-= Prism Language for CSGs
+== Prism Language for CSGs
 
-== Terminology
+=== Terminology
 A command is valid with respect to a state if its guard is satisfied by that state. A command is active with respect to a state and action tuple if it is valid with respect to that state and its action(s) are a subset of the action tuple.
 
-== Language for Modelling CSGs
-== Semantics of CSGs in Prism
+=== Language for Modelling CSGs
+=== Semantics of CSGs in Prism
 The syntax of a CSG in prism is as follows
 
 ```
@@ -271,34 +476,6 @@ We generally assume that the primed variables are referred to in a non-cyclic ma
 
 
 
-== rPATL Syntax for Zero Sum Properties
-We focus on a stripped down, basic version of rPATL that doesn't support all features. In particular, our version of rPATL does not support the following features:
-- More than 2 coalitions
-- General-sum properties
-- Multi-objective properties
-- Other variants of reward properties, e.g. $mono(F c)$
-
-=== Syntax
-$
-  phi := & tru | a | not phi | phi and phi | cl C cr mono(P)_(~q)[psi] | cl C cr mono(R)^r_(~x)[rho] \
-  psi := & next phi | phi until(k) phi | phi until() phi \
-  rho := & mono(I)^(=k) | mono(C)^(<= k) | mono(F) phi
-$
-
-Where
-- $a$ is an atomic proposition
-- $C$ is a coalition of players
-- $~ in {<, <=, >=, >}$
-- $k in NN, q in QQ inter [0, 1], x in QQ$
-
-=== Semantics
-A state satisfies a formula $cl C cr mono(P)_(~q)[psi]$ if the coalition of players
-C can ensure that the probability of the path formula $psi$ being satisfied is $~q$,
-regardless of the actions of the other players ($N \\ C$) in the game.
-
-A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ can ensure that the expected value of the reward formula $rho$ for reward structure $r$ is $~x$, whatever the other players do.
-
-todo: explain semantics of each $psi$ and $rho$ formulae
 
 = Symbolic Representation and Construction of CSGs
 === Restrictions
@@ -1037,9 +1214,11 @@ For regret matching:
 
 = Conclusion
 == Furtherwork
-Consider working towards support for general-sum properties and more than 2 coalitions, as described in @correlatedEquilibriaAndFairnessInCSGs.
+We have only considered a limited subset of the full rPATL logic for CSG properties. In particular, we have not considered situations with more than 2 coalitions, general-sum properties, multi-objective properties and some other variants of reward properties, e.g. $mono(F c)$. Existing strategies for some of these ideas have been explored in @correlatedEquilibriaAndFairnessInCSGs but it remains to be seen how well they can be adapted to work symbolically.
 
-Consider more advanced versions of regret matching such as @scalaInvariantRM
+We also have yet to implement strategy synthesis for the computed optimal strategies. These strategies should be fairly easy to represent symbolically but will need to be processed to be output in a human-readable format.
+
+Finally, there is definitely scope for further improving the variations of the model checking algorithms that use (symbolic) regret matching. The field of regret matching is quickly evolving with several new variations such as @scalaInvariantRM coming out in recent years. It would be interesting to see how well these new algorithms can be adapted to work symbolically and how they compare to the current discounted regret matching approach.
 
 
 #pagebreak()
