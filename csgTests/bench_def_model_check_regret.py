@@ -80,13 +80,6 @@ REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
         constants={"q": 0.1, "l": 4},
     ),
     ModelCheckBenchmarkConfig(
-        name='Robot Coordination: <<robot1>>R{"time1"}min=? [ F "goal1" ] (small)',
-        model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
-        props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
-        prop_index=3,
-        constants={"q": 0.1, "l": 1},
-    ),
-    ModelCheckBenchmarkConfig(
         name='Robot Coordination: <<robot1>>R{"time1"}min=? [ F "goal1" ] (medium)',
         model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
         props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",

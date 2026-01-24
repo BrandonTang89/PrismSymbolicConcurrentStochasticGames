@@ -941,62 +941,68 @@ todo: explain hybrid minimax via LP
 == Experimental Results for Model Construction
 For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `N/A` values in the following table.
 
-#table(
-  columns: (26%, 20%, auto, auto, auto, auto),
-  inset: 10pt,
-  align: horizon,
-  table.header(
-    table.cell(rowspan: 2)[*Case Study \ [Parameters]*],
-    table.cell(rowspan: 2)[*Param. Values*],
-    table.cell(rowspan: 2)[*States*],
-    table.cell(rowspan: 2)[*MTBDD \ Nodes*],
-    table.cell(colspan: 2)[*Constr. time(s)*],
-    [*Symbolic*], [*Explicit*],
-  ),
+#page(flipped: true)[
 
-  table.cell(rowspan: 3)[Jamming 4 \ [slots]],
-  [slots=10], [1195], [3697], [*0.06*], [0.85],
-  [slots=25], [5965], [8559], [*0.05*], [2.62],
-  [slots=50], [21915], [17031], [*0.08*], [8.47],
-  table.cell(rowspan: 3)[Aloha Backoff 3 \ [D, bcmax, q]],
-  [bcmax=3, D=5, q=0.8], [51200], [27970], [*0.23*], [1.10],
-  [bcmax=4, D=5, q=0.8], [227243], [41968], [*0.34*], [3.87],
-  [bcmax=6, D=5, q=0.8], [3725898], [63500], [*0.66*], [N/A],
-  table.cell(rowspan: 3)[Power Control 2 \ [emax, fail, powmax]],
-  [powmax=25, emax=25, fail=0.1], [8047], [3950], [*0.05*], [0.36],
-  [powmax=50, emax=50, fail=0.1], [69386], [12642], [*0.13*], [1.36],
-  [powmax=75, emax=75, fail=0.1], [245979], [25417], [*0.34*], [3.73],
-  table.cell(rowspan: 3)[IDS Simple \ [K, rounds]],
-  [rounds=2500, K=2500], [5001], [119], [0.32], [*0.29*],
-  [rounds=5000, K=5000], [10001], [128], [0.83], [*0.41*],
-  [rounds=10000, K=10000], [20001], [137], [2.72], [*0.57*],
-  table.cell(rowspan: 2)[Robot Coordination 2 \ [l, q]],
-  [q=0.1, l=10], [9802], [2149], [*0.04*], [0.81],
-  [q=0.1, l=20], [159202], [2728], [*0.08*], [N/A],
-  table.cell(rowspan: 2)[Public Good \ [einit, emax, f, kmax]],
-  [kmax=5, emax=5, einit=5, f=1], [1005], [13297], [*0.06*], [0.47],
-  [kmax=10, emax=10, einit=10, f=1], [11457], [106657], [*0.24*], [2.07],
-  table.cell(rowspan: 2)[User Centric \ [K, td]],
-  [K=1, td=1], [1409], [0], [N/A], [*0.23*],
-  [K=2, td=2], [7825], [0], [N/A], [*0.54*],
-)
+  #table(
+    columns: (26%, 20%, auto, auto, auto, auto),
+    inset: 10pt,
+    align: horizon,
+    table.header(
+      table.cell(rowspan: 2)[*Case Study \ [Parameters]*],
+      table.cell(rowspan: 2)[*Param. Values*],
+      table.cell(rowspan: 2)[*States*],
+      table.cell(rowspan: 2)[*MTBDD \ Nodes*],
+      table.cell(colspan: 2)[*Constr. time(s)*],
+      [*Symbolic*], [*Explicit*],
+    ),
 
-== Experimental Results for Model Checking
-#table(
-  columns: (25%, 15%, auto, auto, auto, auto, auto, auto),
+    table.cell(rowspan: 3)[Jamming 4 \ [slots]],
+    [slots=10], [1195], [3697], [*0.06*], [0.85],
+    [slots=25], [5965], [8559], [*0.05*], [2.62],
+    [slots=50], [21915], [17031], [*0.08*], [8.47],
+    table.cell(rowspan: 3)[Aloha Backoff 3 \ [D, bcmax, q]],
+    [bcmax=3, D=5, q=0.8], [51200], [27970], [*0.23*], [1.10],
+    [bcmax=4, D=5, q=0.8], [227243], [41968], [*0.34*], [3.87],
+    [bcmax=6, D=5, q=0.8], [3725898], [63500], [*0.66*], [N/A],
+    table.cell(rowspan: 3)[Power Control 2 \ [emax, fail, powmax]],
+    [powmax=25, emax=25, fail=0.1], [8047], [3950], [*0.05*], [0.36],
+    [powmax=50, emax=50, fail=0.1], [69386], [12642], [*0.13*], [1.36],
+    [powmax=75, emax=75, fail=0.1], [245979], [25417], [*0.34*], [3.73],
+    table.cell(rowspan: 3)[IDS Simple \ [K, rounds]],
+    [rounds=2500, K=2500], [5001], [119], [0.32], [*0.29*],
+    [rounds=5000, K=5000], [10001], [128], [0.83], [*0.41*],
+    [rounds=10000, K=10000], [20001], [137], [2.72], [*0.57*],
+    table.cell(rowspan: 2)[Robot Coordination 2 \ [l, q]],
+    [q=0.1, l=10], [9802], [2149], [*0.04*], [0.81],
+    [q=0.1, l=20], [159202], [2728], [*0.08*], [N/A],
+    table.cell(rowspan: 2)[Public Good \ [einit, emax, f, kmax]],
+    [kmax=5, emax=5, einit=5, f=1], [1005], [13297], [*0.06*], [0.47],
+    [kmax=10, emax=10, einit=10, f=1], [11457], [106657], [*0.24*], [2.07],
+    table.cell(rowspan: 2)[User Centric \ [K, td]],
+    [K=1, td=1], [1409], [0], [N/A], [*0.23*],
+    [K=2, td=2], [7825], [0], [N/A], [*0.54*],
+  )
+]
 
-  inset: 10pt,
-  align: horizon,
 
-  table.header(
-    table.cell(rowspan: 3)[*Case Study \ [Property]*],
-    table.cell(rowspan: 3)[*Param. Values*],
-    table.cell(colspan: 6)[*Verification Time*],
-    table.cell(colspan: 3)[*Symbolic*],
-    table.cell(colspan: 3)[*Explicit*],
-    [Qual. (s)], [Quant. (s)], [Total (s)],
-    [Qual. (s)], [Quant. (s)], [Total (s)],
-  ),
+#page(flipped: true)[
+  == Experimental Results for Model Checking
+
+  #table(
+    columns: (25%, 15%, auto, auto, auto, auto, auto, auto),
+
+    inset: 10pt,
+    align: horizon,
+
+    table.header(
+      table.cell(rowspan: 3)[*Case Study \ [Property]*],
+      table.cell(rowspan: 3)[*Param. Values*],
+      table.cell(colspan: 6)[*Verification Time*],
+      table.cell(colspan: 3)[*Symbolic*],
+      table.cell(colspan: 3)[*Explicit*],
+      [Qual. (s)], [Quant. (s)], [Total (s)],
+      [Qual. (s)], [Quant. (s)], [Total (s)],
+    ),
 
     table.cell(rowspan: 1)[Jamming 4 \ `<<user>> Pmax=? [ F sent>=slots/2 ]`],
     [slots=23], [*0.07*], [*1.80*], [*1.87*], [4.22], [2.58], [6.80],
@@ -1014,15 +1020,14 @@ For some bigger testcases, it is possible for either the symbolic or explicit mo
     [q=0.1, l=10], [*0.20*], [5.50], [*5.69*], [4.73], [*1.10*], [5.83],
     table.cell(rowspan: 1)[Robot Coordination \ `<<robot1>>R{"time1"}min=? [ F "goal1" ]`],
     [q=0.1, l=10], [*0.00*], [32.04], [32.04], [0.74], [*5.34*], [*6.08*],
-
     table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"damage"}min=? [F r=rounds ]`],
     [rounds=50, K=50], [*0.00*], [0.60], [0.61], [0.07], [*0.35*], [*0.43*],
     [rounds=100, K=100], [*0.01*], [1.99], [2.00], [0.14], [*0.90*], [*1.05*],
     table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"i_damage"}min=? [ F r=K ]`],
     [rounds=50, K=50], [*0.01*], [*0.25*], [*0.26*], [0.08], [0.34], [0.42],
     [rounds=100, K=100], [*0.01*], [*0.80*], [*0.81*], [0.16], [0.90], [1.06],
-)
-
+  )
+]
 
 For regret matching:
 - `<<usr1>>R{"time"}min=?[F s1=3]` with minimally sized constants took times out for the symbolic version (> 10 minutes)
@@ -1035,6 +1040,7 @@ For regret matching:
 Consider working towards support for general-sum properties and more than 2 coalitions, as described in @correlatedEquilibriaAndFairnessInCSGs.
 
 Consider more advanced versions of regret matching such as @scalaInvariantRM
+
 
 #pagebreak()
 #bibliography("works.bib")
