@@ -528,6 +528,13 @@ $ T: S times product_(i=1)^n Act_i times S' -> [0, 1] $
 
 Where $Act_i$ is the set of BDD variables representing actions for player $i$, with the addition of the idle action $bot$. With the presence of idle actions, we should always be able to find a valid action tuple for any state, even if some players have no available actions.
 
+For each reward structure, we also want to construct ADDs $R^r_i$ that represent the reward functions for each player $i$:
+$ R^r_state:& S -> RR \
+  R^r_trans:& S times product_(i=1)^n Act_i times S' -> RR
+$
+
+We note that the type of $R^r_trans$ is more general than strictly necessary as it allows the transition reward to depend on the next state. However, this is the default representation used in prism-games and we will keep it for consistency.
+
 == ADD Variables
 For our ADD representing the transition of the model, we need to declare the following groups of ADD variables.
 
@@ -632,38 +639,29 @@ Finally, since all modules execute synchronously and the relevant updates are se
 
   Sometimes, it is provable that $Stuck_p$ is false, in which case can optimisation could be to allocate less variables, but by the time this is detected in the code, it is too late to change things. Possible to optimise in the future.])
 
-== ADD Construction of Reward Structures
-There can be several independent reward structures defined in a CSG model. Each reward structure contains a list of reward items, which can be either state rewards or transition rewards.
-
-A state reward item simply has the form:
-$ upsilon_i = gamma : rho_i $
+== ADD Construction of Reward Structures <construct_rewards>
+A state reward item has the form:
+$ upsilon_i = gamma_i : rho_i $
 
 A transition reward item has the form:
 $ iota_i = [alpha_(i,1), alpha_(i,2), ..., alpha_(i,n)] space gamma_i : rho_i $
 
-where $alpha_(i, j)$ are actions, all from different players, $gamma_i$ is a guard, and $rho_i$ is a reward expression (typically a constant).
-
-
-Each reward structure can be translated independently. For each reward structure, we need to construct 2 ADDs:
-- State Reward ADD: $R_state: S -> RR$
-- Transition Rewards ADD: $R_trans: S times product_p Act_p times S' -> RR$
-
-Along a path $s_0 ->_(arrow(a)_0) s_1 ->_(arrow(a)_1) s_2 -> ... ->_(arrow(a)_(n-1)) s_n$, the rewards accumulated are
-
-$
-  R_trans (s_0, arrow(a)_0) + R_state (s_1) + R_trans (s_1, arrow(a)_1) + R_state (s_2) + ... + R_trans (s_(n-1), arrow(a)_(n-1)) + R_state(s_n)
-$
+where $alpha_(i, j)$ are actions, all from different players, $gamma_i$ is a guard, and $rho_i$ is a reward expression.
 
 Similar to the translation of each command, we translate each reward item separately and merge them together.
 
-We construct
+Suppose there are $n$ state reward items and $m$ transition reward items. For each state reward item $upsilon_i$, we construct a ADD to represent the reward for being in specific states as
+$ Upsilon_i & = Gamma_i times Rho_i $
+
+For each transition reward item, we construct a ADD to represent the reward for taking specific transitions as
 $
-     Iota_i & = (T > 0) times (Alpha_i and Gamma_i) times Rho_i = (T > 0) times and.big_(j=0)^n (Alpha_(i, j)) and Gamma_i times
-              Rho_i \
-  Upsilon_i & = Gamma_i times Rho_i
+  Iota_i & = (T > 0) times (Alpha_i and Gamma_i) times Rho_i = (T > 0) times and.big_(j=0)^n (Alpha_(i, j)) and Gamma_i times
+           Rho_i
 $
 
-And set
+Where $T > 0$ is a BDD that represents all the possible transitions in the transition system, ignoring probabilities. $Alpha_(i, j)$ and $Gamma_i$ are constructed similarly as in the command translation. $Rho_i$ is constructed recursively over the structure of the reward expression in a manner identical to existing work done for symbolic model checking of TSGs @symbolicTSGs.
+
+Each all the reward elements each independently contribute to the overall reward as part of a sum, we can combine them together via
 $
   R_state & = sum_(i=1)^n Upsilon_i \
   R_trans & = sum_(i=1)^m Iota_i
@@ -676,12 +674,12 @@ Reachability is used to restrict the set of states we are interested in when onl
 The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
 $ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
 
-_We first get the $T_"01"$ BDD with the $> 0$ operation, the pairs of states BDD we are after is then characterised by pairs of states where there exists a action tuple that leads to a 1_
+Similarly to @construct_rewards, we use $T > 0$ to get a non-probabilistic transition relation that is 1 for every possible transition in the system. We then abstract overall action variables using $max$ to get a deterministic transition relation where $T_det (s, s') = 1$ if and only if there is some action tuple $overline(a)$ such that $T(s, overline(a), s')$ is non-zero, i.e. it is possible to directly go from $s$ to $s'$ somehow.
 
-We then iterate the following until convergence:
+We then use the standard iteration to do reachability in non-probabilistic symbolic model checking:
 $
   U_reachable^0 = & S_"initial" \
-  U_reachable^k = & U_reachable^(k-1) or ("ReplaceVars"(Abstract(+, U_"reachable"^(k-1) times T_det, S), S', S)
+  U_reachable^k = & U_reachable^(k-1) or ("ReplaceVars"(Abstract(max, U_"reachable"^(k-1) times T_det, S), S', S)
 $
 
 We can then restrict $T$ to only containing transitions from reachable states via:
