@@ -1,7 +1,7 @@
 #import "@preview/derive-it:0.1.2": *
 #import "@preview/wordometer:0.1.4": total-words, word-count
 
-#pdf.attach("brandon_notes.typ")
+#pdf.attach("thesis_1075201.typ")
 
 // Implementation Notes
 #let implNotes(x) = [#block(
@@ -43,9 +43,11 @@
   #block(text(weight: "bold", 1.75em, title))
   #box(height: 20%)
 
-  #text(weight: 570, 1.6em, author)
+  #text(weight: 570, 1.6em, [
+    #image("img/Square_CMYK.jpg", height: 6em)
+    #author])
 
-  #box(height: 50%)
+  #box(height: 30%)
   #text(weight: 500, 1.1em, "A dissertation submitted for the degree of \n")
   #text(weight: 500, 1.1em, style: "italic", "Computer Science (Part C)")
 
@@ -84,6 +86,7 @@ Symbolic Verification of Concurrent Stochastic Games using...
 #pagebreak()
 
 // Definitions
+#let bigOP = $op("OP", limits: #true)$
 #let Apre = "Apre"
 #let supnorm = "supnorm"
 #let ent = $tack.double$
@@ -115,7 +118,7 @@ Symbolic Verification of Concurrent Stochastic Games using...
 #let ThereExists = "ThereExists"
 #let Implies = "Implies"
 #let Modules = "Modules"
-#let Deadlock = "Deadlock"
+#let Stuck = "Stuck"
 #let state = "state"
 #let trans = "trans"
 #let det = "det"
@@ -147,7 +150,12 @@ Symbolic Verification of Concurrent Stochastic Games using...
       \
       Chapter #counter(heading).display("1")
       \
-      #it.body]
+      #par(
+        justify: false,
+      )[#text(hyphenate: false)[
+          #it.body]
+      ]
+    ]
   } else {
     it.body
   }
@@ -394,47 +402,41 @@ $
 
 == Algebraic Decision Diagrams
 
-Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams (MTBDDs) are a generalization of Binary Decision Diagrams (BDDs) where the terminal nodes can take values from some algebraic set rather than just {0, 1}. In our case, we will mostly be using ADDs where the terminal nodes take values from $RR$, representing probabilities or rewards.
+Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams (MTBDDs) are a generalization of (reduced ordered) Binary Decision Diagrams (BDDs) @bddSurvey where terminal nodes can take values from any algebraic set rather than being restricted to {0, 1}. In our case, we will mostly be using ADDs where the terminal nodes take values from $RR$. Thus, they will represent functions of the form $f: {0, 1}^n -> RR$.
 
-There are standard operations defined over ADDs that generalize the operations defined over BDDs, including
-- $Apply(op, B_1, B_2)$
-  - returns a ADD that represents the function $f(s) = B_1(s) op B_2(s)$.
-  - Where $op$ is a binary operator over the terminal values of the ADDs.
-  - Note that $x op y$ doesn't have the be in the same domain as $x$ or $y$. This is particularly used where $op in {<, <=, =, !=, >=, >}$.
-  - We often omit the $Apply$ keyword in favour of just writing $B_1 op B_2$.
-- $Abstract(op, B, overline(x))$
-  - where $overline(x) subset.eq vars(B)$ and $op$ is a commutative and associative binary operator over the terminal values of the ADD.
-- $Rename(overline(x) |-> overline(y), B)$
-  - where $|overline(x)| = |overline(y)|$ replaces all occurrences of variables in $overline(x)$ with the corresponding variable in $overline(y)$ in ADD $B$.
-- $Constant(r)$
-  - returns the ADD that represents the constant function $f(s) = r$ for all $s$.
-- $IfThenElse(B_"cond", B_"true", B_"false")$
-  - where $B$ is a BDD representing a boolean function
-  - returns the ADD that represents the function $ f(s) = cases(B_"true" (s) "if" B_"cond" (s) = 1, B_"false" (s) "otherwise") $
+BDDs were popularised by the success of symbolic model checking, where they can be used to compactly represent vectors and matrices. Many common operations such as matrix-vector multiplication or predecessor computations can be performed efficiently using BDDs without having to explicitly enumerate the states of the system. As we are dealing with probabilistic systems, we will be using ADDs instead of BDDs as they can store real values, which are necessary for representing probabilities and rewards.
 
-We also define the following operator for convenience:
-- $MVMult(T, B, overline(x)) = Abstract(+, T times B, overline(x))$
-  - Where $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$ and
-  - $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$
-  - Now $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$.
-  - Note that $cal(D)$ doesn't have to be the algebraic set that the ADDs are defined over. Crucially $cal(D)$ can be a set of ADDs/functions, e.g. $cal(D) = S -> RR$ will be used later on.
+Many standard operations on BDDs have been generalized to ADDs. We summarize the main operations that we will be using below:
+
+$Apply(op, B_1, B_2)$ returns a ADD that represents the function $f(s) = B_1(s) op B_2(s)$. Here, $op$ is a binary operator over the terminal values of the ADDs. Note that $x op y$ doesn't have the be in the same domain as $x$ or $y$. This is particularly used where $op in {<, <=, =, !=, >=, >}$. We often write $Apply(op, B_1, B_2)$ with infix notation: $B_1 op B_2$.
+
+$Abstract(op, B, overline(x))$ returns a ADD that represent the function $f(s) = bigOP_overline(x) B(s)$. E.g. if $op$ is $max$, then $f(s) = max_(overline(x)) B(s)$. Here, $overline(x) subset.eq vars(B)$ and $op$ is a commutative and associative binary operator over the terminal values of the ADD.
+
+$Rename(overline(x) |-> overline(y), B)$ replaces variables in $overline(x)$ with the corresponding variables in $overline(y)$ in ADD $B$ and returns the resulting ADD. Here, $overline(x)$ and $overline(y)$ are of the same length.
+
+$Constant(r)$ creates an ADD that represents the constant function $f(s) = r$ for all $s$.
+
+$IfThenElse(B_"cond", B_"true", B_"false")$ takes a BDD $B_"cond"$ and 2 ADDs $B_"true"$ and $B_"false"$ and returns the ADD that represents the function $ f(s) = cases(B_"true" (s) "if" B_"cond" (s) = 1, B_"false" (s) "otherwise") $
+
+We also define the following operator for convenience: $MVMult(T, B, overline(x)) = Abstract(+, T times B, overline(x))$. Here, $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$, $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$. $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$.
+
+// - Note that $cal(D)$ doesn't have to be the algebraic set that the ADDs are defined over. Crucially $cal(D)$ can be a set of ADDs/functions, e.g. $cal(D) = S -> RR$ will be used later on.
 
 == Prism-Games
-todo: talk about prism games
+Prism-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, and thus the target of our symbolic construction procedure.
 
-== Prism Language for CSGs
+Since there is existing code to lex and parse prism-games CSG models, we will only need to handle the symbolic representation and construction of CSGs from a generated abstract syntax tree (AST) of the model.
 
-=== Terminology
-A command is valid with respect to a state if its guard is satisfied by that state. A command is active with respect to a state and action tuple if it is valid with respect to that state and its action(s) are a subset of the action tuple.
-
-=== Language for Modelling CSGs
-=== Semantics of CSGs in Prism
-The syntax of a CSG in prism is as follows
+=== Prism Language for CSGs
+We target CSG models that can be represented with the following grammar:
 
 ```
-program         := player_decl* module_decl*
-player_decl     := "player" player_id module_id ("," module_id)* "endplayer"
-module_decl     := "module" module_id var_decl* command* "endmodule"
+program         := "csg" decl*
+decl            := const_decl | player_decl | module_decl | reward_decl
+const_decl      := "const" var_type var_name ("=" init_value)? ";"
+player_decl     := "player" player_name mod_name ("," mod_name)* "endplayer"
+module_decl     := "module" mod_name var_decl* command* "endmodule"
+reward_decl     := "rewards" rew_struct_name reward_element* "endrewards"
 
 var_decl        := var_name ":" var_type ("init" init_value)? ";"
 var_type        := "bool" | "[" int_literal ".." int_literal "]"
@@ -446,146 +448,189 @@ outcome         := (prob ":")? update
 guard           := boolean_expr
 update          := (update_element ("&" update_element)*)
 update_element  := var_name "'" "=" expr
+
+reward_element  := state_reward | trans_reward
+state_reward    := guard ":" expr ";"
+trans_reward    := "[" action_list "]" guard ":" expr ";"
 ```
 
-These are subject to the following restrictions:
-- Within a single command, the probabilities of all outcomes must sum to 1
-- The `boolean_expr` must only consist of non-primed variables and can be over any variables
-- The `expr` can consist of both non-prime and prime variables and can be over any variables
-- `update_element`s within an `update` must update different variables, are all primed, and belong to the module that the command is defined in
-- For each state, the valid commands must have actions lists that correspond to disjoint sets of action tuples. I.e. at any state, given an action tuple, there is at most 1 command that is active with respect to that state and action tuple in each module.
+The prism-games CSG model also allows additional syntatic sugar for renaming of variables to easily generate similar modules, type inference of constants, etc. We will not discuss these here as such programs can be rewritten in the above grammar in a straightforward manner. We also do not deal with global variables since it is possible to rewrite models with global variables into one that puts them into a module that is not player controlled.
 
-For player controlled modules
-- Each command must have at least 1 action
-  - The first action must be an action controlled by this player
-  - For any state, consider all the available commands (i.e. those whose guards are satisfied). If there are any commands that have action $a$ as the first action in the action list, then these commands must form a complete partition over the other actions that can be taken by the other players.
-- The actions of a player is the set of all the first actions of each action list in each command of the modules controlled by that player.
+For example, the following is a CSG model of 2 processes trying to transmit over a shared channel:
 
-For non-player controlled modules
-- Multiple actions per command, but all from different players
-- There can only be either 0 or 1 active commands for any given state and action tuple combination. If there are 0 active commands, the module simply remains in the same state.
+```
+// CSG model of medium access control
+// extends model of
+// Brenguier, R.: PRALINE: A tool for computing Nash equilibria in concurrent games.
+// In: Proc. CAV'13. LNCS, vol. 8044, pp. 890-895. Springer (2013)
+// with probability of failure with one or both players transmit
 
+csg
 
-For each step of execution:
-- We only consider valid commands across all modules
-- Each player selects an action is availale in all their modules, i.e. there is a valid command with that action as the first action in the action list
-- With the action tuple selected by all players, it should be unambiguous which command is active in each module
-- All active commands are executed simultaneously, with the outcomes of all commands applying simultaneously to the state
+player p1 mac1 endplayer
+player p2 mac2 endplayer
 
-We generally assume that the primed variables are referred to in a non-cyclic manner but for the purposes of the MTBDD construction this is not necessary.
+const int emax; // energy bound
+const double q1; // probability single user successfully transmits
+const double q2; // probability two users successfully transmit
 
+module channel // used to compute joint probability distribution for transmission failure
 
+	c : bool init false; // is there a collision?
 
+	[t1,w2] true -> q1 : (c'=false) + (1-q1) : (c'=true); // only user 1 transmits
+	[w1,t2] true -> q1 : (c'=false) + (1-q1) : (c'=true); // only user 2 transmits
+	[t1,t2] true -> q2 : (c'=false) + (1-q2) : (c'=true); // both users transmit
+
+endmodule
+
+module mac1 // user 1
+
+	s1 : [0..1] init 0; // has player 1 sent?
+	e1 : [0..emax] init emax; // energy level of player 1
+
+	[w1] true -> (s1'=0); // wait
+	[t1] e1>0 -> (s1'=c'?0:1) & (e1'=e1-1); // transmit
+
+endmodule
+
+// construct second user with renaming
+module mac2 = mac1 [ s1=s2, e1=e2, w1=w2, t1=t2 ] endmodule
+
+// reward structure for player 1
+rewards "r1"
+	s1=1 : 1;
+endrewards
+
+// reward structure for player 2
+rewards "r2"
+	s2=1 : 1;
+endrewards
+```
+In CSG models, modules are either player controlled or non-player controlled. At each time-step, each player chooses an action that is executable in all of their controlled modules. Non-player controlled modules are not controlled and serve to react to player actions. All modules then execute simultaneously, resulting in a probabilistic transition to the next state. Variables are either primed or non-primed, where primed variables represent the next state of the variable after a command is executed.
+
+We say a command is valid with respect to a state if its guard is satisfied by that state. We say a command is active with respect to a state and action tuple (tuple of actions selected by the strategy profile of the players) if it is valid with respect to that state and its action(s) are a subset of the action tuple.
+
+For player controlled modules, each command's `action_list` must have at least 1 action, the first action must be an action controlled by this player. For any state, consider all the available commands (i.e. those whose guards are satisfied). If there are any commands that have action $a$ as the first action in the action list, then these commands must form a complete partition over the other actions that can be taken by the other players. This ensures that at any state, if action $a$ is available for the player, then it is defined what happens regardless of the actions taken by other players.
+
+For non-player controlled modules, each command's action list can contain,multiple actions per command, but all from different players. For the model to to be well defined, there can only be either 0 or 1 active commands for any given state and action tuple combination. If there are 0 active commands, the module simply remains in the same state.
+
+Within a single command, the probabilities of all outcomes must sum to 1. This ensures that the probability distribution over next states is well-defined. The `boolean_expr` must only consist of non-primed variables and can be over any variables, including those from other modules. The `expr` can consist of both non-prime and prime variables and can be over variables from any modules. `update_element`s within an `update` must update different variables, are all primed, and belong to the module that the command is defined in.
+
+Allowing primed variables as part of the `expr` allows commands to have updates that depend on the next state of other variables, which is useful for defining certain types of transitions. In the above example, it ensures both `p1` and `p2` can update their `s` variables in coordination with whether `c` is updated to true or false in the `channel` module. Of course, for the next state to be properly defined, there must not be any cyclic dependencies between primed variables across commands in different modules. This is a powerful feature unique to CSG models in prism-games, as other similar modelling languages such as the PRISM language for MDPs or TSGs do not allow primed variables in updates.
+
+These restrictions ensure that the CSG model is well-defined. For each state, only considering valid commands across all modules, with the action tuple selected by all players, it should be unambiguous which command is active in each module and all the the probability distributions over next states from each module should be well-defined.
 
 = Symbolic Representation and Construction of CSGs
-=== Restrictions
-We assume not to have (non-const) global variables since they don't have any "owner" module that is in-charge of updating them on every step, making the construction more complex. In general global variables are not great for CSGs because it is possible for 2 modules to update the same global variable in one move, and it is ambiguous which update will take precedence.#footnote([Personally I think it is a bug to have this situation but currently prism allows for this])
 
-=== Goal
-We need to construct an ADD $T$ that represents the following function:
-$ delta: product_(i=1)^n Act_i times S times S' -> [0, 1] $
-This should satisfy the following constraints:
-- If a state $s in S$ is not a deadlock state then $sum_(s' in S')(delta(arrow(a), s, s')) = 1$ for all action tuples $arrow(a) in product_(i=1)^n Act_i$
-- For a state $s in S$, if $arrow(a)$ is not a valid action tuple for state $s$ then $delta(arrow(a), s, s') = 0$ for all $s' in S'$
+We are aiming to construct an ADD $T$ that represents the transition function $delta$:
+$ T: S times product_(i=1)^n Act_i times S' -> [0, 1] $
 
-- This also implies that if a state $s in S$ is a deadlock state then $delta(arrow(a), s, s') = 0$ for all action tuples $arrow(a) in product_(i=1)^n Act_i$ and $s' in S'$
+Where $Act_i$ is the set of BDD variables representing actions for player $i$, with the addition of the idle action $bot$. With the presence of idle actions, we should always be able to find a valid action tuple for any state, even if some players have no available actions.
 
-=== ADD Variables
-For our ADD representing the transition of the model, we need to have the following ADD variables:
-- Current state variables
-  - For each int variable, we have $ceil(log_2("range"(x)))$ variables
-  - For each bool variable, we have 1 variable
-- Next state variables
-  - Same as above but with a different prefix (e.g. $x'$ for variable $x$)
-- For each player with $n_p$ actions (including the idle action)
-  - We have $ceil(log_2(n_p))$ variables to represent which action the player is taking
+== ADD Variables
+For our ADD representing the transition of the model, we need to declare the following groups of ADD variables.
 
-=== Construction
+#table(
+  columns: (auto, auto, auto),
+  table.header([*Group*], [*Symbol*], [*Number of Variables*]),
+  [Current state variables],
+  [$S$],
+  [For each `int`: $ceil(log_2("range"(x)))$ variables\
+    For each `bool`: $1$ variable],
+
+  [Next state variables], [$S'$], [Same as above],
+
+  [Action variables],
+  [$Act_p$],
+  [$ceil(log_2(n_p))$ variables \ where $n_p$ is the number of actions for player $p$, including the idle action],
+)
+
+Variable ordering is important for ADDs to be efficient. The variable ordering for current and next state variables is well studied and implemented for symbolic model checking of MDPs and TSGs in prism @DaveThesis and we will continue using the existing variable ordering heuristics for these variables.
+
+For action variables, we can decide whether to order them before, interleaved with, or after the state variables. However, to make the hybrid solver in @hybridVal work, we will need to order all action variables after all state variables.
+
+== Construction of Transition Relation
 To construct the transition ADD, we will translate each command in each module separately, then compose them together to form ADDs for each module, then finally compose the module ADDs together to form the full transition ADD.
 
-For the command $i$th command of module $M$,
+We first focus on translating a single CSG command. In general, the command $i$th command of module $M$ can be represented as
 $
   kappa_i^M := [alpha^M_(i,1), alpha^M_(i,2), ..., alpha^M_(i,n)]" " gamma^M_i -> lambda^M_(i,1): mu^M_(i,1) + ... + lambda^M_(i,m): mu^M_(i,m)
 $
 
-
 We drop the $M$ superscript when only talking about a single module.
 
-We observe that $mu_(i, j)$ is just some relation over the old and new state variables. We thus simply construct an regular BDD $Mu_(i,j)$ such that $Mu_(i,j) (s_old, s_new) = 1$ iff $Mu_i (s_old, s_new)$ holds. Note that we potentially need to modify $mu_(i,j)$ from what is seen in the program to include some terms of the form $v' = v$ for all variables $v$ that are not changed by the command, otherwise there will be additional degrees of freedom that allow unintended transitions.
+Here, $mu_(i, j)$ corresponds to an `update_element` in the grammar. We observe that $mu_(i, j)$ is a relation over the old and new state variables. We construct an regular BDD $Mu_(i,j)$ such that $Mu_(i,j) (s_old, s_new) = 1$ iff $Mu_i (s_old, s_new)$ holds.
 
-We also construct a BDD $Alpha$ such that
+To do so, we construct ADDs $L_(i, j): S times S' -> ZZ$ and $R_(i, j): S times S' -> ZZ$ that represent the left-hand side and right-hand side of the update respectively. These are constructed recursively over their relatively expressions, with the recursive cases being identical to that used in symbolic model checking of other models in Prism @DaveThesis. The elegant change that permits us to use primed variables in the updates is that we allow for base cases where the variable is primed, and just return a BDD $f$ where $f(s, s')$ is the value of the primed variable in state $s'$. We can then set $Mu_(i,j) = Apply(=, L_(i, j), R_(i, j))$.
+
+From this, we can also see that it would be easy to further generalise the grammar of the CSG modelling language later on to allow for more complex expressions in the updates, such as $L < R$ where both $L$ and $R$ can range over both primed and non-primed variables.
+
+We also potentially need to modify $mu_(i,j)$ from what is seen in the CSG model's description to include constant updates of the form $v' = v$ for all variables $v$ that are owned by the module but not changed by the command.Otherwise there will be additional degrees of freedom that allow unintended transitions in the overall transition ADD. We can handle these unchanged variables on each command since in each module, only 1 command will be the active command for any state and action tuple, and furthermore, variables can only be modified by the module that owns them.
+
+We then construct a BDD $Alpha$ to encode the action list, such that
 $ Alpha_i (a_1, ..., a_n) = cases(1 "if" a_j = alpha_j forall j " " in [1..n], 0 " otherwise") $
 
-And a BDD $Gamma_i$ such that $Gamma_i (s_old) = 1$ iff $gamma_i (s_old)$ holds.
+We do so by creating BDDs $a_j : Act_j -> BB$ that represent whether action $a_i$ is selected for player $i$. We then set $Alpha_i = and.big_(j in [1..n]) a_j$. This means that action variables for players with non of their actions mentioned in the action list doesn't affect the validity of the command, which is the intended semantics.
 
-We then construct a MTBDD for the whole command as
+We construct BDD $Gamma_i$ to encode the guard, such that $Gamma_i (s_old) = 1$ iff $gamma_i (s_old)$ holds. This is done by recursing over the structure of the guard, and is the same as what is done in symbolic model checking of MDPs and TSGs.
+
+We then combine these together for the whole command as
 $ Kappa_i = (Alpha_i and Gamma_i) times (lambda_(i, 1) times Mu_(i,1) + ... + lambda_(i,m) times Mu_(i,m)) $
 
-We then combine the effects of MTBDDs within the same module by adding them together since they happen in mutual exclusion, $Theta^M = Kappa^M_1 + ... + Kappa^M_1$. This is valid as all $Alpha_i and Gamma_i$ are disjoint.
+where $lambda(i, m) times Mu_(i,m)$ refers to $Apply(times, Constant(lambda_(i, m), Mu_(i, m)))$.
 
-For non-player modules $M$, we need to additionally create an MTBDD repesenting the identity transition for the case where no command is active, this will be
+To translate whole modules, we combine the effects of ADDs within the same module on the module's state by adding them together, $Theta^M = Kappa^M_1 + ... + Kappa^M_1$. This is valid as all $Alpha_i and Gamma_i$ are disjoint and so only 1 command can be active for any state and action tuple.
+
+For non-player modules $M$, we need to additionally create an ADD representing the identity transition for the case where no command is active, this will be
 $
   Kappa^M_id = not ((Alpha^M_1 and Gamma^M_1) or ... or (Alpha^M_k and Gamma^M_k)) times Mu^M_id = not Zeta_"active"^M times Mu^M_id
 $
 where $Mu^M_id$ is the identity relation over the state variables of module $M$ and $Zeta_"active"^M$ is the BDD representing whether any command in module $M$ is active with respect to the current state and action tuple.
 
+We can then combine all the ADDs for non-player modules together by multiplying them together, adding the idle transition, since they happen synchronously.
+$ T_"non-player" = product_(forall P, M in.not Modules_p) (Theta^M + Kappa_id^M) $
 
+For player modules, we cannot merely add an transition that happens if no command is active in the module. We need to add an idle transition for the idle action. However, the condition for the idle action being available is the disjunction of each module having no available actions. Since we will be multiplying the modules' ADDs together, we have no means of constructing this idle transition indirectly from the combination of the ADDs.
 
-We combine the MTBDDs from different modules for each player together by multiplying them together since they happen synchronously. For non-player modules, this is just
-$ T_"non-player" = product_(forall P, M in.not Modules_p) Theta^M $
+#extra([
+  Suppose that we did try to introduce module level idle transitions. Suppose we have module $M_1$ with available action $A$ and module $M_2$ with available action $B$. We will have an overall idle transition with guard$(not A) and (not B)$ which is not the same as $(not A) or (not B)$.
+])
 
-For player controlled modules, there is one additional detail we need to take care of, which is the idle action. This needs to be handled specially since the idle action can only be taken when the player has no available actions. We cannot determine just by inspecting a specific module that a player has no possible actions since the other modules controlled by the player will affect this.
+This means that for each player $p$ and action $a$ of $p$, we should export from each module $M$, a BDD $"Available"_(p, a)^M$ that represents whether action $a$ is available in module $M$. An action $a$ is available in module $M$ if there exists at least 1 command $i$ such that $alpha^M_(i, 1) and gamma^M_i$ is satisfied by the current state. Furthermore, we also need to export the identity transition $Mu^M_id$ for each module $M$ controlled by player $p$.
 
-Thus for each player, we should keep track of
-- The product of the identity transitions for all their player controlled modules: $product_(M in Modules_p) Mu^M_id$
-- For each action
-  - A BDD that represents whether the action is available in each module: $"Available"_(p, a)^M$
-
-These can be used to determine when a player has no available moves, i.e. when all actions are not permitted, where an action is not permitted if it is not available in at least 1 module. We can thus define a deadlock BDD for player $p$ as
-
+We can then join these separately to form the identity update for all the player's modules:  $product_(M in Modules_p) Mu^M_id$, as well as the condition for the idle action being available:
 $
-  Deadlock_p & = product_(a in Act_p) Deadlock_(p, a) = product_(a in Act_p) not product_(M in Modules_p) "Available"_(p, a)^(M)
+  Stuck_p & = product_(a in Act_p) Stuck_(p, a) = product_(a in Act_p) not product_(M in Modules_p) "Available"_(p, a)^(M)
 $
 
-We include the idle action for player $p$'s modules by defining the MTBDD for player $p$ as
-$ T_p = (Deadlock_p times Act_"idle" times product_(M in Modules_p) Mu^M_id) + product_(M in Modules_p) Theta^M $
+We then combine this together with the rest of the module transitions for player $p$ via
+$ T_p = (Stuck_p times a_"idle" times product_(M in Modules_p) Mu^M_id) + product_(M in Modules_p) Theta^M $
 
-
-We can then combine the effects of all the player and non-player modules to get the overall transition relation MTBDD as
+The overall transition relation is then given by
 $ T = T_"non-player" times product_p T_p $
 
+== Proof of Correctness
+The algorithm above is correct by construction.
 
-==== Proof of Correctness
-First we show that any state $s$ and action tuple $arrow(a)$ that is not valid results in no transitions.
+$Alpha_i^M$ is a BDD that returns true if and only if the action tuple $overline(a)$ is compatible with the action list of command $kappa_i^M$. $Gamma_i^M$ is a BDD that returns true if and only if the guard of command $kappa_i^M$ is satisfied by state $s$. $Mu_(i, j)^M$ is a BDD that returns true if and only if the update element $mu_(i, j)^M$ holds between states $s$ and $s'$.
 
-Consider some state $s$ with action tuple $arrow(a)$ that is not a valid action tuple for state $s$. Observe that this means there is some action $a in arrow(a)$ belonging to player $p$ that is not able to be used. For this to be the case, it means that $a$ is not a valid action in (at least) one module $M$ controlled by $p$.
+Thus, $Kappa_i^M$ is an ADD such that $Kappa_i^M (s, overline(a), s')$ gives the probability that we transition $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that $M$ only contains the single command $kappa_i^M$ and that all variables from other modules can take arbitary values. If $s$ doesn't satisfy the guard, or $overline(a)$ doesn't satisfy the action list, then this probability will correctly be 0 for every $s'$. On the otherhand, if $s$ satisfies the guard and $overline(a)$ satisfies the action list, then for every $s'$ that respects some update(s) of $kappa_i^M$, the probability will be the sum of the relevant $lambda_(i, j)^M$ of the update(s) that results in $s'$ for the variables of module $M$.
 
-This means that $arrow(a), s$ never satisfy $Alpha_i and Gamma_i$ for any command $i$ in module $M$, so $Kappa_i (arrow(a), s, s') = 0$ for all $s'$. We then have that $Theta^M (arrow(a), s, s') = sum_(i) Kappa_i (arrow(a), s, s') = 0$ for all $s'$. And the whole transition relation MTBDD is the product of all module MTBDDs, so $T(arrow(a), s, s') = 0$ for all $s'$.
+$Theta^M$ is then an ADD such that $Theta^M (s, overline(a), s')$ gives the probability that we transition $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that $M$ contains all its commands, all variables from other modules can take arbitary values and there are no idle transitions for module $M$. This comes from the fact that for every $(s, overline(a), s')$, $Theta^M (s, overline(a), s') = Kappa_i^M (s, overline(a), s')$ for the unique command $kappa_i^M$ that is active for $(s, overline(a))$, and 0 if no command is active.
 
-Then we show that for any state $s$ and valid action tuple $arrow(a)$, $T(arrow(a), s, s')$ correctly represents the probability of transitioning from $s$ to $s'$ when action tuple $arrow(a)$ is taken.
+For non-player modules, $Theta^M + Kappa_id^M$ is such that $(Theta^M + Kappa_id^M) (s, overline(a), s')$ gives the probability that we transition $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that $M$ contains all its commands, all variables from other modules can take arbitary values and idle transitions are allowed. The only difference from $Theta^M$ is that if no command is active for $(s, overline(a))$, then we transition to $s'$ with probability 1 if $s = s'$, and 0 otherwise, which is the intended semantics.
 
-Consider some state $s$ and valid action tuple $arrow(a)$. For each module $M$, there is exactly 1 command $i$ such that $Alpha_i and Gamma_i$ is satisfied by $arrow(a), s$. This means that for module $M$, $Theta^M (arrow(a), s, s') = Kappa_i (arrow(a), s, s')$ for that specific command $i$.
+For player modules, $product_(M in Modules_p) Theta^M$ gives the probability that we transition $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that all modules of player $p$ contain all their commands, all variables from modules not owned by $p$ can take arbitary values and no idle transitions are allowed by player $p$. This is because the relevant update that is selected by each module that respects the transition $(s, overline(a), s')$ is done independently, and so we can multiply the probabilities together. For states $s$ where no valid action can be taken, $(product_(M in Modules_p) Theta^M)(s, overline(a), s') = 0$ for each $overline(a)$ and $s'$, allowing us to add on idle transitions.
 
-Now all the modules execute simultaneously with the selection of which update element being selected by the active command in each module being independent.
+$T_p$ then includes in the idle transition for player $p$. $T_p (s, overline(a), s')$ with $a_p = bot$ has a value of 1 if and only if $s$ and $s'$ agree on the values within modules owned by $p$ and $p$ is stuck. Apart from where $a_p = bot$, it has the same behaviour as $product_(M in Modules_p) Theta^M$ thus this only modifies the transition probabilities on the idle action of player $p$ and only correctly so.
 
-Suppose that $s'$ is the state#footnote[Theoretically it is possible to express transitions that are non-deterministic, but this doesn't happen as long as the primed variables used on the RHS of expressions are not cyclic.] from update elements $lambda_(i_M, j_M): mu_(i_M, j_M)$ for each module $M$, i.e. $product_M (mu_(i_M, j_m))(s, s') = 1$
-
-then then the probability of getting to state $s'$ will be $product_M (lambda_(i_M))$ which is exactly $T(arrow(a), s, s')$.
-
-The idle action construction is direct and thus satisfies its requirement by construction. Clearly the player can only take the idle action if and only if it has no other actions available. The effect of taking the idle action only affects the modules of the player's module and results in the identity transition for those modules, which is exactly what we want.
+Finally, since all modules execute synchronously and the relevant updates are selected independently of each other, the overall transition ADD $T$ correctly gives the probability of transitioning from $s$ to $s'$ when action tuple $overline(a)$ is taken, accounting for idle actions from both players and of non-player modules.
 
 #implNotes([
-  - For `allocateDDVars()`, we just allocate all the binary variables for all the actions of all the players at once. The state variables are all the same as for a DTMC.
-    - We don't worry about BDD variable ordering for now
-
   For CSGs, no notion of process algebra to change how the modules are composed, so we don't need to worry about that.
 
-  Sometimes, it is provable that $Deadlock_p$ is false, in which case can optimisation could be to allocate less variables, but by the time this is detected in the code, it is too late to change things. Possible to optimise in the future.])
-
-
-=== Deadlock Detection and Fixing
-Doesn't need any deadlock detection because the idle actions ensure there is always 1 valid action per player, so there is always 1 valid action tuple.
-
+  Sometimes, it is provable that $Stuck_p$ is false, in which case can optimisation could be to allocate less variables, but by the time this is detected in the code, it is too late to change things. Possible to optimise in the future.])
 
 == ADD Construction of Reward Structures
 There can be several independent reward structures defined in a CSG model. Each reward structure contains a list of reward items, which can be either state rewards or transition rewards.
@@ -1109,7 +1154,7 @@ In addition to getting the value of the game, we may also want to get the strate
 
 _This strategy should also be the strategies of the players in the relevant property that is being checked._
 
-= Hybrid Minimax via Linear programming
+= Hybrid Minimax via Linear programming <hybridVal>
 todo: explain hybrid minimax via LP
 
 
