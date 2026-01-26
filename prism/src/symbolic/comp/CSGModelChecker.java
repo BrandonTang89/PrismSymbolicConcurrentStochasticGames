@@ -1600,13 +1600,14 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // == Gather Top of Action Subgraph Nodes
         HashSet<Integer> actVariableIndices = new HashSet<>();
+        HashSet<JDDNode> visited = new HashSet<>();
         JDDVars actVars = model.getAllActDDVars();
         for (int v = 0; v < actVars.n(); v++) {
             actVariableIndices.add(actVars.getVar(v).getIndex());
         }
 
         Map<JDDNode, Double> vals = new HashMap<>(); // map from top of action subgraphs to computed values
-        gatherNodesRec(Z, vals, actVariableIndices);
+        gatherNodesRec(Z, vals, visited, actVariableIndices);
 
         // == For each action subgraph, build matrix game and solve it
         // Determine the actions for each player
@@ -1774,24 +1775,21 @@ public class CSGModelChecker extends NonProbModelChecker
         return mgame;
     }
 
-    private void gatherNodesRec(JDDNode node, Map<JDDNode, Double> vals, HashSet<Integer> actVariableIndices)
+    private void gatherNodesRec(JDDNode node, Map<JDDNode, Double> vals, HashSet<JDDNode> visited, HashSet<Integer> actVariableIndices)
     {
-        if (node.isConstant()) {
+        if (node.isConstant() || visited.contains(node)) {
             return;
         }
-        if (vals.containsKey(node)) {
-            return;
-        }
+        visited.add(node);
 
         int variable = node.getIndex();
         if (actVariableIndices.contains(variable)) {
             // Top of action subgraph
             vals.put(node, null); // value to be filled later
-            return;
+        } else {
+            gatherNodesRec(node.getThen(), vals, visited, actVariableIndices);
+            gatherNodesRec(node.getElse(), vals, visited, actVariableIndices);
         }
-
-        gatherNodesRec(node.getThen(), vals, actVariableIndices);
-        gatherNodesRec(node.getElse(), vals, actVariableIndices);
     }
 
     private double solveMatrixGame(ArrayList<ArrayList<Double>> mgame) throws PrismException

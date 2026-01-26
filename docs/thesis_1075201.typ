@@ -128,6 +128,7 @@ Symbolic Verification of Concurrent Stochastic Games using...
 #let nent = $tack.double.not$
 #let rew = "rew"
 #let Sat = "Sat"
+#let ADDVars = "ADDVars"
 
 #let until(..args) = {
   let k = args.pos().at(0, default: none)
@@ -886,7 +887,17 @@ As in @modelCheckingCSGs, to deal with $R^r_(min\/max=?)$ and $P_(min\/max=?)$ w
 We first define the action set for the coalitions as
 $ Act_C & := union.big_(i in C) Act_i, space Act_(N \\ C) & := union.big_(i in N \\ C) Act_i $
 
-We can then define the operation $Val: (S -> Act_C -> Act_(N\\C) -> RR) -> (S -> RR)$ such that, $val(Z)(s)$ is the minimax value of the matrix game defined by $Z(s)$. Note that this generalises the $val$ operation used in @modelCheckingCSGs to solve multiple matrix games each indexed by states, all at once. We describe a purely symbolic algorithm to compute $Val$ in @symbolicRegretMatching and an efficient hybrid algorithm in @hybridVal.
+We can then define the operation
+
+$
+  Val: & (S -> Act_C -> Act_(N\\C) -> RR) \
+       & times (S times Act_C times Act_(N\\C) times S' -> {0, 1}) \
+       & times ADDVars times ADDVars -> (S -> RR)
+$
+
+such that, $Val (Z, T, Act_C, Act_(N\\C))(s)$ is the minimax value of the matrix game defined by $Z(s)$. We need to include the transition $T$ as it is required is required to differentiate between payoff values of zero and impossible pairs of actions. We include $Act_C$ and $Act_(N\\C)$ to specify which variables are part of the maximising and minimising players respectively.
+
+Note that this generalises the $val$ operation used in @modelCheckingCSGs to solve multiple matrix games each indexed by states, all at once. We describe a purely symbolic algorithm to compute $Val$ in @symbolicRegretMatching and an efficient hybrid algorithm in @hybridVal.
 
 == Maximum/Minimum Probabilistic Reachability <symbolicMaximumProbabilisticReachability>
 As $V(cl C cr P_(min=?) (psi)) = V(cl N \\ C cr P_(max=?) (psi))$, we only need to describe how to compute $V(cl C cr P_(max=?) (psi))$.
@@ -896,14 +907,14 @@ Like in the explicit version, to compute $V(cl C cr P_max (psi))$, we consider t
 === Next
 If $psi = next phi$, we compute
 
-$ V(cl C cr P_max (next phi)) = Val(MVMult(T, Rename(S |-> S', V(phi)), S'), Act_C, Act_(N \\ C)) $
+$ V(cl C cr P_max (next phi)) = Val(MVMult(T, Rename(S |-> S', V(phi)), S'), T, Act_C, Act_(N \\ C)) $
 
 === Bounded Until
 If $psi = phi_1 until(k) phi_2$, we compute $V_n = V(cl C cr P_max (phi_1 until(n) phi_2))$ for all $n in [0..k]$ via:
 
 $
         V_0 = & V(phi_2) \
-        V_n = & IfThenElse(V(phi_2), Constant(1), Val(Z, Act_C, Act_(N \\ C))) \
+        V_n = & IfThenElse(V(phi_2), Constant(1), Val(Z, T, Act_C, Act_(N \\ C))) \
   "where" Z = & MVMult(T times (not V(phi_1) and not V(phi_2)), Rename(S |-> S', V_(n-1)), S')
 $
 === Until
@@ -1031,12 +1042,13 @@ After doing pre-computation, we will have 3 BDDs $V_(max=0), V_(max=1), V_?$ tha
 
 We can then use the bounded-until value iteration algorithm to get $V_0, V_1, V_2, ...$ until we find that the values of $V_n: S -> [0, 1]$ converge.
 
-While doing so, we restrict $Z$ to matrix games for states in $V_?$ to reduce the computational load.
+While doing so, we restrict $Z$ and $T_?$ to matrix games for states in $V_?$ to reduce the computational load.
 
 $
           V_0 = & V_(max=1) \
-          V_n = & IfThenElse(V_(max=1), Constant(1), Val(Z_?, Act_C, Act_(N \\ C))) \
-  "where" Z_? = & MVMult(T times V_?, Rename(S |-> S', V_(n-1)), S')
+          V_n = & IfThenElse(V_(max=1), Constant(1), Val(Z_?, T_?, Act_C, Act_(N \\ C))) \
+  "where" T_? = & T times V_? \
+          Z_? = & MVMult(T_?, Rename(S |-> S', V_(n-1)), S')
 $
 
 We test for convergence
@@ -1056,13 +1068,15 @@ Since each of the reward based operators are checked only with reference to a si
 We again reuse the $Val$ operator from @symbolicMaximumProbabilisticReachability to solve the matrix games that arise.
 
 === Instantaneous Reward
-To compute $V(cl C cr R_(max=?) [I^(=n)])$, we do:
+To compute $V(cl C cr R_(max=?) [I^(=n)])$, we do
 
 $
         V_0 = & R_state \
-        V_n = & Val(Z, Act_C, Act_(N \\ C)) \
+        V_n = & Val(Z, T, Act_C, Act_(N \\ C)) \
   "where" Z = & MVMult(T, Rename(S |-> S', V_(n-1)), S')
 $
+
+and return $V(cl C cr R_(max=?) [I^(=n)]) = V_n$.
 
 === Bounded Cumulative Rewards
 
@@ -1070,9 +1084,11 @@ To compute $V(cl C cr R_(max=?) [C^(=n)])$, we do:
 
 $
         V_0 = & Constant(0) \
-        V_n = & Val(Z, Act_C, Act_(N \\ C)) \
+        V_n = & Val(Z, T, Act_C, Act_(N \\ C)) \
   "where" Z = & Abstract(max, R_trans, S') + R_state + MVMult(T, Rename(S |-> S', V_(n-1)), S')
 $
+
+and return $V(cl C cr R_(max=?) [C^(=n)]) = V_n$.
 
 === Expected Reachability
 To compoute $V(cl C cr R_(max=?) [F phi])$, we first use $V_(max=infinity) = V_uni - V(cl N \\ C cr P_(max=1)(F phi))$ via the precomputation algorithm in @prob1Algorithm.
@@ -1096,7 +1112,7 @@ We then do the value iteration as follows:
 
 $
   V^gamma_0 = & V_(max=infinity) times infinity \
-  V^gamma_n = & IfThenElse(V_(max=infinity), infinity, R_(state?)^gamma + Val(Z, Act_C, Act_(N \\ C))) \
+  V^gamma_n = & IfThenElse(V_(max=infinity), infinity, R_(state?)^gamma + Val(Z, T_?, Act_C, Act_(N \\ C))) \
   "where" Z = & Abstract(max, R_(trans?)^gamma, S') + MVMult(T_?, Rename(S |-> S', V^(gamma)_(n-1)), S')
 $
 
@@ -1107,7 +1123,7 @@ $
   R_(state?) = & R_state times (not V_(max=infinity)) \
   R_(trans?) = & R_trans times (not V_(max=infinity)) \
          V_0 = & V_(max=infinity) times infinity + V^gamma_N \
-         V_n = & IfThenElse(V_(max=infinity), infinity, R_(state?) + Val(Z, Act_C, Act_(N \\ C))) \
+         V_n = & IfThenElse(V_(max=infinity), infinity, R_(state?) + Val(Z, T_?, Act_C, Act_(N \\ C))) \
    "where" Z = & Abstract(max, R_(trans?), S') + MVMult(T_?, Rename(S |-> S', V_(n-1)), S')
 $
 
@@ -1115,11 +1131,11 @@ And we use the same convergence criteria like before, concluding returning $V(cl
 
 = Symbolic Minimax via Symbolic Discounted Regret Matching <symbolicRegretMatching>
 
-In this section, we describe a fully symbolic implementation of $Val: (Act_C times Act_(N\\C) -> S -> RR) -> (S -> RR)$ that can be used by the model checking algorithms in @symbolicModelCheckingCSGs.
+In this section, we describe a fully symbolic implementation of $Val(Z, T, Act_C, Act_(N\\C))$ that can be used by the model checking algorithms in @symbolicModelCheckingCSGs.
 
 Rather than adapting from linear programming,we focus on regret matching, which has control flow independent of the entries of the payoff matrix, allowing a natural symbolic adaptation.
 
-We first ignore coalitions and just consider 2-player zero-sum games with action sets $Act_A$ and $Act_B$ for players A and B respectively.
+We first ignore coalitions and just consider 2-player zero-sum games with action sets $Act_A = Act_C$ and $Act_B = Act_(N\\C)$ for players A (maximiser) and B (minimiser) respectively. 
 
 The payoff matrices for all states are represented as a single ADD
 
@@ -1134,7 +1150,7 @@ We modify the above discounted regret matching algorithm from @regretMatchingPre
 The goal is to generate strategies for each player at each state:
 $ X_A: Act_A -> S -> [0, 1]\ X_B: Act_B -> S -> [0, 1] $
 - We ensure that $X_p (a, s) = 0$ if action $a$ is not available in state $s$ for player $p$
-- We ensure that $sum_(a in Act_p) X_p (a, s) = 1$ for every $s in S$, note that this is always possible because the idle actions ensure no states can be deadlocked.
+- We ensure that $sum_(a in Act_p) X_p (a, s) = 1$ for every $s in S$, note that this is always possible because the idle actions ensure no states are trap states.
 
 *Initialization*:
 
@@ -1248,8 +1264,60 @@ $
 
 // _This strategy should also be the strategies of the players in the relevant property that is being checked._
 
-= Hybrid Minimax via Linear programming <hybridVal>
-todo: explain hybrid minimax via LP
+= Hybrid Minimax via Linear Programming <hybridVal>
+
+In this section, we describe an efficient hybrid implementation of $Val(Z, T, Act_C, Act_(N\\C))$ that can be used by the model checking algorithms in @symbolicModelCheckingCSGs.
+
+This algorithm relies on the fact that the ADD variables for actions are ordered after that of the next state and current variables. The core idea is that that sub-ADDs with a root variable that is an action variable, and have no action variable ancestors represent single matrix games. We can then enumerate through the subtree to extract the matrix game explicitly, which can then be solved via linear programming. We then substitute the subtree with a constant representing the value of the matrix game.
+
+Like in symbolic regret matching, a particular area we need to be concerned about is that not all actions are available to all players at all states. Merely given a sub-ADD only over action variables, we do not actually know what actions are available to states that have this sub-ADD as a subtree. In fact, it is possible for two different matrix games to be represented by the same sub-ADD such as if an action is not available in one state but is available in another but all the payoffs for this action are 0. Thus, we need to add an additional pre-processing step to $Z$ to ensure that all valid payoff values are non-zero (and invalid ones are zero).
+
+All $Z$ matrices in @symbolicModelCheckingCSGs are generated via a $MVMult$ operation between some (possibly filtered) transition relation and some ADD representing a vector. We can then use the following to a get the availability of a particular action tuple at a particular state:
+
+$ T_"avail" : S times Act_C times Act_(N \\ C) -> BB = Abstract("sum", T, S') > 0 $
+
+We can then ensure that there are no invalid non-zero valid payoffs in $Z$ via:
+$ Z = IfThenElse(T_"avail" and (Z = 0), 10^(10), Z) $
+
+From here, we will assume $Z$ has no zero payoffs from valid actions tuples.
+
+The first step involves finding the top of these matrix subtrees. We can do so by recursing over $Z$ from the root. We can identify the top of a matrix subtree as a node whose variable is the first action variable encountered in the path from the root to that node. We then remember visited nodes such that we don't need to traverse the same subgraph multiple times (as the ADD is a directed acyclic graph).
+
+#import "@preview/algorithmic:1.0.7"
+#import algorithmic: algorithm-figure, style-algorithm
+#show: style-algorithm
+#import "@preview/lovelace:0.3.0": *
+
+#algorithm-figure(
+  "Find Matrix Games",
+  line-numbers: false,
+  inset: 0.0em,
+  {
+    [
+      #pseudocode-list[
+        + *procedure* FindMatrixGames(\
+          `            `u: ADDNode, roots: Set[ADDNode], \
+          `            `visited: Set[ADDNode], actV: Set[Var])
+          + *if* u is terminal *or* u $in$ visited *then*
+            + *return*
+          + *end if*
+          + visited := visited $union$ {u}
+          + *if* u.var $in$ actV *then*
+            + roots := roots $union$ {u}
+          + *else*
+            + FindMatrixGames(u.high, roots, visited, actV)
+            + FindMatrixGames(u.low, roots, visited, actV)
+          + *end if*
+        + *end procedure*
+      ]
+    ]
+  },
+)
+
+We can then
+
+
+
 
 
 = Experimental Results
