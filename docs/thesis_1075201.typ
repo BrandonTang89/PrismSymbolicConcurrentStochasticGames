@@ -87,13 +87,14 @@ Symbolic Verification of Concurrent Stochastic Games using...
 
 // Definitions
 #let bigOP = $op("OP", limits: #true)$
+#let Val = "Val"
 #let Apre = "Apre"
 #let supnorm = "supnorm"
 #let ent = $tack.double$
 #let Act = "Act"
 #let MVMult = "MVMult"
 #let Abstract = "Abstract"
-#let avail = "avail"
+#let Avail = "Avail"
 #let Constant = "Constant"
 #let val = "val"
 #let AP = "AP"
@@ -161,11 +162,9 @@ Symbolic Verification of Concurrent Stochastic Games using...
   }
 }
 
-== Todo
+To Do:
 - Hybrid approach theory
-- Theory for reward based properties
 - Description of explicit version with Caching
-- Benchmarks for Regret Matching Comparison
 - Memory usage for both model construction and model checking
 
 
@@ -284,16 +283,26 @@ $
   rew(r, tau) (mono(F) phi) & := cases((tau(. .k)) "where" s_k ent phi "and" forall i < k space (s_i nent phi) &"if" exists k "s.t." s_k ent phi, infinity &"otherwise") \
 $
 
-=== Quantitative Queries
-In addition to the above properties that have a boolean satisfaction relation, we can also consider quantitative queries that ask for the largest/smallest probability/average reward that a coalition can achieve. We will later see that this can be computed as part of the model checking procedure for the above properties.
+=== Quantitative Queries <quantitativeQueries>
+In addition to the above properties that have a boolean satisfaction relation, we can also consider quantitative queries that ask for the largest/smallest probability/average reward that a coalition can achieve.
+
+We will see in @symbolicModelCheckingCSGs that this can be computed as part of the model checking procedure for the above properties.
 
 $
   cl C cr P_(max=?) [psi](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^psi) \
   cl C cr R^(r)_(max=?) [rho](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^rho) \
 $
 
-== Model Checking CSG Properties
-Here, we present algorithms for model checking the various zero-sum properties described above. These algorithms typically rely on the process of solving matrix games, which is typically done in an explicit manner using linear programming. We thus define $val(Z)$ to be the minimax value of the matrix game defined by the payoff matrix $Z in QQ^(n times m)$.
+Since we are dealing with zero-sum properties, we have the following duality:
+$
+  cl C cr P_(max=?) [psi](s) = cl N \\ C cr P_(min=?) [psi](s)\
+  cl C cr R^(r)_(max=?) [rho](s) = cl N \\ C cr R^(r)_(min=?) [rho](s)
+$
+
+== Model Checking CSG Properties <modelCheckingCSGs>
+Here, we present algorithms for model checking the various zero-sum properties described above. Specifically, for some property $phi$, we are interested in finding the function $V_(G, C)(phi) : S -> BB$. This function maps each state $s in S$ to 1 if $s ent phi$ and 0 otherwise. We drop the subscript $G, C$ when the game and coalition are clear from context.
+
+These algorithms typically rely on the process of solving matrix games, which is typically done in an explicit manner using linear programming. We thus define $val(Z)$ to be the minimax value of the matrix game defined by the payoff matrix $Z in QQ^(n times m)$.
 
 As is typical in formal methods, we check properties recursively over the structure of the formula. The base cases $tru, a$ are straightforward, and the propositional logic operators $not, and$ are handled in the usual way.
 
@@ -302,7 +311,7 @@ Derivtion and proof of these algorithms is not the focus of the paper, but rathe
 We consider the model checking of probabilistic properties, followed by reward properties.
 
 === Probabilistic Properties
-To find states that satisfys $cl C cr mono(P)_(~q)[psi]$, we first find $cl C cr mono(P)_(max=?) [psi]$ for all states, then compare the resulting probabilities with $q$ using $~$. We thus explain how to find $cl C cr mono(P)_(max=?) [psi]$.
+To find states that satisfys $V(cl C cr mono(P)_(~q)[psi])$, we first find $V(cl C cr mono(P)_(max=?) [psi]) : S -> [0, 1]$ or $V(cl C cr mono(P)_(min=?) [psi]) : S -> [0, 1]$ for all states, then compare the resulting probabilities with $q$ using $~$. We thus explain how to find $V(cl C cr mono(P)_(max=?) [psi])$.
 
 For path formulae $psi$, we consider each case separately.
 
@@ -310,7 +319,7 @@ For path formulae $psi$, we consider each case separately.
 
 This can be done with a single solve of a matrix game:
 
-$ cl C cr P_(max=?)[X phi](s) = val(Z) $
+$ V(cl C cr P_(max=?)[X phi])(s) = val(Z) $
 
 with $Z_(i, j) = sum_(s' in Sat(phi)) delta^C (s, (a_i, b_j) (s'))$ where $a_i$ and $b_j$ range over all possible actions for coalition $C$ and $N\\C$ in state $s$ respectively.
 
@@ -320,8 +329,8 @@ with $Z_(i, j) = sum_(s' in Sat(phi)) delta^C (s, (a_i, b_j) (s'))$ where $a_i$ 
 We need to use value iteration to recursively solve a series of matrix games for each step of the bounded until.
 
 $
-  cl C cr P_(max=?)[phi_1 until(k) phi_2](s) = cases(1 & "if " s in Sat(phi_2), 0 & "else if " s in.not Sat(phi_1), 0 &"else if" k = 0, val(Z) &"otherwise") \
-  Z_(i, j) = sum_(s' in S) delta^C (s, (a_i, b_j))(s') times cl C cr P_(max=?)[phi_1 until(k-1) phi_2](s')
+  V(cl C cr P_(max=?)[phi_1 until(k) phi_2])(s) = cases(1 & "if " s in Sat(phi_2), 0 & "else if " s in.not Sat(phi_1), 0 &"else if" k = 0, val(Z) &"otherwise") \
+  Z_(i, j) = sum_(s' in S) delta^C (s, (a_i, b_j))(s') times V(cl C cr P_(max=?)[phi_1 until(k-1) phi_2])(s')
 $
 
 where $a_i$ and $b_j$ range over all possible actions for coalition $C$ and $N\\C$ in state $s$ respectively.
@@ -330,13 +339,13 @@ where $a_i$ and $b_j$ range over all possible actions for coalition $C$ and $N\\
 
 An unbounded until can be simulated by a bounded until with a sufficiently large bound. We can thus do the value iteration for bounded until until the values converge within some small epsilon $epsilon > 0$.
 
-Furthermore, we can also use qualitative reachability and safety precomputations to speed up convergence, some of which can be seen in @concurrentOmegaRegularGames. These can be used to find the states such that $cl C cr P_(max=?) [phi_1 until() phi_2](s) = 1$ or $0$ directly, allowing us to only perform value iteration on the remaining states.
+Furthermore, we can also use qualitative reachability and safety precomputations to speed up convergence, some of which can be seen in @concurrentOmegaRegularGames. These can be used to find the states such that $V(cl C cr P_(max=?) [phi_1 until() phi_2](s)) = 1$ or $0$ directly, allowing us to only perform value iteration on the remaining states.
 
 These are incorporated into the value iteration as follows:
 
 $
-  cl C cr P_(max=?)[phi_1 until() phi_2](s) = v^s_n \
-  v^s_n = cases(1 & "if " cl C cr P_(max=?)[phi_1 until() phi_2](s) = 1, 0 & "else if " cl C cr P_(max=?)[phi_1 until() phi_2](s) = 0, 0 &"else if" n = 0, val(Z^n) &"otherwise") \
+  V(cl C cr P_(max=?)[phi_1 until() phi_2])(s) = v^s_n \
+  v^s_n = cases(1 & "if " V(cl C cr P_(max=?)[phi_1 until() phi_2])(s) = 1, 0 & "else if " V(cl C cr P_(max=?)[phi_1 until() phi_2])(s) = 0, 0 &"else if" n = 0, val(Z^n) &"otherwise") \
   Z^n_(i,j) = sum_(s' in S) delta^C (s, (a_i, b_j))(s') times v^(s')_(n-1)
 $
 
@@ -347,20 +356,20 @@ For reward formulae $rho$, we consider each case separately.
 
 *Instantaneous Reward*
 
-We use value iteration to recursively compute the values of $cl C cr mono(R)^(r)_(max=?) [I^(=n)]$ for $0 <= n <= k$
+We use value iteration to recursively compute the values of $V(cl C cr mono(R)^(r)_(max=?) [I^(=n)])$ for $0 <= n <= k$
 
 $
-  cl C cr R^(r)_(max=?)[I^(=n)](s) = cases(r(s) & "if" n = 0, val(Z) & "otherwise")\
-  Z_(i,j) = sum_(s' in S) delta^C (s, (a_i, b_j))(s') times cl C cr R^(r)_(max=?)[I^(=(n-1))](s')
+  V(cl C cr R^(r)_(max=?)[I^(=n)])(s) = cases(r(s) & "if" n = 0, val(Z) & "otherwise")\
+  Z_(i,j) = sum_(s' in S) delta^C (s, (a_i, b_j))(s') times V(cl C cr R^(r)_(max=?)[I^(=(n-1))])(s')
 $
 
 *Bounded Cumulative Rewards*
 
-We use value iteration to recursively compute the values of $cl C cr mono(R)^(r)_(max=?) [C^(<= n)]$ for $0 <= n <= k$
+We use value iteration to recursively compute the values of $V(cl C cr mono(R)^(r)_(max=?) [C^(<= n)])$ for $0 <= n <= k$
 
 $
-  cl C cr R^(r)_(max=?)[C^(<= n)](s) = cases(0 & "if" n = 0, val(Z) & "otherwise") \
-  Z_(i,j) = r^r_trans (s, (a, b)) + r^r_state (s) + sum_(s' in S) (delta^C (s, (a_i, b_j))(s') times cl C cr R^(r)_(max=?)[C^(<= (n-1))](s'))
+  V(cl C cr R^(r)_(max=?)[C^(<= n)])(s) = cases(0 & "if" n = 0, val(Z) & "otherwise") \
+  Z_(i,j) = r^r_trans (s, (a, b)) + r^r_state (s) + sum_(s' in S) (delta^C (s, (a_i, b_j))(s') times V(cl C cr R^(r)_(max=?)[C^(<= (n-1))])(s'))
 $
 
 *Expected Reachability*
@@ -374,10 +383,10 @@ $
   r_trans^gamma (s, arrow(a)) = & cases(r^r_trans (s, arrow(a)) &"if" r^r_trans (s, arrow(a)) != 0, gamma &"otherwise")
 $
 
-And apply value iteration to approximate $cl C cr R^(r_gamma)_(max=?)[F phi]$ via
+And apply value iteration to approximate $V(cl C cr R^(r_gamma)_(max=?)[F phi])$ via
 
 $
-  cl C cr R^(r_gamma)_(max=?)[F phi] = lim_(n->infinity) v^s_n\
+  V(cl C cr R^(r_gamma)_(max=?)[F phi])(s) = lim_(n->infinity) v^s_n\
   v^s_n = cases(
     0 & "if" s in Sat(phi),
     infinity & "if" s in S^rho_infinity,
@@ -387,14 +396,14 @@ $
   Z_(i,j) = r^(gamma)_trans (s, (a, b)) + r^(gamma)_state (s) + sum_(s' in S) delta^C (s, (a_i, b_j))(s') times v^(s')_(n-1)
 $
 
-And then we do another value iteration with the original reward structure $r$ but with initial values from the previous iteration to get the final values of $cl C cr R^(r)_(max=?)[F phi]$.
+And then we do another value iteration with the original reward structure $r$ but with initial values from the previous iteration to get the final values of $V(cl C cr R^(r)_(max=?)[F phi])$.
 
 $
-  cl C cr R^(r)_(max=?)[F phi] = lim_(n->infinity) u^s_n\
+  V(cl C cr R^(r)_(max=?)[F phi])(s) = lim_(n->infinity) u^s_n\
   u^s_n = cases(
     0 & "if" s in Sat(phi),
     infinity & "if" s in S^rho_infinity,
-    cl C cr R^(r_gamma)_(max=?)[F phi](s) & "if " n = 0,
+    V(cl C cr R^(r_gamma)_(max=?)[F phi])(s) & "if " n = 0,
     val(Z) & "otherwise"
   ) \
   Z_(i,j) = r^r_trans (s, (a, b)) + r^r_state (s) + sum_(s' in S) delta^C (s, (a_i, b_j))(s') times u^(s')_(n-1)
@@ -523,14 +532,16 @@ These restrictions ensure that the CSG model is well-defined. For each state, on
 
 = Symbolic Representation and Construction of CSGs
 
+== Goals
 We are aiming to construct an ADD $T$ that represents the transition function $delta$:
 $ T: S times product_(i=1)^n Act_i times S' -> [0, 1] $
 
 Where $Act_i$ is the set of BDD variables representing actions for player $i$, with the addition of the idle action $bot$. With the presence of idle actions, we should always be able to find a valid action tuple for any state, even if some players have no available actions.
 
 For each reward structure, we also want to construct ADDs $R^r_i$ that represent the reward functions for each player $i$:
-$ R^r_state:& S -> RR \
-  R^r_trans:& S times product_(i=1)^n Act_i times S' -> RR
+$
+  R^r_state: & S -> RR \
+  R^r_trans: & S times product_(i=1)^n Act_i times S' -> RR
 $
 
 We note that the type of $R^r_trans$ is more general than strictly necessary as it allows the transition reward to depend on the next state. However, this is the default representation used in prism-games and we will keep it for consistency.
@@ -667,9 +678,9 @@ $
   R_trans & = sum_(i=1)^m Iota_i
 $
 
-== Reachability
+== Reachability <reachability>
 
-Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. For prism, we are usually concerned with 1 initial state, given by the `init` values for the variables.
+Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. This reduces the size of the ADDs manipulated, increasing efficiency. For prism, we are concerned with 1 initial state, given by the `init` values for the variables.
 
 The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
 $ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
@@ -699,119 +710,131 @@ $
 #implNotes([Reachability is triggered by Modules2MTBDD in translate(), and we immediately filter])
 
 
-= Symbolic Model Checking of CSGs
+= Symbolic Model Checking of CSGs <symbolicModelCheckingCSGs>
 
-The solution to a state property $phi$ with respect to a game $G$ and coalition $C$ is $V_(G, C)(phi) : S -> {0, 1}$ where $V_(G, C)(phi) (s)$ is 1 iff $s$ satisfies the property $phi$. Where $G$ and $C$ are fixed, we drop the subscripts for clarity.
+We adapt the model checking algorithms in @modelCheckingCSGs to work symbolically with ADDs.
 
-We compute $V(phi)$ recursively over the structure of $phi$ where each $V(phi)$ is represented by a BDD $v(phi): S -> {0, 1}$.
+We will represent the solution to a property check $V_(G, C)(phi) : S -> BB$ from @modelCheckingCSGs as an BDD of the same form $V_(G, C)(phi): S -> BB$.
 
-There are some basic BDD that we should construct, including
-- $S_uni: S -> {0, 1}$ which represents the set of all relevant reachable states from the initial states
+To compute $V(phi)$, we recursively build up the solution recursively over the structure of $phi$.
 
-The basic cases are as such:
-- $v(tru) = S_uni$
-- $v(a) = S_a$ where $S_a$ is a BDD that represents ${s | a in L(s)}$
-- $v(not phi) = S_uni - v(phi)$
-- $v(phi_1 and phi_2) = v(phi_1) and v(phi_2)$
+We let $V_uni: S -> {0, 1}$ be the BDD that represents the set of all relevant reachable states from the initial states, computed in @reachability.
+
+The simple cases are:
+$
+              V(tru) = & V_uni \
+                V(a) = & S_a "where" S_a "is a BDD that represents" {s | a in L(s)} \
+          V(not phi) = & V_uni - V(phi) \
+  V(phi_1 and phi_2) = & V(phi_1) and V(phi_2)
+$
 
 For $cl C cr P_(~q)[psi]$ we do the following:
-- $v(cl C cr P_(> q)(psi)) = v(cl C cr P_max (psi)) > S_uni times Constant(q)$
-- $v(cl C cr P_(>= q)(psi)) = v(cl C cr P_max (psi)) >= S_uni times Constant(q)$
-- $v(cl C cr P_(< q)(psi)) = v(cl C cr P_max (not psi)) > S_uni times Constant(1-q)$
-- $v(cl C cr P_(<= q)(psi)) = v(cl C cr P_max (not psi)) >= S_uni times Constant(1-q)$
+$
+   V(cl C cr P_(> q)(psi)) = & V(cl C cr P_(max=?) (psi)) > V_uni times Constant(q) \
+  V(cl C cr P_(>= q)(psi)) = & V(cl C cr P_(max=?) (psi)) >= V_uni times Constant(q) \
+   V(cl C cr P_(< q)(psi)) = & V(cl C cr P_(min=?) (psi)) < V_uni times Constant(q) \
+  V(cl C cr P_(<= q)(psi)) = & V(cl C cr P_(min=?) (psi)) <= V_uni times Constant(q)
+$
 
-Where $v(cl C cr P_max (psi)): S -> [0, 1]$ is the solution to the maximum probabilistic reachability problem for the coalition $C$ with respect to path property $psi$.
+Where $V(cl C cr P_max (psi)): S -> [0, 1]$ is the solution to the maximum probabilistic reachability problem for the coalition $C$ with respect to path property $psi$, defined in @quantitativeQueries.
 
-$v(cl C cr P_max (psi))(s)$ thus represents the maximum probability that coalition $C$ can achieve $psi$ from state $s$. This is computed recursively over the structure of $psi$. Note that for $P_max$ of a path formula, we are using ADDs that have domain $[0, 1]$ rather than BDDs with domain ${0, 1}$.
+For $cl C cr R^r_(~x)[rho]$ we analaogously do:
+$
+   V(cl C cr R^r_(> x)[rho]) = & V(cl C cr R^r_(max=?) [rho]) > V_uni times Constant(x) \
+  V(cl C cr R^r_(>= x)[rho]) = & V(cl C cr R^r_(max=?) [rho]) >= V_uni times Constant(x) \
+   V(cl C cr R^r_(< x)[rho]) = & V(cl C cr R^r_(min=?) [rho]) < V_uni times Constant(x) \
+  V(cl C cr R^r_(<= x)[rho]) = & V(cl C cr R^r_(min=?) [rho]) <= V_uni times Constant(x)
+$
 
-For $cl C cr R^r_(~x)[rho]$ we do the following:
-- $v(cl C cr R^r_(> x)(rho)) = v(cl C cr R^r_max (rho)) > S_uni times Constant(x)$
-- $v(cl C cr R^r_(>= x)(rho)) = v(cl C cr R^r_max (rho)) >= S_uni times Constant(x)$
-- $v(cl C cr R^r_(< x)(rho)) = v(cl C cr R^r_max (not rho)) > S_uni times Constant(1-x)$
-- $v(cl C cr R^r_(<= x)(rho)) = v(cl C cr R^r_max (not rho)) >= S_uni times Constant(1-x)$
+As in @modelCheckingCSGs, to deal with $R^r_(min\/max=?)$ and $P_(min\/max=?)$ we will need to solve multiple matrix games during the model checking process.
 
-== Maximum Probabilistic Reachability
-To compute $v(cl C cr P_max (psi))$, we consider the structure of $psi$.
-
-We define the action set for the coalitions as
+We first define the action set for the coalitions as
 $ Act_C & := union.big_(i in C) Act_i, space Act_(N \\ C) & := union.big_(i in N \\ C) Act_i $
 
-We also define the ADD operation $val: (S -> Act_C -> Act_(N\\C) -> RR) -> (S -> RR)$ such that, $val(Z)(s)$ is the minimax value of the matrix game defined by $Z(s)$. This is computed via symbolic discountd regret matching, described.
+We can then define the operation $Val: (S -> Act_C -> Act_(N\\C) -> RR) -> (S -> RR)$ such that, $val(Z)(s)$ is the minimax value of the matrix game defined by $Z(s)$. Note that this generalises the $val$ operation used in @modelCheckingCSGs to solve multiple matrix games each indexed by states, all at once. We describe a purely symbolic algorithm to compute $Val$ in @symbolicRegretMatching and an efficient hybrid algorithm in @hybridVal.
+
+== Maximum/Minimum Probabilistic Reachability
+As $V(cl C cr P_(min=?) (psi)) = V(cl N \\ C cr P_(max=?) (psi))$, we only need to describe how to compute $V(cl C cr P_(max=?) (psi))$.
+
+Like in the explicit version, to compute $V(cl C cr P_max (psi))$, we consider the structure of $psi$.
 
 === Next
-If $psi = next phi$, we recursively compute
+If $psi = next phi$, we compute
 
-$ v(cl C cr P_max (next phi)) = val(Abstract(+, T times Rename(S |-> S', v(phi)), S'), Act_C, Act_(N \\ C)) $
-
+$ V(cl C cr P_max (next phi)) = Val(Abstract(+, T times Rename(S |-> S', V(phi)), S'), Act_C, Act_(N \\ C)) $
 
 === Bounded Until
-If $psi = phi_1 until(k) phi_2$, we recursively compute $v_n = v(cl C cr P_max (phi_1 until(n) phi_2))$ for all $n in [0..k]$ via the following value iteration:
+If $psi = phi_1 until(k) phi_2$, we compute $V_n = V(cl C cr P_max (phi_1 until(n) phi_2))$ for all $n in [0..k]$ via:
 
 $
-        v_0 = & v(phi_2) \
-        v_n = & IfThenElse(v(phi_2), Constant(1), v(phi_1) times val(Z, Act_C, Act_(N \\ C))) \
-  "where" Z = & Abstract(+, T times Rename(S |-> S', v_(n-1)), S')
+        V_0 = & V(phi_2) \
+        V_n = & IfThenElse(V(phi_2), Constant(1), V(phi_1) times Val(Z, Act_C, Act_(N \\ C))) \
+  "where" Z = & Abstract(+, T times Rename(S |-> S', V_(n-1)), S')
 $
-
-_We have $Z(s)(a, b) = sum_(s' in S) (P(s, (a, b), s') v_(n-1)(s))$, and we have $Z(s)(a, b) in [0, 1]$_
 
 === Until
 The infinite horizon until $phi_1 until() phi_2$ can be solved by doing the bounded until iteratively until convergence.
 
-This can also be sped up in some specific cases with precomputation algorithms for finding expanded sets of states that have probability of 0 or 1 of satisfying the until property.
+We describe in detail how to do the precomputation algorithms from @concurrentOmegaRegularGames symbolically.
 
 ==== Prob 1
 
-The set of states that have probability 1 of satisfying $phi_1 until() phi_2$ can be found via the following computation (adapted from @concurrentOmegaRegularGames).
+The set of states that have probability 1 of satisfying $phi_1 until() phi_2$, $v(cl C cr P_(max=1)(phi_1 until() phi_2)) subset.eq S$ can be found via the "almost-surely" reachable algorithm described in @concurrentOmegaRegularGames.
 
-$ V(cl C cr P_(=1)(phi_1 until() phi_2)) = nu Y . mu X . ((Apre_C (Y, X) and V(phi_1)) or V(phi_2)) $
+$ v(cl C cr P_(max=1)(phi_1 until() phi_2)) = nu y . mu x . ((apre_C (y, x) and v(phi_1)) or v(phi_2)) $
 
 Where
-- $Apre_C: 2^S times 2^S -> 2^S$ is a predecessor operator for computing almost surely reachability. It represents the states where the players in coalition $C$ can ensure that the next state is in $Y$ with probability 1, and also ensure that there is a non-zero probability of reaching a state in $X$.
+- $apre_C: 2^S times 2^S -> 2^S$ is the predecessor operator for computing almost surely reachability. It represents the states where the players in coalition $C$ can ensure that the next state is in $Y$ with probability 1, and also ensure that there is a non-zero probability of reaching a state in $X$.
 - $nu$ and $mu$ are the greatest and least fixed point operators respectively
+- $v(phi_1) subset.eq S$ and $v(phi_2) subset.eq S$ are the sets of states satisfying $phi_1$ and $phi_2$ respectively.
 
-$Apre_C (Y, X)$ can be computed as follows:
+$apre_C (y, x)$ can be computed as follows:
 
+#let act = "act"
 $
-  s in Apre_C (Y, X) & <=> B^s_X (A_Y^s) = Act_(N\\C)^s \
-  A_Y^s & = {a in Act_C^s | forall b in Act_(N\\C)^s space forall s' in S space delta(cl a, b cr, s, s') > 0 -> s' in Y} \
-  B_X^s (A) &= {b in Act_(N\\C)^s | exists a in A space exists s' in S space delta(cl a, b cr, s, s') > 0 and s' in X}
+  s in apre_C (y, x) & <=> B^s_x (A_y^s) = act_(N\\C)^s \
+  A_y^s & = {a in act_C^s | forall b in act_(N\\C)^s space forall s' in S space delta(cl a, b cr, s, s') > 0 -> s' in y} \
+  B_x^s (A) &= {b in act_(N\\C)^s | exists a in A space exists s' in S space delta(cl a, b cr, s, s') > 0 and s' in x}
 $
+
+Where $act_(C)^s$ is the set of available actions for coalition $C$ at state $s$.
 
 This can be computed via the following nested fixed point iteration:
 $
-       Y_0 & = S_uni \
-       Y_n & = X_(n, infinity) \
-  X_(n, 0) & = emptyset \
-  X_(n, m) & = Apre_C (Y_n, X_(n, m-1)) inter V(phi_1) union V(phi_2) \
+       y_0 & = v_uni \
+       y_n & = x_(n, infinity) \
+  x_(n, 0) & = emptyset \
+  x_(n, m) & = Apre_C (y_n, x_(n, m-1)) inter v(phi_1) union v(phi_2) \
 $
 
-Until convergence, at which point we have $P_1 = Y$.
+Where $v_uni$ is the set of all relevant reachable states.
 
-We can translate $Apre_C (Y, X)$ do be done symbolically on BDD inputs $y: S -> {0, 1}$ and $x: {0, 1}$ as follows:
+Upon convergence, have $v(cl C cr P_(max=1)(phi_1 until() phi_2)) = y_infinity$.
+
+We can translate $apre_C (y, x)$ do be done symbolically on BDD inputs $Y: S -> BB$ and $X: S -> BB$ as follows and thus have the form $Apre_C : (S -> BB) times (S -> BB) -> (S -> BB)$.
 $
-             a_y = avail_C and & ForAll(
+             A_Y = Avail_C and & ForAll(
                                    Act_(N\\C), Implies(
-                                     avail_(N\\C), \
+                                     Avail_(N\\C), \
                                      & ForAll(
                                        S', \
-                                       & Implies(T_det, Rename(S |-> S', y))
+                                       & Implies(T_det, Rename(S |-> S', Y))
                                      )
                                    )
                                  ) \
-  b_x (a_y) = avail_(N\\C) and & ThereExists(
-                                   Act_C, avail_C and a and \
-                                   & ThereExists(S', T_det and Rename(S |-> S', x))
+  B_X (A_Y) = Avail_(N\\C) and & ThereExists(
+                                   Act_C, Avail_C and A_Y and \
+                                   & ThereExists(S', T_det and Rename(S |-> S', X))
                                  ) \
-               apre_C (y, x) = & Abstract(min, Implies(avail_(N\\C), b_x (a_y) = avail_(N\\C)), Act_(N\\C)) \
+               Apre_C (Y, X) = & Abstract(min, Implies(Avail_(N\\C), B_X (A_Y) = Avail_(N\\C)), Act_(N\\C)) \
 $
 
 And then the rest of the fixed point iterations can be done as:
 $
-       y_0 & = s_uni \
-       y_n & = x_(n, infinity) \
-  x_(n, 0) & = Constant(0) \
-  x_(n, m) & = apre_C (y_n, x_(n, m-1)) and v(phi_1) or v(phi_2) \
+       Y_0 & = V_uni \
+       Y_n & = X_(n, infinity) \
+  X_(n, 0) & = Constant(0) \
+  X_(n, m) & = Apre_C (Y_n, X_(n, m-1)) and V(phi_1) or V(phi_2) \
 $
 
 
@@ -836,21 +859,21 @@ and $nu$ is the greatest fixed point operator.
 
 This can be computed via the following greatest fixed point iteration:
 $
-  X^0 = S_uni \\ V(phi_2) \
-  X^(n) = Pre_(N\\C)(X^(n-1)) inter (S_uni \\ V(phi_2))
+  X^0 = V_uni \\ V(phi_2) \
+  X^(n) = Pre_(N\\C)(X^(n-1)) inter (V_uni \\ V(phi_2))
 $
 
 And then finally
 
-$ P_0 = X^N union ((S_uni \\ V(phi_1)) \\ V(phi_2)) $
+$ P_0 = X^N union ((V_uni \\ V(phi_1)) \\ V(phi_2)) $
 
 This can be translated to be done symbolically as:
 $
-  x^0 = & S_uni - V(phi_2)       && \
-  x^n = & (S_uni - V(phi_2)) and && ThereExists(
-                                      Act_(N\\C), avail_(N\\C) and \
+  x^0 = & V_uni - V(phi_2)       && \
+  x^n = & (V_uni - V(phi_2)) and && ThereExists(
+                                      Act_(N\\C), Avail_(N\\C) and \
                                       & && ForAll(
-                                        Act_C, not avail_C or \
+                                        Act_C, not Avail_C or \
                                         & && ForAll(
                                           S', \
                                           & && Implies(T_det, Rename(S |-> S', x^(n-1)))
@@ -860,7 +883,7 @@ $
 $
 and
 $
-  v(cl N\\C cr P_(=1) (not phi_2 until() not phi_1)) = & x^N or (S_uni - v(phi_1) - v(phi_2)) &&
+  v(cl N\\C cr P_(=1) (not phi_2 until() not phi_1)) = & x^N or (V_uni - v(phi_1) - v(phi_2)) &&
 $
 
 Since this greatest fixed point computation is monotonic, it is guaranteed to finish in at most "number of states" iterations.
@@ -891,7 +914,7 @@ To compute $v(cl C cr R^r_max (rho))$, we consider the structure of $rho$.
 todo: explain how to compute expected rewards for each rho type
 
 
-= Symbolic Minimax via Symbolic Discounted Regret Matching
+= Symbolic Minimax via Symbolic Discounted Regret Matching <symbolicRegretMatching>
 == 2 Player Zero Sum Games in Normal Form
 A 2-player zero-sum game in normal form can be represented by a payoff matrix $M in RR^(n times m)$ where player A has $n$ actions and player B has $m$ actions. The entry $M(i, j)$ represents the utility that player A receives when player A plays action $i$ and player B plays action $j$. Since this is a zero-sum game, player B receives utility $-M(i, j)$.
 
@@ -1042,14 +1065,14 @@ $ x_A: Act_A -> S -> [0, 1]\ x_B: Act_B -> S -> [0, 1] $
 *Initialization*:
 
 We generate the following BDD to represent for what actions are available to player $p$ at state $s$.
-$ avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) > Constant(0.5) $
+$ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) > Constant(0.5) $
 - Abstracting over $S'$ gives a ADD of type $S -> Act_a times Act_b -> {0, 1}$ since all the probabilities of transitions from $s$ to any $s'$ must sum to 1 for valid action tuples and 0 otherwise.
-- For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a transition, then $avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max
+- For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a transition, then $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max
 - We use $> 0.5$ to convert the ADD to a BDD since the double values should either be 0 or
 
 We do the uniform initialisation of current/accumulated strategies and zero initialisation of regrets as follows:
 $
-  x_p^((0)): Act_p -> S -> [0, 1] = & avail_p div Abstract(+, avail_p, Act_p) \
+  x_p^((0)): Act_p -> S -> [0, 1] = & Avail_p div Abstract(+, Avail_p, Act_p) \
       r_p^((0)): Act_p -> S -> RR = & Constant(0) \
   sigma_p^((0)): Act_p -> S -> RR = & Constant(0) \
 $
@@ -1070,7 +1093,7 @@ Note that these utilities are not invariant to translation and scaling independe
 2. We compute the payoff value for each player with the current strategies.
 
 $
-  c_p^((t)): Act_p -> S -> RR = & MVMult(x_p^((t-1)), u^((t))_p, Act_p) times avail_p
+  c_p^((t)): Act_p -> S -> RR = & MVMult(x_p^((t-1)), u^((t))_p, Act_p) times Avail_p
 $
 
 Similarly, the payoff value for actions that are not available is 0.
@@ -1109,8 +1132,8 @@ $ overline(x)_p^t: Act_p -> S -> [0, 1] = sigma_p^((t)) div Abstract(+, sigma_p^
 8. We can check for convergence via:
 
 $
-  "UpperBound"^((t)): S -> RR = & Abstract(max, MVMult(Z, overline(x)_B^((t)), Act_B) - m times (1 - avail_A), Act_A) \
-  "LowerBound"^((t)): S -> RR = & Abstract(min, MVMult(overline(x)_A^((t)), Z, Act_A) + m times (1 - avail_B), Act_B)
+  "UpperBound"^((t)): S -> RR = & Abstract(max, MVMult(Z, overline(x)_B^((t)), Act_B) - m times (1 - Avail_A), Act_A) \
+  "LowerBound"^((t)): S -> RR = & Abstract(min, MVMult(overline(x)_A^((t)), Z, Act_A) + m times (1 - Avail_B), Act_B)
 $
 
 Where $m in RR^+$ is a sufficiently large positive constant to ensure that unavailable actions for player A do not affect maximisation and unavailable actions for player B do not affect minimisation. Generally $m = Abstract(max, "Abs"(Z), Act_A union Act_B union S)$ will work, but if we only using $Z$ to represent probabilities, then $m = 1$ will always work since probabilities are always in $[0, 1]$.
