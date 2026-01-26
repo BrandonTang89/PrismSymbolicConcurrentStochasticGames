@@ -264,7 +264,6 @@ public class CSGModelChecker extends NonProbModelChecker
             // Matrix multiply: trans * target
             sol = JDD.MatrixMultiply(trans.copy(), sol, allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
-            // sol = computeMaxMin(sol, nondetmaskrew, min1, min2);
             sol = val(sol, trans, min1, min2);
             sol = JDD.SwapVariables(sol, allDDRowVars, allDDColVars);
 
@@ -455,9 +454,6 @@ public class CSGModelChecker extends NonProbModelChecker
             // Matrix multiply: trans * target; add transition rewards
             sol = JDD.MatrixMultiply(tr.copy(), sol, allDDColVars, JDD.CMU);
             sol = JDD.Apply(JDD.PLUS, sol, trr.copy());
-
-            // Avoid zeros
-            sol = JDD.ITE(JDD.Constant(0.0), JDD.Constant(1e-10), sol);
 
             // Max (P1) and min (P2)
             sol = val(sol, tr, min1, min2);
@@ -779,11 +775,7 @@ public class CSGModelChecker extends NonProbModelChecker
         target = JDD.SwapVariables(target, allDDRowVars, allDDColVars);
 
         // Max (P1) and min (P2)
-        // if (!useRegretMatching) {
-        target = JDD.ITE(JDD.Constant(0.0), JDD.Constant(1e-10), target); // Avoid zeros
-        // }
         JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
-
         sol = val(sol, trans, min1, min2);
 
         timer = System.currentTimeMillis() - timer;
@@ -1593,6 +1585,10 @@ public class CSGModelChecker extends NonProbModelChecker
             JDD.Deref(Z);
             return result;
         }
+
+        // Ensure that Z has no zero valid payoffs 
+        JDDNode tr_avail = JDD.SumAbstract(tr.copy(), allDDColVars);
+        Z = JDD.ITE(JDD.And(tr_avail, JDD.Equals(Z.copy(), 0.0)), JDD.Constant(1e-10), Z);
 
         // Export Z to dot file for debugging
         // JDD.ExportDDToDotFile(Z, "Z_debug.dot");
