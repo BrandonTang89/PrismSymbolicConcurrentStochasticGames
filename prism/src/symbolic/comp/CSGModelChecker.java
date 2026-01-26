@@ -388,8 +388,8 @@ public class CSGModelChecker extends NonProbModelChecker
      * @param init
      * @param inf
      * @param target
-     * @param strw
-     * @param trrw
+     * @param strw state rewards
+     * @param trrw transition rewards
      * @param epsilon
      * @return
      */
