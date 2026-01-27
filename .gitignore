@@ -1,4 +1,6 @@
 # general patterns to ignore
+.attach_pid*
+
 # Emacs backup files
 *~
 # OS X system files

@@ -12,6 +12,7 @@
     pkgs.python3Packages.ruff
     pkgs.pyright
     pkgs.dos2unix
+    pkgs.async-profiler
   ];
 
   languages = {
@@ -35,10 +36,10 @@
       dos2unix prism/bin/*
     '';
     clean-temp.exec = ''
-      rm results.csv
       rm out.pdf
       rm prism/out.dot
       rm prism/out.pdf
+      rm .attach_pid*
     '';
   };
 }

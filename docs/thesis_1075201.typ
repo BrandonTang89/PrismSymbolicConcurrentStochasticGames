@@ -1423,6 +1423,8 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
   },
 )<hybridAlgorithm>
 
+We will see in @profiling that the translation between symbolic and explicit representations is not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
+
 
 
 = Experimental Results
@@ -1430,7 +1432,6 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 == Experimental Results for Model Construction
 For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `N/A` values in the following table.
 
-#page(flipped: true)[
 
   #table(
     columns: (26%, 20%, auto, auto, auto, auto),
@@ -1471,10 +1472,8 @@ For some bigger testcases, it is possible for either the symbolic or explicit mo
     [K=1, td=1], [1409], [0], [N/A], [*0.23*],
     [K=2, td=2], [7825], [0], [N/A], [*0.54*],
   )
-]
 
 
-#page(flipped: true)[
   == Experimental Results for Model Checking
 
   #table(
@@ -1516,13 +1515,15 @@ For some bigger testcases, it is possible for either the symbolic or explicit mo
     [rounds=50, K=50], [*0.01*], [*0.25*], [*0.26*], [0.08], [0.34], [0.42],
     [rounds=100, K=100], [*0.01*], [*0.80*], [*0.81*], [0.16], [0.90], [1.06],
   )
-]
 
 For regret matching:
 - `<<usr1>>R{"time"}min=?[F s1=3]` with minimally sized constants took times out for the symbolic version (> 10 minutes)
 
 - `<<robot1>>Pmax=? [ !"crash" U "goal1" ]` with l = 10
   - by the 6th value iteration, the number of terminals for Z reaches 11740
+
+== Profiling <profiling>
+
 
 = Conclusion
 == Furtherwork

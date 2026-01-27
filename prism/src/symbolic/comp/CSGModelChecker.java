@@ -16,6 +16,7 @@ import jdd.JDD;
 import jdd.JDDNode;
 import jdd.JDDVars;
 import jdd.JDDVectorConsumer;
+import jdd.SanityJDD;
 import lpsolve.LpSolve;
 import lpsolve.LpSolveException;
 import parser.ast.Coalition;
@@ -1695,6 +1696,37 @@ public class CSGModelChecker extends NonProbModelChecker
         return result;
     }
 
+    // Like traverse vector but assumes that vars is sorted by index (which is the same as level without reordering)
+    public static void traverseVectorSorted(JDDNode dd, JDDVars vars, JDDVectorConsumer vc, int code)
+    {
+        traverseVectorSorted(dd, vars, 0, 0, vc, code);
+    }
+
+    private static void traverseVectorSorted(JDDNode dd, JDDVars vars, int varStart, long count, JDDVectorConsumer vc, int code)
+    {
+        JDDNode neg, pos;
+
+        if (dd.equals(JDD.ZERO)) { // avoid invalid actions
+            return;
+        }
+
+        if (varStart == vars.getNumVars()) {
+            // Reached terminal
+            vc.setElement(count, dd.getValue(), code);
+        } else if (dd.getIndex() == vars.getVar(varStart).getIndex()) {
+            // The current node is the next one in the list
+            neg = dd.getElse();
+            pos = dd.getThen();
+            traverseVectorSorted(neg, vars, varStart + 1, count, vc, code);
+            traverseVectorSorted(pos, vars, varStart + 1, count + (1l << (vars.getNumVars() - varStart - 1)), vc, code);
+
+        } else {
+            // skipped over a variable
+            traverseVectorSorted(dd, vars, varStart + 1, count, vc, code);
+            traverseVectorSorted(dd, vars, varStart + 1, count + (1l << (vars.getNumVars() - varStart - 1)), vc, code);
+        }
+    }
+
     private ArrayList<ArrayList<Double>> buildMatrixGame(JDDNode actNode, long maxiMask, long miniMask)
     {
         // JDD.ExportDDToDotFile(actNode, "actNode_debug.dot");
@@ -1702,7 +1734,7 @@ public class CSGModelChecker extends NonProbModelChecker
         ArrayList<Long> maxiActionsList = new ArrayList<>();
         ArrayList<Long> miniActionsList = new ArrayList<>();
 
-        JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
+        traverseVectorSorted(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
         {
             @Override
             public void setElement(long mask, double value, int code)
@@ -1739,7 +1771,7 @@ public class CSGModelChecker extends NonProbModelChecker
             mgame.add(row);
         }
 
-        JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
+        traverseVectorSorted(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
         {
             @Override
             public void setElement(long mask, double value, int code)
