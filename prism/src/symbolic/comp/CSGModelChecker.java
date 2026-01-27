@@ -1596,7 +1596,10 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // == Gather Top of Action Subgraph Nodes
         HashSet<Integer> actVariableIndices = new HashSet<>();
-        HashSet<JDDNode> visited = new HashSet<>();
+
+        int numNodesZ = JDD.GetNumNodes(Z);
+        HashSet<JDDNode> visited = new HashSet<>(numNodesZ); // initial capacity to avoid rehashing
+
         JDDVars actVars = model.getAllActDDVars();
         for (int v = 0; v < actVars.n(); v++) {
             actVariableIndices.add(actVars.getVar(v).getIndex());
@@ -1647,9 +1650,8 @@ public class CSGModelChecker extends NonProbModelChecker
         }
 
         // == Build result MTBDD with memoization to avoid redundant computation
-        Map<JDDNode, JDDNode> memo = new HashMap<>();
+        Map<JDDNode, JDDNode> memo = new HashMap<>(numNodesZ); // initial capacity to avoid rehashing
         JDDNode result = substituteNodesMemo(Z, vals, memo);
-        memo.clear();
 
         JDD.Deref(Z);
 
@@ -1662,17 +1664,17 @@ public class CSGModelChecker extends NonProbModelChecker
     */
     private JDDNode substituteNodesMemo(JDDNode dd, Map<JDDNode, Double> vals, Map<JDDNode, JDDNode> memo)
     {
-        // If this node has a substitution value, return it (unreferenced)
+        // If this node has a substitution value, return it
         if (vals.containsKey(dd)) {
             return JDD.Constant(vals.get(dd));
         }
 
-        // If this is a constant, return a copy (referenced by caller)
+        // If this is a constant, return a copy
         if (dd.isConstant()) {
             return dd.copy();
         }
 
-        // If we've already computed this, return cached result (unreferenced)
+        // If we've already computed this, return cached result
         if (memo.containsKey(dd)) {
             JDDNode result = memo.get(dd);
             JDD.Ref(result);
@@ -1687,7 +1689,7 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode var = JDD.Var(dd.getIndex());
         JDDNode result = JDD.ITE(var, thenChild, elseChild);
 
-        // Cache the result (will be dereferenced by caller after substitution completes)
+        // Cache the result
         memo.put(dd, result);
 
         return result;
@@ -1697,34 +1699,26 @@ public class CSGModelChecker extends NonProbModelChecker
     {
         // JDD.ExportDDToDotFile(actNode, "actNode_debug.dot");
         // System.out.println("Exported actNode to actNode_debug.dot");
-        HashSet<Long> maxiActions = new HashSet<>();
-        HashSet<Long> miniActions = new HashSet<>();
+        ArrayList<Long> maxiActionsList = new ArrayList<>();
+        ArrayList<Long> miniActionsList = new ArrayList<>();
 
         JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
         {
             @Override
             public void setElement(long mask, double value, int code)
             {
-                long filteredMask = mask & maxiMask;
+                // long filteredMask = mask & maxiMask;
                 // System.out.println("Maxi Minterm: " + filteredMask  + ", Value: " + value);
-                maxiActions.add(filteredMask);
+                if (!maxiActionsList.contains(mask & maxiMask)) {
+                    maxiActionsList.add(mask & maxiMask);
+                }
+                if (!miniActionsList.contains(mask & miniMask)) {
+                    miniActionsList.add(mask & miniMask);
+                }
             }
         }, 0);
 
-        JDD.TraverseVector(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
-        {
-            @Override
-            public void setElement(long mask, double value, int code)
-            {
-                long filteredMask = mask & miniMask;
-                // System.out.println("Mini Minterm: " + filteredMask + ", Value: " + value);
-                miniActions.add(filteredMask);
-            }
-        }, 0);
-
-        ArrayList<Long> maxiActionsList = new ArrayList<>(maxiActions);
         Collections.sort(maxiActionsList);
-        ArrayList<Long> miniActionsList = new ArrayList<>(miniActions);
         Collections.sort(miniActionsList);
         // for (int i = 0; i < maxiActionsList.size(); i++) {
         //     System.out.println("Maxi Action " + i + ": " + maxiActionsList.get(i));

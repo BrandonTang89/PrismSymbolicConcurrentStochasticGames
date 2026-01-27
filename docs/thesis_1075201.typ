@@ -1,5 +1,8 @@
-#import "@preview/derive-it:0.1.2": *
 #import "@preview/wordometer:0.1.4": total-words, word-count
+#import "@preview/algorithmic:1.0.7"
+#import "@preview/lovelace:0.3.0": *
+#import algorithmic: algorithm-figure, style-algorithm
+#show: style-algorithm
 
 #pdf.attach("thesis_1075201.typ")
 
@@ -87,48 +90,50 @@ Symbolic Verification of Concurrent Stochastic Games using...
 
 // Definitions
 #let bigOP = $op("OP", limits: #true)$
-#let Val = "Val"
-#let Apre = "Apre"
-#let supnorm = "supnorm"
-#let ent = $tack.double$
-#let Act = "Act"
-#let MVMult = "MVMult"
 #let Abstract = "Abstract"
-#let Avail = "Avail"
-#let Constant = "Constant"
-#let val = "val"
+#let act = "act"
+#let Act = "Act"
+#let ADDVars = "ADDVars"
 #let AP = "AP"
-#let Dist = "Dist"
-#let IfThenElse = "IfThenElse"
 #let Apply = "Apply"
-#let op = "op"
-#let vars = "vars"
-#let next = $mono(X)$
-#let Rename = "Rename"
+#let apre = "apre"
+#let Apre = "Apre"
+#let Avail = "Avail"
 #let cl = $chevron.l.double$
+#let Constant = "Constant"
 #let cr = $chevron.r.double$
-#let uni = "U"
-#let old = "old"
-#let new = "new"
-#let tru = "true"
+#let det = "det"
+#let Dist = "Dist"
+#let ent = $tack.double$
 #let fal = "false"
+#let ForAll = "ForAll"
+#let IfThenElse = "IfThenElse"
+#let Implies = "Implies"
 #let Max = "Max"
 #let Min = "Min"
-#let Pre = "Pre"
-#let ForAll = "ForAll"
-#let ThereExists = "ThereExists"
-#let Implies = "Implies"
 #let Modules = "Modules"
-#let Stuck = "Stuck"
-#let state = "state"
-#let trans = "trans"
-#let det = "det"
-#let reachable = "reachable"
-#let apre = "apre"
+#let MVMult = "MVMult"
 #let nent = $tack.double.not$
+#let new = "new"
+#let next = $mono(X)$
+#let old = "old"
+#let op = "op"
+#let pre = "pre"
+#let Pre = "Pre"
+#let reachable = "reachable"
+#let Rename = "Rename"
 #let rew = "rew"
 #let Sat = "Sat"
-#let ADDVars = "ADDVars"
+#let state = "state"
+#let Stuck = "Stuck"
+#let supnorm = "supnorm"
+#let ThereExists = "ThereExists"
+#let trans = "trans"
+#let tru = "true"
+#let uni = "U"
+#let val = "val"
+#let Val = "Val"
+#let vars = "vars"
 
 #let until(..args) = {
   let k = args.pos().at(0, default: none)
@@ -164,7 +169,6 @@ Symbolic Verification of Concurrent Stochastic Games using...
 }
 
 To Do:
-- Hybrid approach theory
 - Description of explicit version with Caching
 - Memory usage for both model construction and model checking
 
@@ -935,7 +939,6 @@ Where
 
 $apre_C (y, x)$ can be computed as follows:
 
-#let act = "act"
 $
   s in apre_C (y, x) & <=> B^s_x (A_y^s) = act_(N\\C)^s \
   A_y^s & = {a in act_C^s | forall b in act_(N\\C)^s space forall s' in S space delta(cl a, b cr, s, s') > 0 -> s' in y} \
@@ -997,7 +1000,6 @@ The second part $V(cl N\\C cr P_(=1) (not phi_2 until() not phi_1))$ can be comp
 
 We compute $v(cl N\\C cr P_(max=1) (square not phi_2))$ via the following (adapted from @concurrentOmegaRegularGames):
 
-#let pre = "pre"
 $ v(cl N\\C cr P_(max=1) (square not phi_2)) = nu x . (pre_(N\\C)(x) inter v(not phi_2)) $
 
 Where $ pre_(N\\C)(X) = {s in S | & exists a_(N\\C) in act^s_(N\\C) forall a_C in act^s_C forall s' in S \
@@ -1135,7 +1137,7 @@ In this section, we describe a fully symbolic implementation of $Val(Z, T, Act_C
 
 Rather than adapting from linear programming,we focus on regret matching, which has control flow independent of the entries of the payoff matrix, allowing a natural symbolic adaptation.
 
-We first ignore coalitions and just consider 2-player zero-sum games with action sets $Act_A = Act_C$ and $Act_B = Act_(N\\C)$ for players A (maximiser) and B (minimiser) respectively. 
+We first ignore coalitions and just consider 2-player zero-sum games with action sets $Act_A = Act_C$ and $Act_B = Act_(N\\C)$ for players A (maximiser) and B (minimiser) respectively.
 
 The payoff matrices for all states are represented as a single ADD
 
@@ -1283,10 +1285,7 @@ From here, we will assume $Z$ has no zero payoffs from valid actions tuples.
 
 The first step involves finding the top of these matrix subtrees. We can do so by recursing over $Z$ from the root. We can identify the top of a matrix subtree as a node whose variable is the first action variable encountered in the path from the root to that node. We then remember visited nodes such that we don't need to traverse the same subgraph multiple times (as the ADD is a directed acyclic graph).
 
-#import "@preview/algorithmic:1.0.7"
-#import algorithmic: algorithm-figure, style-algorithm
-#show: style-algorithm
-#import "@preview/lovelace:0.3.0": *
+
 
 #algorithm-figure(
   "Find Matrix Games",
@@ -1314,7 +1313,7 @@ The first step involves finding the top of these matrix subtrees. We can do so b
   },
 )
 
-We can then
+For each identified matrix game root node, we can build an explicit matrix game.
 
 
 
