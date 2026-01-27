@@ -6,25 +6,83 @@
 
 #pdf.attach("thesis_1075201.typ")
 
-// Implementation Notes
-#let implNotes(x) = [#block(
-  x,
-  stroke: rgb("#5eb575") + 0.03em,
-  fill: rgb("#e3fae9"),
-  radius: 0.3em,
-  inset: 1.5em,
-  width: 100%,
-)]
+// Definitions
+#let bigOP = $op("OP", limits: #true)$
+#let Abstract = "Abstract"
+#let act = "act"
+#let Act = "Act"
+#let ADDVars = "ADDVars"
+#let AP = "AP"
+#let Apply = "Apply"
+#let apre = "apre"
+#let Apre = "Apre"
+#let Avail = "Avail"
+#let cl = $chevron.l.double$
+#let Constant = "Constant"
+#let cr = $chevron.r.double$
+#let det = "det"
+#let Dist = "Dist"
+#let ent = $tack.double$
+#let fal = "false"
+#let ForAll = "ForAll"
+#let IfThenElse = "IfThenElse"
+#let Implies = "Implies"
+#let Max = "Max"
+#let Min = "Min"
+#let Modules = "Modules"
+#let MVMult = "MVMult"
+#let nent = $tack.double.not$
+#let new = "new"
+#let next = $mono(X)$
+#let old = "old"
+#let op = "op"
+#let pre = "pre"
+#let Pre = "Pre"
+#let reachable = "reachable"
+#let Rename = "Rename"
+#let rew = "rew"
+#let Sat = "Sat"
+#let state = "state"
+#let Stuck = "Stuck"
+#let supnorm = "supnorm"
+#let ThereExists = "ThereExists"
+#let trans = "trans"
+#let tru = "true"
+#let uni = "U"
+#let val = "val"
+#let Val = "Val"
+#let vars = "vars"
+
+#let until(..args) = {
+  let k = args.pos().at(0, default: none)
+  if k != none {
+    $space mono(U)^(<=#k) space$
+  } else {
+    $space mono(U) space$
+  }
+}
 
 // Extra Content
-#let show_extra = false
+#let show_extra = true
 #let extra(x) = {
   if show_extra {
-    [#x <no_wc>]
+    [#[#x] <no-wc>]
   } else {
     []
   }
 }
+// Implementation Notes
+#let implNotes(x) = extra([
+  #block(
+    x,
+    stroke: rgb("#5eb575") + 0.03em,
+    fill: rgb("#e3fae9"),
+    radius: 0.3em,
+    inset: 1.5em,
+    width: 100%,
+  )
+])
+
 
 // Page Setup
 #set page(
@@ -83,70 +141,20 @@ Symbolic Verification of Concurrent Stochastic Games using...
 #pagebreak()
 
 // Content Page
-
 #outline(indent: auto)
 
 #pagebreak()
 
-// Definitions
-#let bigOP = $op("OP", limits: #true)$
-#let Abstract = "Abstract"
-#let act = "act"
-#let Act = "Act"
-#let ADDVars = "ADDVars"
-#let AP = "AP"
-#let Apply = "Apply"
-#let apre = "apre"
-#let Apre = "Apre"
-#let Avail = "Avail"
-#let cl = $chevron.l.double$
-#let Constant = "Constant"
-#let cr = $chevron.r.double$
-#let det = "det"
-#let Dist = "Dist"
-#let ent = $tack.double$
-#let fal = "false"
-#let ForAll = "ForAll"
-#let IfThenElse = "IfThenElse"
-#let Implies = "Implies"
-#let Max = "Max"
-#let Min = "Min"
-#let Modules = "Modules"
-#let MVMult = "MVMult"
-#let nent = $tack.double.not$
-#let new = "new"
-#let next = $mono(X)$
-#let old = "old"
-#let op = "op"
-#let pre = "pre"
-#let Pre = "Pre"
-#let reachable = "reachable"
-#let Rename = "Rename"
-#let rew = "rew"
-#let Sat = "Sat"
-#let state = "state"
-#let Stuck = "Stuck"
-#let supnorm = "supnorm"
-#let ThereExists = "ThereExists"
-#let trans = "trans"
-#let tru = "true"
-#let uni = "U"
-#let val = "val"
-#let Val = "Val"
-#let vars = "vars"
-
-#let until(..args) = {
-  let k = args.pos().at(0, default: none)
-  if k != none {
-    $space mono(U)^(<=#k) space$
-  } else {
-    $space mono(U) space$
-  }
-}
-
-
-// Start of Report
-#show: word-count.with(exclude: ("table", "outline", "bibliography", "ded-nat-boxed", <no-wc>))
+// Exclude algorithms, tables, and other non-prose content from word count
+// Start after content page and abstract
+#show: word-count.with(exclude: (
+  "table",
+  "outline",
+  "bibliography",
+  figure.where(kind: "algorithm"), // algorithm figures
+  raw.where(block: true), // code blocks
+  <no-wc>, // manual exclusion label
+))
 
 #set heading(numbering: "1.")
 #show heading.where(level: 1): it => {
@@ -172,7 +180,7 @@ To Do:
 - Description of explicit version with Caching
 - Memory usage for both model construction and model checking
 
-
+// Start of Report
 = Introduction
 
 Formal verification is the process of proving that a system satisfies a given specification or set of properties. Probabilistic model checking is a formal verification technique that deals with systems that exhibit probabilistic behaviour. These probabilistic systems are modelled in different ways, including as Markov chains, Markov decision processes (MDPs), turn-based stochastic games, as well as the focus of this paper, concurrent stochastic games (CSGs).
@@ -444,41 +452,37 @@ Since there is existing code to lex and parse prism-games CSG models, we will on
 === Prism Language for CSGs
 We target CSG models that can be represented with the following grammar:
 
-```
-program         := "csg" decl*
-decl            := const_decl | player_decl | module_decl | reward_decl
-const_decl      := "const" var_type var_name ("=" init_value)? ";"
-player_decl     := "player" player_name mod_name ("," mod_name)* "endplayer"
-module_decl     := "module" mod_name var_decl* command* "endmodule"
-reward_decl     := "rewards" rew_struct_name reward_element* "endrewards"
+#figure(caption: "Prism CSG Grammar")[
+  ```
+  program         := "csg" decl*
+  decl            := const_decl | player_decl | module_decl | reward_decl
+  const_decl      := "const" var_type var_name ("=" init_value)? ";"
+  player_decl     := "player" player_name mod_name ("," mod_name)* "endplayer"
+  module_decl     := "module" mod_name var_decl* command* "endmodule"
+  reward_decl     := "rewards" rew_struct_name reward_element* "endrewards"
 
-var_decl        := var_name ":" var_type ("init" init_value)? ";"
-var_type        := "bool" | "[" int_literal ".." int_literal "]"
+  var_decl        := var_name ":" var_type ("init" init_value)? ";"
+  var_type        := "bool" | "[" int_literal ".." int_literal "]"
 
-command         := "[" action_list "]" guard "->" outcome ("+" outcome)* ";"
-action_list     := "" | action ("," action)*
-outcome         := (prob ":")? update
+  command         := "[" action_list "]" guard "->" outcome ("+" outcome)* ";"
+  action_list     := "" | action ("," action)*
+  outcome         := (prob ":")? update
 
-guard           := boolean_expr
-update          := (update_element ("&" update_element)*)
-update_element  := var_name "'" "=" expr
+  guard           := boolean_expr
+  update          := (update_element ("&" update_element)*)
+  update_element  := var_name "'" "=" expr
 
-reward_element  := state_reward | trans_reward
-state_reward    := guard ":" expr ";"
-trans_reward    := "[" action_list "]" guard ":" expr ";"
-```
+  reward_element  := state_reward | trans_reward
+  state_reward    := guard ":" expr ";"
+  trans_reward    := "[" action_list "]" guard ":" expr ";"
+  ```]
 
 The prism-games CSG model also allows additional syntatic sugar for renaming of variables to easily generate similar modules, type inference of constants, etc. We will not discuss these here as such programs can be rewritten in the above grammar in a straightforward manner. We also do not deal with global variables since it is possible to rewrite models with global variables into one that puts them into a module that is not player controlled.
 
-For example, the following is a CSG model of 2 processes trying to transmit over a shared channel:
+For example, the following is a CSG model of 2 processes trying to transmit over a shared channel from @mediaAccessControlExamplePaper.
 
-```
-// CSG model of medium access control
-// extends model of
-// Brenguier, R.: PRALINE: A tool for computing Nash equilibria in concurrent games.
-// In: Proc. CAV'13. LNCS, vol. 8044, pp. 890-895. Springer (2013)
-// with probability of failure with one or both players transmit
 
+#figure(caption: "Prism CSG Example: Medium Access Control")[```
 csg
 
 player p1 mac1 endplayer
@@ -489,23 +493,17 @@ const double q1; // probability single user successfully transmits
 const double q2; // probability two users successfully transmit
 
 module channel // used to compute joint probability distribution for transmission failure
-
 	c : bool init false; // is there a collision?
-
 	[t1,w2] true -> q1 : (c'=false) + (1-q1) : (c'=true); // only user 1 transmits
 	[w1,t2] true -> q1 : (c'=false) + (1-q1) : (c'=true); // only user 2 transmits
 	[t1,t2] true -> q2 : (c'=false) + (1-q2) : (c'=true); // both users transmit
-
 endmodule
 
 module mac1 // user 1
-
 	s1 : [0..1] init 0; // has player 1 sent?
 	e1 : [0..emax] init emax; // energy level of player 1
-
 	[w1] true -> (s1'=0); // wait
 	[t1] e1>0 -> (s1'=c'?0:1) & (e1'=e1-1); // transmit
-
 endmodule
 
 // construct second user with renaming
@@ -520,7 +518,7 @@ endrewards
 rewards "r2"
 	s2=1 : 1;
 endrewards
-```
+```]
 In CSG models, modules are either player controlled or non-player controlled. At each time-step, each player chooses an action that is executable in all of their controlled modules. Non-player controlled modules are not controlled and serve to react to player actions. All modules then execute simultaneously, resulting in a probabilistic transition to the next state. Variables are either primed or non-primed, where primed variables represent the next state of the variable after a command is executed.
 
 We say a command is valid with respect to a state if its guard is satisfied by that state. We say a command is active with respect to a state and action tuple (tuple of actions selected by the strategy profile of the players) if it is valid with respect to that state and its action(s) are a subset of the action tuple.
@@ -689,20 +687,26 @@ We note that the type of $R^r_trans$ is more general than strictly necessary as 
 == ADD Variables
 For our ADD representing the transition of the model, we need to declare the following groups of ADD variables.
 
-#table(
-  columns: (auto, auto, auto),
-  table.header([*Group*], [*Symbol*], [*Number of Variables*]),
-  [Current state variables],
-  [$S$],
-  [For each `int`: $ceil(log_2("range"(x)))$ variables\
-    For each `bool`: $1$ variable],
+#align(horizon)[
+  #figure(caption: "Groups of ADD Variables")[
 
-  [Next state variables], [$S'$], [Same as above],
+    #table(
+      columns: (auto, auto, auto),
+      align: left + top,
 
-  [Action variables],
-  [$Act_p$],
-  [$ceil(log_2(n_p))$ variables \ where $n_p$ is the number of actions for player $p$, including the idle action],
-)
+      table.header([*Group*], [*Symbol*], [*Number of Variables*]),
+      [Current state variables],
+      [$S$],
+      [For each `int`: $ceil(log_2("range"(x)))$ variables\
+        For each `bool`: $1$ variable],
+
+      [Next state variables], [$S'$], [Same as above],
+
+      [Action variables],
+      [$Act_p$],
+      [$ceil(log_2(n_p))$ variables \ where $n_p$ is the number of actions for player $p$, including the idle action],
+    )]
+]
 
 Variable ordering is important for ADDs to be efficient. The variable ordering for current and next state variables is well studied and implemented for symbolic model checking of MDPs and TSGs in prism @DaveThesis and we will continue using the existing variable ordering heuristics for these variables.
 
@@ -1283,14 +1287,14 @@ $ Z = IfThenElse(T_"avail" and (Z = 0), 10^(10), Z) $
 
 From here, we will assume $Z$ has no zero payoffs from valid actions tuples.
 
-The first step involves finding the top of these matrix subtrees. We can do so by recursing over $Z$ from the root. We can identify the top of a matrix subtree as a node whose variable is the first action variable encountered in the path from the root to that node. We then remember visited nodes such that we don't need to traverse the same subgraph multiple times (as the ADD is a directed acyclic graph).
+The first step involves finding the top of these matrix subtrees. We do so with @findMatrixGamesAlgorithm by recursing over $Z$ from the root. We can identify the top of a matrix subtree as a node whose variable is the first action variable encountered in the path from the root to that node. We then remember visited nodes such that we don't need to traverse the same subgraph multiple times (as the ADD is a directed acyclic graph).
 
 
 
 #algorithm-figure(
   "Find Matrix Games",
   line-numbers: false,
-  inset: 0.0em,
+  inset: -0.3em,
   {
     [
       #pseudocode-list[
@@ -1300,9 +1304,9 @@ The first step involves finding the top of these matrix subtrees. We can do so b
           + *if* u is terminal *or* u $in$ visited *then*
             + *return*
           + *end if*
-          + visited := visited $union$ {u}
+          + visited $<-$ visited $union$ {u}
           + *if* u.var $in$ actV *then*
-            + roots := roots $union$ {u}
+            + roots $<-$ roots $union$ {u}
           + *else*
             + FindMatrixGames(u.high, roots, visited, actV)
             + FindMatrixGames(u.low, roots, visited, actV)
@@ -1311,11 +1315,113 @@ The first step involves finding the top of these matrix subtrees. We can do so b
       ]
     ]
   },
-)
+)<findMatrixGamesAlgorithm>
 
-For each identified matrix game root node, we can build an explicit matrix game.
+For each identified matrix game root node, we use @buildMatrixGameAlgorithm to build an explicit matrix game by 2 iterations through the paths of the subtree. The first iteration collects all the unique actions for both players, and the second iteration fills in the payoff values for each action tuple into the matrix.
 
+#algorithm-figure(
+  "Build Matrix Game",
+  line-numbers: false,
+  inset: -0.3em,
+  {
+    [
+      #pseudocode-list[
+        + *procedure* BuildMatrixGame(\
+          `            `u: ADDNode, maxiVars: List[ADDVar], \
+          `            `miniVars: List[ADDVar])
+          + allMaxActions $<-$ List[]
+          + allMinActions $<-$ List[]
+          + *for each* path $p$ $in$ $u$:
+            + allMaxActions.add($p$.restrictTo(maxiVars))
+            + allMinActions.add($p$.restrictTo(miniVars))
+          + *end for*
+          + matrixGame $<-$ Matrix.OfSize(\
+            `            `allMaxActions.size(), allMinActions.size())
 
+          + *for each* path $p$ $in$ $u$:
+            + aMax $<-$ $p$.restrictTo(maxiVars)
+            + aMin $<-$ $p$.restrictTo(miniVars)
+            + payoff $<-$ $p$.terminalValue()
+            + i $<-$ allMaxActions.indexOf(aMax)
+            + j $<-$ allMinActions.indexOf(aMin)
+            + matrixGame[i][j] $<-$ payoff
+          + *end for*
+          + *return* matrixGame
+        + *end procedure*
+      ]
+    ]
+  },
+) <buildMatrixGameAlgorithm>
+
+For each matrix game, we use the same linear program formulation to find its minimax value as in the explict version @GabrielPhD. We then use @substituteTreesAlgorithm to generate a new ADD that represents the substitution of matrix subtrees with their minimax values.
+
+#algorithm-figure(
+  "Substitute ADD Subtrees with Minimax Values",
+  line-numbers: false,
+  inset: -0.3em,
+  {
+    [
+      #pseudocode-list[
+        + *procedure* substituteTrees(\
+          `            `u: ADDNode, actTrees: Map[ADDNode, Double], \
+          `            `memo: Map[ADDNode, ADDNode])
+          + *if* u $in$ actTrees *then*
+            + *return* Constant(actTrees[u])
+          + *else if* u $in$ memo *then*
+            + *return* memo[u]
+          + *else if* u is terminal *then*
+            + *return* u
+          + *else*
+            + newHigh $<-$ substituteTrees(u.high, actTrees, memo)
+            + newLow $<-$ substituteTrees(u.low, actTrees, memo)
+            + newNode $<-$ IfThenElse(u.var, newHigh, newLow)
+            + memo[u] $<-$ newNode
+            + *return* newNode
+          + *end if*
+        + *end procedure*
+      ]
+    ]
+  },
+) <substituteTreesAlgorithm>
+
+All these steps are put together to do `Val` in  @hybridAlgorithm, taking into account the edge case of a total/empty coalition.
+
+#algorithm-figure(
+  "Hybrid Val Algorithm",
+  line-numbers: false,
+  inset: -0.3em,
+  {
+    [
+      #pseudocode-list[
+        + *procedure* hybridVal(\
+          `            `zero: ADDNode, T: ADDNode,\
+          `            `maxiVars: List[ADDVar], miniVars: List[ADDVar])
+          + *if* maxiVars.isEmpty() *then*
+            + *return* Abstract(min, Z, miniVars)
+          + *else if* miniVars.isEmpty() *then*
+            + *return* Abstract(max, Z, maxiVars)
+          + *end if*
+
+          + T_avail $<-$ Abstract("sum", T, S') > 0
+          + Z $<-$ IfThenElse(T_avail and (Z = zero), $10^(-10)$, Z)
+          + roots $<-$ Set[]
+          + visited $<-$ Set[]
+          + FindMatrixGames(Z, roots, visited, maxiVars $union$ miniVars)
+
+          + actTrees $<-$ Map[]
+          + *for each* root $r$ $in$ roots:
+            + matrixGame $<-$ BuildMatrixGame(r, maxiVars, miniVars)
+            + value $<-$ SolveMinimaxLP(matrixGame)
+            + actTrees[r] $<-$ value
+          + *end for*
+
+          + memo $<-$ Map[]
+          + *return* substituteTrees(Z, actTrees, memo)
+        + *end procedure*
+      ]
+    ]
+  },
+)<hybridAlgorithm>
 
 
 
