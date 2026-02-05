@@ -14,10 +14,10 @@ from dataclasses import dataclass
 from statistics import mean, stdev
 from typing import Any, List, Optional
 
-from csgTests.bench_test_types import ModelCheckBenchmarkConfig
+from csgBenchmarks.bench_test_types import ModelCheckBenchmarkConfig
 
-from csgTests.bench_def_model_check_regret import REGRET_BENCHMARKS
-from csgTests.bench_def_model_check import BENCHMARKS
+from csgBenchmarks.bench_def_model_check_regret import REGRET_BENCHMARKS
+from csgBenchmarks.bench_def_model_check import BENCHMARKS
 
 comparison_modes_regret = {
     "MTBDD w Reg": "-mtbdd --regret",

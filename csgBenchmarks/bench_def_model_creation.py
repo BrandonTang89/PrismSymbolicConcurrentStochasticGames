@@ -1,4 +1,4 @@
-from csgTests.bench_test_types import ModelCreationBenchmarkConfig
+from csgBenchmarks.bench_test_types import ModelCreationBenchmarkConfig
 
 # Define benchmark configurations
 BENCHMARKS = [

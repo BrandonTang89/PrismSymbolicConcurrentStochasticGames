@@ -13,6 +13,7 @@
     pkgs.pyright
     pkgs.dos2unix
     pkgs.async-profiler
+    pkgs.time
   ];
 
   languages = {

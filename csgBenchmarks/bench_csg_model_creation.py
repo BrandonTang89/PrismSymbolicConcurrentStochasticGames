@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from statistics import mean, stdev
 from typing import Any
 
-from csgTests.bench_test_types import ModelCreationBenchmarkConfig
-from csgTests.bench_def_model_creation import BENCHMARKS
+from csgBenchmarks.bench_test_types import ModelCreationBenchmarkConfig
+from csgBenchmarks.bench_def_model_creation import BENCHMARKS
 
 
 @dataclass
@@ -29,6 +29,8 @@ class BenchmarkResult:
     construction_time: float | None = None  # in seconds
     runs: int = 1
     construction_time_std: float | None = None
+    max_memory_kb: int | None = None  # Maximum resident set size in KB
+    max_memory_kb_std: float | None = None
     error: str | None = None
 
 
@@ -70,6 +72,21 @@ def extract_metrics(output: str) -> dict[str, Any]:
     return metrics
 
 
+def extract_time_metrics(time_output: str) -> dict[str, Any]:
+    """Extract metrics from GNU time output."""
+    metrics: dict[str, Any] = {}
+
+    # Extract maximum resident set size (in KB)
+    # GNU time format: "Maximum resident set size (kbytes): 12345"
+    max_rss_match = re.search(
+        r"Maximum resident set size \(kbytes\):\s+(\d+)", time_output
+    )
+    if max_rss_match:
+        metrics["max_memory_kb"] = int(max_rss_match.group(1))
+
+    return metrics
+
+
 def run_benchmark(
     config: ModelCreationBenchmarkConfig, use_mtbdd: bool = True, verbose: bool = False
 ) -> BenchmarkResult:
@@ -77,20 +94,25 @@ def run_benchmark(
     mode = "MTBDD" if use_mtbdd else "Explicit"
     const_str = format_constants(config.constants)
 
-    # Build command
-    cmd_parts = ["prism/bin/prism", config.model_file]
+    # Build command with GNU time wrapper
+    prism_cmd_parts = ["prism/bin/prism", config.model_file]
     if const_str:
-        cmd_parts.extend(["-const", const_str])
+        prism_cmd_parts.extend(["-const", const_str])
     if use_mtbdd:
-        cmd_parts.append("-mtbdd")
+        prism_cmd_parts.append("-mtbdd")
 
-    cmd = " ".join(cmd_parts)
+    prism_cmd = " ".join(prism_cmd_parts)
+
+    # Wrap with GNU time (use /usr/bin/time to avoid shell built-in)
+    # -v flag provides verbose output including max RSS
+    cmd = f"time -v {prism_cmd}"
 
     if verbose:
         print(f"\nRunning ({mode}): {cmd}")
         print(f"Runs: {config.runs}")
 
     construction_times = []
+    memory_usages = []
     last_metrics = {}
     error = None
 
@@ -116,16 +138,31 @@ def run_benchmark(
                         print(f"  Stderr: {proc_result.stderr[:200]}")
                 break
 
-            # Extract metrics
-            output = proc_result.stdout + proc_result.stderr
-            metrics = extract_metrics(output)
+            # Extract metrics from PRISM output (stdout)
+            prism_output = proc_result.stdout
+            metrics = extract_metrics(prism_output)
+
+            # Extract metrics from GNU time output (stderr)
+            time_output = proc_result.stderr
+            time_metrics = extract_time_metrics(time_output)
+
+            # Merge metrics
+            metrics.update(time_metrics)
             last_metrics = metrics
 
             if metrics.get("construction_time") is not None:
                 construction_times.append(metrics["construction_time"])
 
+            if metrics.get("max_memory_kb") is not None:
+                memory_usages.append(metrics["max_memory_kb"])
+
             if verbose and config.runs > 1:
-                print(f" done ({metrics.get('construction_time', '?')}s)")
+                mem_str = (
+                    f", {metrics.get('max_memory_kb', '?')} KB"
+                    if metrics.get("max_memory_kb")
+                    else ""
+                )
+                print(f" done ({metrics.get('construction_time', '?')}s{mem_str})")
 
         except subprocess.TimeoutExpired:
             error = "Command timed out (300s)"
@@ -144,6 +181,9 @@ def run_benchmark(
         stdev(construction_times) if len(construction_times) > 1 else None
     )
 
+    avg_memory = mean(memory_usages) if memory_usages else None
+    std_memory = stdev(memory_usages) if len(memory_usages) > 1 else None
+
     result = BenchmarkResult(
         name=config.name,
         mode=mode,
@@ -154,6 +194,8 @@ def run_benchmark(
         construction_time=avg_construction_time,
         runs=len(construction_times),
         construction_time_std=std_construction_time,
+        max_memory_kb=int(avg_memory) if avg_memory else None,
+        max_memory_kb_std=std_memory,
         error=error,
     )
 
@@ -162,14 +204,14 @@ def run_benchmark(
 
 def print_results_table(results: list[BenchmarkResult]):
     """Print results in a formatted table."""
-    print("\n" + "=" * 120)
+    print("\n" + "=" * 140)
     print("BENCHMARK RESULTS")
-    print("=" * 120)
+    print("=" * 140)
 
     # Header
-    header = f"{'Name':<30} {'Mode':<10} {'Constants':<25} {'States':<10} {'Trans':<10} {'NumNodes':<10} {'Constr(s)':<12}"
+    header = f"{'Name':<30} {'Mode':<10} {'Constants':<20} {'States':<10} {'Trans':<10} {'NumNodes':<10} {'Constr(s)':<14} {'MaxMem(MB)':<12}"
     print(header)
-    print("-" * 120)
+    print("-" * 140)
 
     for result in results:
         states_str = str(result.num_states) if result.num_states else "N/A"
@@ -182,6 +224,7 @@ def print_results_table(results: list[BenchmarkResult]):
 
         if result.error:
             constr_str = f"ERROR: {result.error[:20]}"
+            mem_str = "N/A"
         else:
             if result.construction_time is not None:
                 if result.construction_time_std is not None:
@@ -191,10 +234,21 @@ def print_results_table(results: list[BenchmarkResult]):
             else:
                 constr_str = "N/A"
 
-        row = f"{result.name:<30} {result.mode:<10} {result.constants:<25} {states_str:<10} {trans_str:<10} {trans_matrix_str:<10} {constr_str:<12}"
+            # Convert KB to MB for display
+            if result.max_memory_kb is not None:
+                mem_mb = result.max_memory_kb / 1024.0
+                if result.max_memory_kb_std is not None:
+                    mem_mb_std = result.max_memory_kb_std / 1024.0
+                    mem_str = f"{mem_mb:.2f}±{mem_mb_std:.2f}"
+                else:
+                    mem_str = f"{mem_mb:.2f}"
+            else:
+                mem_str = "N/A"
+
+        row = f"{result.name:<30} {result.mode:<10} {result.constants:<20} {states_str:<10} {trans_str:<10} {trans_matrix_str:<10} {constr_str:<14} {mem_str:<12}"
         print(row)
 
-    print("=" * 120)
+    print("=" * 140)
 
 
 def export_csv(results: list[BenchmarkResult], filename: str):
@@ -213,6 +267,8 @@ def export_csv(results: list[BenchmarkResult], filename: str):
                 "Trans_Matrix_Nodes",
                 "Construction_Time_Avg",
                 "Construction_Time_Std",
+                "Max_Memory_KB",
+                "Max_Memory_KB_Std",
                 "Runs",
                 "Error",
             ]
@@ -229,6 +285,8 @@ def export_csv(results: list[BenchmarkResult], filename: str):
                     result.num_trans_matrix_nodes or "",
                     result.construction_time or "",
                     result.construction_time_std or "",
+                    result.max_memory_kb or "",
+                    result.max_memory_kb_std or "",
                     result.runs,
                     result.error or "",
                 ]

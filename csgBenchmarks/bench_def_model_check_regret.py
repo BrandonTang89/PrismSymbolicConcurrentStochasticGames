@@ -1,4 +1,4 @@
-from csgTests.bench_test_types import ModelCheckBenchmarkConfig
+from csgBenchmarks.bench_test_types import ModelCheckBenchmarkConfig
 
 
 REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
