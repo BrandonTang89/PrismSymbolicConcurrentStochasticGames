@@ -1,0 +1,7 @@
+Name,Mode,Prop,Constants,Results,States,Transitions,PrecompTime,TimeAvg,TimeStd,Max_Memory_KB,Max_Memory_KB_Std,Runs,Error
+Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (small),MTBDD,1,slots=10,0.7876806483459998,1195,122316,0.008,0.16466666666666666,0.011060440015358036,164852,2867.994421194016,3,
+Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (small),Exp w Cache,1,slots=10,0.787680648343,1195,122316,0.495,0.6383333333333333,0.01975685535031661,337410,16137.963357664848,3,
+Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (small),Explicit,1,slots=10,0.787680648343,1195,122316,0.45,0.6536666666666666,0.04100406483915139,336050,5131.150878051953,3,
+Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium),MTBDD,1,slots=23,0.6229987569719999,5121,628172,0.043,1.17,0.06496922348312317,207460,2937.2667566974574,3,
+Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium),Exp w Cache,1,slots=23,0.622998756964,5121,628172,4.434,5.336666666666667,0.12314354767235403,599314,14235.932190528772,3,
+Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium),Explicit,1,slots=23,0.622998756964,5121,628172,5.162,6.046,0.3872557294605208,577896,7308.122604335535,3,

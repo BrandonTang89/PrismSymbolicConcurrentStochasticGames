@@ -15,7 +15,6 @@ from statistics import mean, stdev
 from typing import Any, List, Optional
 
 from csgBenchmarks.bench_test_types import ModelCheckBenchmarkConfig
-
 from csgBenchmarks.bench_def_model_check_regret import REGRET_BENCHMARKS
 from csgBenchmarks.bench_def_model_check import BENCHMARKS
 
@@ -38,13 +37,15 @@ class BenchmarkResult:
     mode: str
     constants: str
     prop_index: int
-    results: Optional[List[float]] = None
     num_states: Optional[int] = None
     num_transitions: Optional[int] = None
-    model_check_time: Optional[float] = None
     precomp_time: Optional[float] = None
-    runs: int = 1
+    model_check_time: Optional[float] = None
     model_check_time_std: Optional[float] = None
+    max_memory_kb: Optional[int] = None
+    max_memory_kb_std: Optional[float] = None
+    results: Optional[List[float]] = None
+    runs: int = 1
     error: Optional[str] = None
 
 
@@ -80,7 +81,7 @@ def extract_metrics(output: str) -> dict:
     if precomp_match:
         metrics["precomp_time"] = float(precomp_match.group(1))
 
-    # Model checking time - try a few common patterns
+    # Model checking time
     time_match = re.search(
         r"Time for model checking:\s+([\d.]+)\s+seconds?",
         output,
@@ -92,12 +93,27 @@ def extract_metrics(output: str) -> dict:
     return metrics
 
 
+def extract_time_metrics(time_output: str) -> dict:
+    """Extract metrics from GNU time output."""
+    metrics: dict = {}
+
+    # Extract maximum resident set size (in KB)
+    # GNU time format: "Maximum resident set size (kbytes): 12345"
+    max_rss_match = re.search(
+        r"Maximum resident set size \(kbytes\):\s+(\d+)", time_output
+    )
+    if max_rss_match:
+        metrics["max_memory_kb"] = int(max_rss_match.group(1))
+
+    return metrics
+
+
 def run_benchmark(
     config: ModelCheckBenchmarkConfig, mode: str, mode_flags: str, verbose: bool = False
 ) -> BenchmarkResult:
     const_str = format_constants(config.constants) or "none"
 
-    cmd_parts = [
+    prism_cmd_parts = [
         "prism/bin/prism",
         config.model_file,
         config.props_file,
@@ -106,17 +122,22 @@ def run_benchmark(
     ]
 
     if config.constants:
-        cmd_parts.extend(["-const", format_constants(config.constants)])
+        prism_cmd_parts.extend(["-const", format_constants(config.constants)])
     if mode_flags:
-        cmd_parts.extend(mode_flags.split())
+        prism_cmd_parts.extend(mode_flags.split())
 
-    cmd = " ".join(cmd_parts)
+    prism_cmd = " ".join(prism_cmd_parts)
+
+    # Wrap with GNU time (use /usr/bin/time to avoid shell built-in)
+    # -v flag provides verbose output including max RSS
+    cmd = f"/usr/bin/time -v {prism_cmd}"
 
     if verbose:
         print(f"\nRunning ({mode}): {cmd}")
         print(f"Runs: {config.runs}")
 
     model_check_times: List[float] = []
+    memory_usages: List[int] = []
     last_metrics: dict = {}
     error: Optional[str] = None
 
@@ -135,16 +156,32 @@ def run_benchmark(
                     print(f"  Stderr: {proc.stderr[:200]}")
                 break
 
-            output = proc.stdout + "\n" + proc.stderr
-            metrics = extract_metrics(output)
+            # Extract metrics from PRISM output (stdout)
+            prism_output = proc.stdout
+            metrics = extract_metrics(prism_output)
+
+            # Extract metrics from GNU time output (stderr)
+            time_output = proc.stderr
+            time_metrics = extract_time_metrics(time_output)
+
+            # Merge metrics
+            metrics.update(time_metrics)
             last_metrics = metrics
 
             if metrics.get("model_check_time") is not None:
                 model_check_times.append(metrics["model_check_time"])
 
+            if metrics.get("max_memory_kb") is not None:
+                memory_usages.append(metrics["max_memory_kb"])
+
             if verbose and config.runs > 1:
                 t = metrics.get("model_check_time", "?")
-                print(f" done ({t}s)")
+                mem_str = (
+                    f", {metrics.get('max_memory_kb', '?')} KB"
+                    if metrics.get("max_memory_kb")
+                    else ""
+                )
+                print(f" done ({t}s{mem_str})")
 
         except subprocess.TimeoutExpired:
             error = "Command timed out (300s)"
@@ -160,6 +197,9 @@ def run_benchmark(
     avg_time = mean(model_check_times) if model_check_times else None
     std_time = stdev(model_check_times) if len(model_check_times) > 1 else None
 
+    avg_memory = mean(memory_usages) if memory_usages else None
+    std_memory = stdev(memory_usages) if len(memory_usages) > 1 else None
+
     result = BenchmarkResult(
         name=config.name,
         mode=mode,
@@ -172,6 +212,8 @@ def run_benchmark(
         precomp_time=last_metrics.get("precomp_time"),
         runs=len(model_check_times) if model_check_times else 0,
         model_check_time_std=std_time,
+        max_memory_kb=int(avg_memory) if avg_memory else None,
+        max_memory_kb_std=std_memory,
         error=error,
     )
 
@@ -190,6 +232,7 @@ def print_results_table(results: List[BenchmarkResult]):
         "Trans",
         "Precomp(s)",
         "Time(s)",
+        "MaxMem(MB)",
         "Runs",
         "Error",
     ]
@@ -209,6 +252,18 @@ def print_results_table(results: List[BenchmarkResult]):
             if r.model_check_time
             else "N/A"
         )
+
+        # Convert KB to MB for display
+        if r.max_memory_kb is not None:
+            mem_mb = r.max_memory_kb / 1024.0
+            if r.max_memory_kb_std is not None:
+                mem_mb_std = r.max_memory_kb_std / 1024.0
+                mem_str = f"{mem_mb:.2f}±{mem_mb_std:.2f}"
+            else:
+                mem_str = f"{mem_mb:.2f}"
+        else:
+            mem_str = "N/A"
+
         err = r.error or ""
 
         rows.append(
@@ -222,6 +277,7 @@ def print_results_table(results: List[BenchmarkResult]):
                 trans_str,
                 precomp_str,
                 time_str,
+                mem_str,
                 str(r.runs),
                 err,
             ]
@@ -287,7 +343,12 @@ def parse_args():
         action="store_true",
         help="Show verbose output during benchmarking",
     )
-    parser.add_argument("--csv", metavar="FILE", help="Export results to CSV file")
+    parser.add_argument(
+        "--csv",
+        metavar="FILE",
+        help="Export results to CSV file",
+        default="csgBenchmarks/results/model_check_benchmarks.csv",
+    )
     return parser.parse_args()
 
 
@@ -308,6 +369,8 @@ def export_csv(results: List[BenchmarkResult], filename: str):
                 "PrecompTime",
                 "TimeAvg",
                 "TimeStd",
+                "Max_Memory_KB",
+                "Max_Memory_KB_Std",
                 "Runs",
                 "Error",
             ]
@@ -325,6 +388,8 @@ def export_csv(results: List[BenchmarkResult], filename: str):
                     r.precomp_time or "",
                     r.model_check_time or "",
                     r.model_check_time_std or "",
+                    r.max_memory_kb or "",
+                    r.max_memory_kb_std or "",
                     r.runs,
                     r.error or "",
                 ]

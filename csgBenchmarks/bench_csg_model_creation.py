@@ -27,10 +27,10 @@ class BenchmarkResult:
     num_transitions: int | None = None
     num_trans_matrix_nodes: int | None = None  # Number of MTBDD Nodes
     construction_time: float | None = None  # in seconds
-    runs: int = 1
     construction_time_std: float | None = None
     max_memory_kb: int | None = None  # Maximum resident set size in KB
     max_memory_kb_std: float | None = None
+    runs: int = 1
     error: str | None = None
 
 
@@ -105,7 +105,7 @@ def run_benchmark(
 
     # Wrap with GNU time (use /usr/bin/time to avoid shell built-in)
     # -v flag provides verbose output including max RSS
-    cmd = f"time -v {prism_cmd}"
+    cmd = f"/usr/bin/time -v {prism_cmd}"
 
     if verbose:
         print(f"\nRunning ({mode}): {cmd}")
@@ -347,6 +347,7 @@ Examples:
         "--csv",
         metavar="FILE",
         help="Export results to CSV file",
+        default="csgBenchmarks/results/model_creation_benchmarks.csv",
     )
     return parser.parse_args()
 
