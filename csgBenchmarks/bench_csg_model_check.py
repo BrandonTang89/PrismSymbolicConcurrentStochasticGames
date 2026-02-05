@@ -347,7 +347,6 @@ def parse_args():
         "--csv",
         metavar="FILE",
         help="Export results to CSV file",
-        default="csgBenchmarks/results/model_check_benchmarks.csv",
     )
     return parser.parse_args()
 
@@ -405,9 +404,14 @@ def main() -> int:
     if args.regret:
         all_benchmarks = REGRET_BENCHMARKS
         available_modes = comparison_modes_regret
+        default_csv = "csgBenchmarks/results/model_check_benchmarks_regret.csv"
     else:
         all_benchmarks = BENCHMARKS
         available_modes = comparison_modes
+        default_csv = "csgBenchmarks/results/model_check_benchmarks.csv"
+
+    # Set CSV filename: use provided value or default based on regret mode
+    csv_filename = args.csv if args.csv else default_csv
 
     benchmarks = all_benchmarks
     if args.benchmarks:
@@ -455,8 +459,7 @@ def main() -> int:
 
     print_results_table(results)
 
-    if args.csv:
-        export_csv(results, args.csv)
+    export_csv(results, csv_filename)
 
     return 0
 
