@@ -137,6 +137,7 @@ def run_benchmark(
         print(f"Runs: {config.runs}")
 
     model_check_times: List[float] = []
+    precomp_times: List[float] = []
     memory_usages: List[int] = []
     last_metrics: dict = {}
     error: Optional[str] = None
@@ -171,6 +172,9 @@ def run_benchmark(
             if metrics.get("model_check_time") is not None:
                 model_check_times.append(metrics["model_check_time"])
 
+            if metrics.get("precomp_time") is not None:
+                precomp_times.append(metrics["precomp_time"])
+
             if metrics.get("max_memory_kb") is not None:
                 memory_usages.append(metrics["max_memory_kb"])
 
@@ -197,6 +201,8 @@ def run_benchmark(
     avg_time = mean(model_check_times) if model_check_times else None
     std_time = stdev(model_check_times) if len(model_check_times) > 1 else None
 
+    avg_precomp = mean(precomp_times) if precomp_times else None
+
     avg_memory = mean(memory_usages) if memory_usages else None
     std_memory = stdev(memory_usages) if len(memory_usages) > 1 else None
 
@@ -209,7 +215,7 @@ def run_benchmark(
         num_states=last_metrics.get("num_states"),
         num_transitions=last_metrics.get("num_transitions"),
         model_check_time=avg_time,
-        precomp_time=last_metrics.get("precomp_time"),
+        precomp_time=avg_precomp,
         runs=len(model_check_times) if model_check_times else 0,
         model_check_time_std=std_time,
         max_memory_kb=int(avg_memory) if avg_memory else None,
@@ -346,7 +352,7 @@ def parse_args():
     parser.add_argument(
         "--csv",
         metavar="FILE",
-        help="Export results to CSV file",
+        help="Export results to CSV file, or use 'default' for a default file name",
     )
     return parser.parse_args()
 
@@ -411,7 +417,10 @@ def main() -> int:
         default_csv = "csgBenchmarks/results/model_check_benchmarks.csv"
 
     # Set CSV filename: use provided value or default based on regret mode
-    csv_filename = args.csv if args.csv else default_csv
+    csv_filename = args.csv if args.csv != "default" else default_csv
+
+    if csv_filename:
+        print(f"CSV output enabled. Results will be saved to: {csv_filename}")
 
     benchmarks = all_benchmarks
     if args.benchmarks:
@@ -459,7 +468,8 @@ def main() -> int:
 
     print_results_table(results)
 
-    export_csv(results, csv_filename)
+    if csv_filename:
+        export_csv(results, csv_filename)
 
     return 0
 
