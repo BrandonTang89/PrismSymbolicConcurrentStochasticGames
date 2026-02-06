@@ -668,7 +668,7 @@ And we can thus terminate when the difference between the upperbound and lowerbo
 9. When we terminate, we will return the final result
 $ val(M) = (overline(x)_a^t)^top M (overline(x)_b^t) $
 
-= Symbolic Representation and Construction of CSGs
+= Symbolic Representation and Construction of CSGs <symbolicConstructionCSGs>
 
 == Goals
 We are aiming to construct an ADD $T$ that represents the transition function $delta$:
@@ -1434,12 +1434,12 @@ The timings measured are wall times, these are measured directly by the prism pr
 These experimental runs are taken as average of 3 runs with the default configuration of the tool (1GB Java Heap limit, 1GB CUDD memory limit) on a machine with a i7-11800H CPU.
 
 == Experimental Results for Model Construction
-We first compare the performance of the symbolic and explict model construction algorithms. Model construction involves parsing the input file, building the transition system (including the reward structures if applicable), and then performing reachability to filter out irrelevant states. We also report the number of states and the size of the MTBDD for the transition system after reachability. The better time/memory performance is bolded.
+We first compare the performance of the symbolic and explict model construction algorithms. Model construction involves parsing the input file, building the transition system (including the reward structures if applicable), and then performing reachability to filter out irrelevant states. The explict version is the one described in @GabrielPhD and the symbolic version is the one described in @symbolicConstructionCSGs.
 
 For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `N/A` values in @model_creation_results.
 
 #show figure: set block(breakable: true)
-#figure(caption: "Model Creation Results")[
+#figure(caption: "Model Construction Results")[
 
   #table(
     columns: (15%, 15%, auto, auto, auto, auto, auto, auto),
@@ -1484,47 +1484,110 @@ For some bigger testcases, it is possible for either the symbolic or explicit mo
   )
 ] <model_creation_results>
 
+We can see that the symbolic model construction method is faster than the symbolic method. Furthermore, the symbolic method is almost always more memory efficient. Such a positive result is expected, similar to that in @symbolicVerificationTurnBasedStochasticGames. Just like for TSGs and MDPs, we were able to construct the symbolic transition system compositionally, which avoids explicitly considering all states, like is done in the explicit method.
+
+Apart from the initial transition relation construction, a large reason for the superior performance of the symbolic method is due to the efficient reachability computation that is done. Both reachability computations are done using fix-point algorithms which extend the set of reachable states. However, the symbolic method can extend the set of reachable states in a more efficient manner by using ADD operations to extend the set of reachable states for all states simultaneously, whereas the explicit method needs to iterate through all states and check for reachability one by one. Furthermore, the memory required to express sets of states is typically smaller with ADDs (BDDs) rather than explictly with bitsets, which explains the lower memory consumption of the symbolic method.
+
+We do note that like all methods that use BDDs/ADDs, variable ordering makes a big difference. For example, in testing with ordering the action variables before the state variables, we were able to construct models for the "User Centric" case study symbolically, but not when ordering the state variables before the action variables. That being said, we choose to keep with ordering the state variables before the action variables to enable the use of the hybrid minimax algorithm in @hybridVal.
+
 == Experimental Results for Model Checking
 
-#table(
-  columns: (25%, 15%, auto, auto, auto, auto, auto, auto),
+#figure(
+  caption: "Comparison of Total Time and Memory Usage for Symbolic, Explicit and Explicit with Caching Model Checking Algorithms",
+)[
+  #table(
+    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
 
-  inset: 10pt,
-  align: horizon,
+    inset: 10pt,
+    align: horizon,
 
-  table.header(
-    table.cell(rowspan: 3)[*Case Study \ [Property]*],
-    table.cell(rowspan: 3)[*Param. Values*],
-    table.cell(colspan: 6)[*Verification Time*],
-    table.cell(colspan: 3)[*Symbolic*],
-    table.cell(colspan: 3)[*Explicit*],
-    [Qual. (s)], [Quant. (s)], [Total (s)],
-    [Qual. (s)], [Quant. (s)], [Total (s)],
-  ),
+    table.header(
+      table.cell(rowspan: 2)[*Case Study: \ Prop ID \ Prop Type \ [Params]*],
+      table.cell(rowspan: 2)[*Args*],
+      table.cell(colspan: 2)[*Symbolic*],
+      table.cell(colspan: 2)[*Explicit*],
+      table.cell(colspan: 2)[*Explicit w Cache*],
+      [*Time\ (s)*], [*Mem\ (MB)*],
+      [*Time\ (s)*], [*Mem\ (MB)*],
+      [*Time\ (s)*], [*Mem\ (MB)*],
+    ),
 
-  table.cell(rowspan: 1)[Jamming 4 \ `<<user>> Pmax=? [ F sent>=slots/2 ]`],
-  [slots=23], [*0.07*], [*1.80*], [*1.87*], [4.22], [2.58], [6.80],
-  table.cell(rowspan: 2)[Jamming 6 \ `<<user>> Pmax=? [ F sent>=slots/2 ]`],
-  [slots=10], [*0.02*], [*0.29*], [*0.31*], [1.32], [0.58], [1.90],
-  [slots=23], [*0.04*], [*2.17*], [*2.22*], [21.77], [3.20], [24.96],
-  table.cell(rowspan: 2)[Jamming 6 \ `<<user>> R{"rew"}max=? [ F t=slots+1 ]`],
-  [slots=10], [*0.00*], [*1.41*], [*1.41*], [0.64], [1.95], [2.59],
-  [slots=23], [*0.01*], [*14.81*], [*14.82*], [4.81], [16.74], [21.54],
-  table.cell(rowspan: 1)[Aloha Backoff 3 \ `<<usr1>>Pmax=?[F (s1=3 & t<=D)]`],
-  [bcmax=4, D=5, q=0.8], [*0.17*], [1.03], [*1.20*], [6.67], [*0.69*], [7.36],
-  table.cell(rowspan: 1)[Aloha Backoff 3 \ `<<usr1>>R{"time"}min=?[F s1=3]`],
-  [bcmax=3, D=2, q=0.8], [*0.05*], [36.87], [36.92], [0.64], [*2.58*], [*3.22*],
-  table.cell(rowspan: 1)[Robot Coordination \ `<<robot1>>Pmax=? [ !"crash" U "goal1" ]`],
-  [q=0.1, l=10], [*0.20*], [5.50], [*5.69*], [4.73], [*1.10*], [5.83],
-  table.cell(rowspan: 1)[Robot Coordination \ `<<robot1>>R{"time1"}min=? [ F "goal1" ]`],
-  [q=0.1, l=10], [*0.00*], [32.04], [32.04], [0.74], [*5.34*], [*6.08*],
-  table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"damage"}min=? [F r=rounds ]`],
-  [rounds=50, K=50], [*0.00*], [0.60], [0.61], [0.07], [*0.35*], [*0.43*],
-  [rounds=100, K=100], [*0.01*], [1.99], [2.00], [0.14], [*0.90*], [*1.05*],
-  table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"i_damage"}min=? [ F r=K ]`],
-  [rounds=50, K=50], [*0.01*], [*0.25*], [*0.26*], [0.08], [0.34], [0.42],
-  [rounds=100, K=100], [*0.01*], [*0.80*], [*0.81*], [0.16], [0.90], [1.06],
-)
+    table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    [10], [*0.17*], [*159.2*], [0.73], [323.8], [0.67], [322.4],
+    [23], [*1.31*], [*201.8*], [7.14], [546.0], [6.98], [543.3],
+    table.cell(rowspan: 3)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    [10], [*0.33*], [*158.8*], [2.42], [536.5], [2.16], [577.1],
+    [23], [*2.64*], [*243.7*], [25.69], [1253.0], [27.64], [1256.5],
+    [24], [N/A], [*212.9*], [N/A], [1248.4], [N/A], [1258.5],
+    table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
+    [10], [*0.79*], [*196.9*], [2.83], [595.2], [2.44], [573.3],
+    [23], [*8.07*], [*456.5*], [20.59], [1248.0], [15.43], [1257.4],
+    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
+    [4,4,0.8], [*0.30*], [*188.7*], [4.27], [699.2], [4.50], [694.4],
+    [5,4,0.8], [*0.78*], [*209.8*], [8.77], [855.4], [6.90], [808.9],
+    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 1 \ `Rmin=? [F..]` \ [D, bcmax, q]],
+    [2,2,0.8], [5.76], [*285.0*], [*1.33*], [334.8], [1.44], [341.5],
+    [2,3,0.8], [26.45], [*416.2*], [*2.83*], [454.6], [4.43], [585.5],
+    table.cell(rowspan: 1)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
+    [10,0.1], [*4.07*], [*316.3*], [5.89], [514.9], [5.91], [533.6],
+    table.cell(rowspan: 1)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
+    [10,0.1], [22.33], [623.7], [5.68], [535.5], [*5.31*], [*504.8*],
+    table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
+    [250,250], [7.25], [*282.2*], [4.24], [306.2], [*2.02*], [303.6],
+    [500,500], [28.04], [*294.9*], [15.83], [359.7], [*6.77*], [394.5],
+    table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
+    [250,250], [2.43], [*222.8*], [3.97], [310.8], [*1.28*], [340.7],
+    [500,500], [8.90], [*277.6*], [14.46], [372.6], [*3.42*], [384.3],
+  )] <model_checking_total_time_and_memory>
+
+#figure(
+  caption: "Comparison of Qualitative and Quantitative Times for Symbolic, Explicit and Explicit with Caching Model Checking Algorithms",
+)[
+  #table(
+    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
+
+    inset: 10pt,
+    align: horizon,
+
+    table.header(
+      table.cell(rowspan: 2)[*Case Study: \ Prop ID \ Prop Type \ [Params]*],
+      table.cell(rowspan: 2)[*Args*],
+      table.cell(colspan: 2)[*Symbolic*],
+      table.cell(colspan: 2)[*Explicit*],
+      table.cell(colspan: 2)[*Explicit w Cache*],
+      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
+      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
+      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
+    ),
+
+    table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    [10], [*0.01*], [0.16], [0.55], [0.19], [0.51], [*0.16*],
+    [23], [*0.04*], [1.27], [5.93], [*1.21*], [5.54], [1.44],
+    table.cell(rowspan: 3)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    [10], [*0.01*], [*0.31*], [1.91], [0.51], [1.58], [0.58],
+    [23], [*0.04*], [*2.59*], [19.07], [6.62], [23.67], [3.96],
+    [24], [*0.05*], [N/A], [N/A], [N/A], [N/A], [N/A],
+    table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
+    [10], [*0.01*], [*0.78*], [0.60], [2.23], [0.61], [1.83],
+    [23], [*0.01*], [*8.06*], [4.40], [16.19], [4.61], [10.82],
+    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
+    [4,4,0.8], [*0.11*], [*0.19*], [3.88], [0.39], [3.90], [0.60],
+    [5,4,0.8], [*0.28*], [0.50], [9.00], [*-0.23*], [6.54], [0.36],
+    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 1 \ `Rmin=? [F..]` \ [D, bcmax, q]],
+    [2,2,0.8], [*0.05*], [5.71], [0.26], [*1.07*], [0.23], [1.21],
+    [2,3,0.8], [*0.05*], [26.40], [0.65], [*2.18*], [0.60], [3.83],
+    table.cell(rowspan: 1)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
+    [10,0.1], [*0.18*], [3.89], [4.75], [*1.14*], [4.74], [1.17],
+    table.cell(rowspan: 1)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
+    [10,0.1], [*0.01*], [22.33], [0.73], [4.95], [0.70], [*4.61*],
+    table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
+    [250,250], [*0.02*], [7.23], [0.46], [3.79], [0.45], [*1.57*],
+    [500,500], [*0.02*], [28.02], [1.15], [14.68], [1.44], [*5.33*],
+    table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
+    [250,250], [*0.01*], [2.42], [0.46], [3.50], [0.40], [*0.89*],
+    [500,500], [*0.02*], [8.88], [1.26], [13.21], [1.18], [*2.24*],
+  )] <model_checking_total_time_and_memory>
+
 
 For regret matching:
 - `<<usr1>>R{"time"}min=?[F s1=3]` with minimally sized constants took times out for the symbolic version (> 10 minutes)

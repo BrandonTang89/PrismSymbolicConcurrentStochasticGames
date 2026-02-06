@@ -1,45 +1,132 @@
+# ...existing code...
 import csv
 import re
 from collections import defaultdict
 from dataclasses import dataclass
+from enum import Enum
 
-csv_file = "results.csv"
+csv_file = "csgBenchmarks/results/model_check_benchmarks.csv"
+
+
+class Modes(Enum):
+    Symbolic = "MTBDD"
+    Explicit = "Explicit"
+    ExplicitCache = "Exp w Cache"
+    SymbolicReg = "MTBDD w Reg"
+    ExplicitReg = "Explicit w Reg"
+
+
+class CommonColumns(Enum):
+    ARGS = "args"
+
+
+class ModeColumns(Enum):
+    QUAL_TIME = "PrecompTime"
+    QUANT_TIME = "QuantTime"
+    TOTAL_TIME = "TimeAvg"
+    MEM = "Max_Memory_KB"
+
+
+Column = CommonColumns | tuple[Modes, ModeColumns]
+
+# order: list[Column] = [
+#     CommonColumns.ARGS,
+#     (Modes.Symbolic, ModeColumns.TOTAL_TIME),
+#     (Modes.Symbolic, ModeColumns.MEM),
+#     (Modes.Explicit, ModeColumns.TOTAL_TIME),
+#     (Modes.Explicit, ModeColumns.MEM),
+#     (Modes.ExplicitCache, ModeColumns.TOTAL_TIME),
+#     (Modes.ExplicitCache, ModeColumns.MEM),
+# ]
+
+order: list[Column] = [
+    CommonColumns.ARGS,
+    (Modes.Symbolic, ModeColumns.QUAL_TIME),
+    (Modes.Symbolic, ModeColumns.QUANT_TIME),
+    (Modes.Explicit, ModeColumns.QUAL_TIME),
+    (Modes.Explicit, ModeColumns.QUANT_TIME),
+    (Modes.ExplicitCache, ModeColumns.QUAL_TIME),
+    (Modes.ExplicitCache, ModeColumns.QUANT_TIME),
+]
+
+
+class PropTypes(Enum):
+    PMAXF = "Pmax=? [F..]"
+    PMAXU = "Pmax=? [..U..]"
+    RMAXF = "Rmax=? [F..]"
+    RMINF = "Rmin=? [F..]"
 
 
 @dataclass
-class VerificationTime:
+class ModeStats:
     precomp_time: float | None  # Qualitative time
-    quant_time: float | None    # Quantitative time (TimeAvg - PrecompTime)
-    total_time: float | None    # Total time (TimeAvg)
+    quant_time: float | None  # Quantitative time (TimeAvg - PrecompTime)
+    total_time: float | None  # Total time (TimeAvg)
+    mem: int | None  # Memory in KB
 
 
 @dataclass
 class TestRun:
     sub_name: str
-    params: list[str]
+    param_values: list[str]  # Just the values, sorted by param name
     states: int
-    symbolic_times: VerificationTime | None
-    explicit_times: VerificationTime | None
+    mode_stats: dict[Modes, ModeStats]  # Stats for each mode
 
 
 @dataclass
 class TestSet:
     name: str
-    prop: str
-    params: list[str]
+    prop_index: int  # Property index
+    prop_type: PropTypes  # Property type
+    param_names: list[str]  # Parameter names, sorted alphabetically
     runs: list[TestRun]
 
 
-def _parse_constants(const_str: str) -> list[str]:
-    if not const_str:
-        return []
-    return [p.strip() for p in const_str.split(",") if p.strip()]
-
-
-def _split_name(name: str) -> tuple[str, str, str]:
+def _parse_constants(const_str: str) -> tuple[list[str], list[str]]:
     """
-    Split a benchmark name into (base_name, property, sub_name).
-    Example: "Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)" -> ("Jamming 4", "<<user>> Pmax=? [ F sent>=slots/2 ]", "medium")
+    Parse constants string and return (param_names, param_values) both sorted by param name.
+    Example: "bcmax=4,D=5,q=0.8" -> (["D", "bcmax", "q"], ["5", "4", "0.8"])
+    """
+    if not const_str:
+        return [], []
+    # Parse into (name, value) pairs
+    pairs = []
+    for p in const_str.split(","):
+        p = p.strip()
+        if "=" in p:
+            name, value = p.split("=", 1)
+            pairs.append((name.strip(), value.strip()))
+    # Sort by parameter name alphabetically
+    pairs.sort(key=lambda x: x[0])
+    # Return names and values separately
+    names = [name for name, value in pairs]
+    values = [value for name, value in pairs]
+    return names, values
+
+
+def _infer_prop_type(prop_str: str) -> PropTypes:
+    """
+    Infer the property type from the property string.
+    Example: "<<user>> Pmax=? [ F sent>=slots/2 ]" -> PropTypes.PMAXF
+    """
+    prop_lower = prop_str.lower()
+    if "pmax" in prop_lower and " f " in prop_lower:
+        return PropTypes.PMAXF
+    elif "pmax" in prop_lower and " u " in prop_lower:
+        return PropTypes.PMAXU
+    elif "rmax" in prop_lower or "r{" in prop_lower and "max" in prop_lower:
+        return PropTypes.RMAXF
+    elif "rmin" in prop_lower or "r{" in prop_lower and "min" in prop_lower:
+        return PropTypes.RMINF
+    # Default fallback
+    return PropTypes.PMAXF
+
+
+def _split_name(name: str) -> tuple[str, int, str, str]:
+    """
+    Split a benchmark name into (base_name, prop_index, property, sub_name).
+    Example: "Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)"
+      -> ("Jamming 4", property_index, "<<user>> Pmax=? [ F sent>=slots/2 ]", "medium")
     If no parenthesis suffix exists, sub_name is "default".
     If no colon exists, property is empty.
     """
@@ -51,115 +138,95 @@ def _split_name(name: str) -> tuple[str, str, str]:
     else:
         main_part = name.strip()
         sub_name = "default"
-    
+
     # Now split main_part by colon to get base_name and property
+    prop_index = 1  # Default property index
     if ":" in main_part:
         base_name, prop = main_part.split(":", 1)
-        return base_name.strip(), prop.strip(), sub_name
-    return main_part, "", sub_name
+        return base_name.strip(), prop_index, prop.strip(), sub_name
+    return main_part, prop_index, "", sub_name
 
 
 def parse_csv_to_testsets(path: str) -> list[TestSet]:
     """
-    Read CSV at `path` (expected header like results.csv) and return TestSets.
-    Groups by base "Name" (stripping trailing parenthesis segments) and then by "Constants";
-    pairs MTBDD and Explicit runs into a TestRun. The sub_name of each TestRun is taken
-    from the parenthesis suffix if present (e.g. "small"/"medium").
-    
-    For each run, calculates:
-    - precomp_time: PrecompTime from CSV
-    - quant_time: TimeAvg - PrecompTime
-    - total_time: TimeAvg
+    Read CSV at `path` and return TestSets.
+    Groups by (base_name, property, property_index) and then by "Constants".
+    Collects stats for all modes present in the data.
     """
-    by_base: dict[tuple[str, str], dict[str, dict]] = defaultdict(dict)
+    by_base: dict[tuple[str, str, int], dict[str, dict]] = defaultdict(dict)
     with open(path, newline="") as f:
         reader = csv.DictReader(f)
         for row in reader:
             raw_name = row.get("Name", "").strip()
-            base_name, prop, sub_name = _split_name(raw_name)
-            mode = row.get("Mode", "").strip()
+            base_name, prop_index, prop, sub_name = _split_name(raw_name)
+
+            # Get prop_index from CSV if available
+            if row.get("Prop"):
+                prop_index = int(row["Prop"])
+
+            mode_str = row.get("Mode", "").strip()
             const_str = (row.get("Constants") or "").strip()
 
-            entry = by_base[(base_name, prop)].setdefault(
+            # Map mode string to Modes enum
+            mode = None
+            for m in Modes:
+                if m.value == mode_str:
+                    mode = m
+                    break
+
+            if mode is None:
+                continue  # Skip unknown modes
+
+            key = (base_name, prop, prop_index)
+            entry = by_base[key].setdefault(
                 const_str, {"sub_name": sub_name, "modes": {}}
             )
 
-            # parse fields
+            # Parse fields
             states = int(row["States"]) if row.get("States") else None
-            precomp_time = (
-                float(row["PrecompTime"])
-                if row.get("PrecompTime")
-                else None
-            )
-            time_avg = (
-                float(row["TimeAvg"])
-                if row.get("TimeAvg")
-                else None
-            )
-            
+            precomp_time = float(row["PrecompTime"]) if row.get("PrecompTime") else None
+            time_avg = float(row["TimeAvg"]) if row.get("TimeAvg") else None
+            mem = int(row["Max_Memory_KB"]) if row.get("Max_Memory_KB") else None
+
             # Calculate quantitative time (TimeAvg - PrecompTime)
             quant_time = None
             if time_avg is not None and precomp_time is not None:
                 quant_time = time_avg - precomp_time
-            
-            entry["modes"][mode] = {
-                "states": states,
-                "precomp_time": precomp_time,
-                "quant_time": quant_time,
-                "total_time": time_avg,
-                "const_str": const_str,
-            }
+
+            entry["modes"][mode] = ModeStats(
+                precomp_time=precomp_time,
+                quant_time=quant_time,
+                total_time=time_avg,
+                mem=mem,
+            )
+            entry["states"] = states
 
     testsets: list[TestSet] = []
-    for (base_name, prop), const_map in by_base.items():
+    for (base_name, prop, prop_index), const_map in by_base.items():
         runs: list[TestRun] = []
-        params_set: set[str] = set()
+        param_names_set: set[str] = set()
         for const_str, entry in const_map.items():
             modes = entry["modes"]
             sub_name = entry.get("sub_name", const_str or "default")
-            mtbdd = modes.get("MTBDD")
-            explicit = modes.get("Explicit")
-            
-            # prefer states from MTBDD, fallback to Explicit
-            states = (
-                mtbdd.get("states")
-                if mtbdd and mtbdd.get("states") is not None
-                else explicit.get("states")
-                if explicit
-                else None
-            )
-            
-            # Create VerificationTime objects
-            symbolic_times = None
-            if mtbdd:
-                symbolic_times = VerificationTime(
-                    precomp_time=mtbdd.get("precomp_time"),
-                    quant_time=mtbdd.get("quant_time"),
-                    total_time=mtbdd.get("total_time"),
-                )
-            
-            explicit_times = None
-            if explicit:
-                explicit_times = VerificationTime(
-                    precomp_time=explicit.get("precomp_time"),
-                    quant_time=explicit.get("quant_time"),
-                    total_time=explicit.get("total_time"),
-                )
-            
-            params = _parse_constants(const_str)
-            params_set.update(p.split("=", 1)[0] for p in params)
+            states = entry.get("states", 0)
+
+            param_names, param_values = _parse_constants(const_str)
+            param_names_set.update(param_names)
+
             tr = TestRun(
                 sub_name=sub_name,
-                params=params,
+                param_values=param_values,
                 states=states or 0,
-                symbolic_times=symbolic_times,
-                explicit_times=explicit_times,
+                mode_stats=modes,
             )
             runs.append(tr)
+
+        prop_type = _infer_prop_type(prop)
         ts = TestSet(
             name=base_name,
-            prop=prop,
-            params=sorted(params_set),
+            prop_index=prop_index,
+            prop_type=prop_type,
+            param_names=sorted(param_names_set),
             runs=sorted(runs, key=lambda r: r.states),
         )
         testsets.append(ts)
@@ -172,85 +239,109 @@ def _fmt_time(t: float) -> str:
     return f"{t:.2f}"
 
 
-def _fmt_time_cell(time_val: float | None, bold: bool = False) -> str:
-    """Format a time value for table cell, with optional bolding."""
-    if time_val is None:
-        return "N/A"
-    formatted = _fmt_time(time_val)
-    return f"*{formatted}*" if bold else formatted
+def _fmt_mem(kb: int) -> str:
+    """Format memory in KB to MB."""
+    return f"{kb / 1024:.1f}"
 
 
 def get_typst_rows(results: list[TestSet]) -> str:
     """
-    Generate Typst table rows for verification times.
-    Each row contains: params, symbolic (qual, quant, total), explicit (qual, quant, total)
-    Bolds the faster time for each component (qual, quant, total).
+    Generate Typst table rows for verification results.
+    Rows grouped by case study + property.
+    First column: case study name, property index, property type.
+    Second column: arguments (sorted alphabetically, values only).
+    Remaining columns: mode statistics as specified in the order list.
+    For each mode statistic type, bold the best value across all modes.
     """
     output = ""
     for result in results:
-        prop_str = f" \\ `{result.prop}`" if result.prop else ""
-        output += f"table.cell(rowspan: {len(result.runs)})[{result.name}{prop_str}],\n"
+        # First column: case study name with property info
+        prop_type_str = result.prop_type.value
+        output += f"table.cell(rowspan: {len(result.runs)})[{result.name}: \\ Prop {result.prop_index} \\ `{prop_type_str}` \\ [{', '.join(result.param_names)}]],\n"
 
         for run in result.runs:
-            sym = run.symbolic_times
-            exp = run.explicit_times
+            # Collect all stat values for each ModeColumns type to determine best
+            stat_values: dict[ModeColumns, list[tuple[Modes, float | int]]] = {
+                mc: [] for mc in ModeColumns
+            }
 
-            # Format symbolic times
-            if sym is None:
-                sym_qual = "N/A"
-                sym_quant = "N/A"
-                sym_total = "N/A"
-            else:
-                sym_qual = _fmt_time(sym.precomp_time) if sym.precomp_time is not None else "N/A"
-                sym_quant = _fmt_time(sym.quant_time) if sym.quant_time is not None else "N/A"
-                sym_total = _fmt_time(sym.total_time) if sym.total_time is not None else "N/A"
+            for mode, stats in run.mode_stats.items():
+                if stats.total_time is not None:
+                    stat_values[ModeColumns.TOTAL_TIME].append((mode, stats.total_time))
+                if stats.mem is not None:
+                    stat_values[ModeColumns.MEM].append((mode, stats.mem))
+                if stats.precomp_time is not None:
+                    stat_values[ModeColumns.QUAL_TIME].append(
+                        (mode, stats.precomp_time)
+                    )
+                if stats.quant_time is not None:
+                    stat_values[ModeColumns.QUANT_TIME].append((mode, stats.quant_time))
 
-            # Format explicit times
-            if exp is None:
-                exp_qual = "N/A"
-                exp_quant = "N/A"
-                exp_total = "N/A"
-            else:
-                exp_qual = _fmt_time(exp.precomp_time) if exp.precomp_time is not None else "N/A"
-                exp_quant = _fmt_time(exp.quant_time) if exp.quant_time is not None else "N/A"
-                exp_total = _fmt_time(exp.total_time) if exp.total_time is not None else "N/A"
+            # Determine best (smallest) value for each stat type
+            best_modes: dict[ModeColumns, set[Modes]] = {}
+            for mc, values in stat_values.items():
+                if values:
+                    min_val = min(val for _, val in values)
+                    best_modes[mc] = {
+                        mode for mode, val in values if abs(val - min_val) < 1e-9
+                    }
+                else:
+                    best_modes[mc] = set()
 
-            # Determine which times to bold (faster method for each time component)
-            if sym is not None and exp is not None:
-                # Compare qualitative times (PrecompTime)
-                if sym.precomp_time is not None and exp.precomp_time is not None:
-                    if abs(sym.precomp_time - exp.precomp_time) >= 1e-12:
-                        if sym.precomp_time < exp.precomp_time:
-                            sym_qual = f"*{sym_qual}*"
-                        else:
-                            exp_qual = f"*{exp_qual}*"
+            # Build column data
+            column_data: dict[Column, str] = {}
+
+            # Args column
+            column_data[CommonColumns.ARGS] = f"[{','.join(run.param_values)}]"
+
+            # Mode stat columns
+            for col in order:
+                if col == CommonColumns.ARGS:
+                    continue
+
+                if isinstance(col, tuple):
+                    mode, mode_col = col
+
+                    if run.mode_stats.get(mode) is None:
+                        column_data[col] = "[N/A]"
+                        continue
                     else:
-                        sym_qual = f"*{sym_qual}*"
-                        exp_qual = f"*{exp_qual}*"
+                        stats = run.mode_stats[mode]
 
-                # Compare quantitative times (TimeAvg - PrecompTime)
-                if sym.quant_time is not None and exp.quant_time is not None:
-                    if abs(sym.quant_time - exp.quant_time) >= 1e-12:
-                        if sym.quant_time < exp.quant_time:
-                            sym_quant = f"*{sym_quant}*"
-                        else:
-                            exp_quant = f"*{exp_quant}*"
+                    # Get the value and format it
+                    value = None
+                    formatted = "N/A"
+                    if mode_col == ModeColumns.TOTAL_TIME:
+                        value = stats.total_time
+                        if value is not None:
+                            formatted = _fmt_time(value)
+                    elif mode_col == ModeColumns.MEM:
+                        value = stats.mem
+                        if value is not None:
+                            formatted = _fmt_mem(value)
+                    elif mode_col == ModeColumns.QUAL_TIME:
+                        value = stats.precomp_time
+                        if value is not None:
+                            formatted = _fmt_time(value)
+                    elif mode_col == ModeColumns.QUANT_TIME:
+                        value = stats.quant_time
+                        if value is not None:
+                            formatted = _fmt_time(value)
+
+                    if value is None:
+                        column_data[col] = "[N/A]"
                     else:
-                        sym_quant = f"*{sym_quant}*"
-                        exp_quant = f"*{exp_quant}*"
+                        # Bold if this mode has the best value for this stat type
+                        is_best = mode in best_modes.get(mode_col, set())
+                        if is_best and len(best_modes.get(mode_col, set())) < len(
+                            run.mode_stats
+                        ):
+                            formatted = f"*{formatted}*"
+                        column_data[col] = f"[{formatted}]"
 
-                # Compare total times (TimeAvg)
-                if sym.total_time is not None and exp.total_time is not None:
-                    if abs(sym.total_time - exp.total_time) >= 1e-12:
-                        if sym.total_time < exp.total_time:
-                            sym_total = f"*{sym_total}*"
-                        else:
-                            exp_total = f"*{exp_total}*"
-                    else:
-                        sym_total = f"*{sym_total}*"
-                        exp_total = f"*{exp_total}*"
-
-            output += f"[{', '.join(run.params)}], [{sym_qual}], [{sym_quant}], [{sym_total}], [{exp_qual}], [{exp_quant}], [{exp_total}],\n"
+            # Output row
+            row_cells = [column_data.get(col, "[N/A]") for col in order]
+            output += f"{', '.join(row_cells)},\n "
 
     return output
 
