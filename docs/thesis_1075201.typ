@@ -1529,10 +1529,10 @@ We first consider the linear programming variants.
     table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
     [10], [*0.19*], [*161.1*], [0.67], [335.0], [0.65], [321.2],
     [23], [*1.24*], [*202.5*], [5.80], [588.1], [5.25], [570.7],
-    table.cell(rowspan: 3)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
     [10], [*0.25*], [*159.2*], [1.81], [588.8], [1.78], [591.5],
     [23], [*1.76*], [*247.0*], [34.41], [1246.3], [32.60], [1252.4],
-    [24], [N/A], [*211.5*], [N/A], [1261.4], [N/A], [1248.9],
+    // [24], [N/A], [*211.5*], [N/A], [1261.4], [N/A], [1248.9],
     table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
     [10], [*1.06*], [*201.5*], [3.25], [584.0], [3.04], [553.3],
     [23], [*12.29*], [*455.5*], [27.08], [1248.9], [21.55], [1241.5],
@@ -1579,10 +1579,10 @@ We first consider the linear programming variants.
     table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
     [10], [*0.01*], [0.18], [0.46], [0.20], [0.51], [*0.15*],
     [23], [*0.04*], [1.20], [4.49], [1.31], [4.35], [*0.90*],
-    table.cell(rowspan: 3)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
     [10], [*0.01*], [*0.24*], [1.22], [0.59], [1.30], [0.49],
     [23], [*0.04*], [*1.72*], [28.95], [5.46], [28.52], [4.07],
-    [24], [*0.09*], [N/A], [N/A], [N/A], [N/A], [N/A],
+    // [24], [*0.09*], [N/A], [N/A], [N/A], [N/A], [N/A],
     table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
     [10], [*0.01*], [*1.05*], [0.69], [2.56], [0.83], [2.21],
     [23], [*0.01*], [*12.28*], [5.73], [21.35], [6.46], [15.09],
@@ -1663,15 +1663,62 @@ Like what we saw for the linear programming based variants, the symbolic regret 
 While the idea of a purely symbolic approach via symbolic regret matching is an interesting concept, it does not seem to be a practical approach for model checking CSGs at the moment.
 
 == Profiling <profiling>
-Focusing on the faster linear programming based methods, we use profiling to derive more insights into the bottlenecks of the symbolic and explicit (without caching) model checking algorithms.
+Focusing on the faster linear programming based methods, we use profiling to derive more insights into the bottlenecks of the symbolic model checking algorithms.
 
-We use "async-profiler" @asyncProfiler, which is a sampling profiler that can give track both Java and native stack frames, allowing us to accurately capture the time spent in both the Java code as well as the native CUDD code. We analyse the "flamegraph" output of async-profiler, which gives a visual representation of the call stack and the time spent in each method.
+We use "async-profiler" @asyncProfiler, which is a sampling profiler that can give track both Java and native stack frames, allowing us to accurately capture the time spent in both the Java code as well as the native CUDD code. We analyse the "flamegraph" output of async-profiler, which gives a visual representation of the call stack and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
 
 Note that while this section is presented after the methodology and experimental results, profiling was used to guide the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. Thus, the flame graphs presented here are of the final version of the implementations done.
 
 For each model and property with the algorithms profiled, we find the arguments that result in the algorithm taking a reasonable but sufficiently long time to run to get accurate profiling results.
 
+First analyse the flame graph for runs of the symbolic algorithm.
 
+@flame_graph_symbolic_jamming6p2 is a flame graph of the symbolic model checking algorithm for second property of "Jamming 6", `<<user>> R{"rew"}max=? [ F t=slots+1 ]`.
+
+#figure(caption: "Flame Graph for Symbolic Model Checking of Jamming 6 Prop 2")[
+  #image("img/annotated_jamming6p2_mtbdd.png")
+] <flame_graph_symbolic_jamming6p2>
+
+We can roughly divide the flame graph into 5 significant sections.
+#figure(caption: "Sections of the Flame Graph for Symbolic Execution on Jamming 6")[
+  #set table(
+    stroke: (x, y) => {
+      if y == 0 { (bottom: 0.7pt + black) }
+      if x == 0 { (right: 0.7pt + black) }
+    },
+  )
+
+  #table(
+    columns: (20%, auto),
+    inset: 10pt,
+    align: (center, left),
+    // per-column alignment: col1 center, col2 left
+
+    table.header([*Section*], table.cell(align: center)[*Description*]),
+    [A], [Time spent not in the main thread, particularly time spent for garbage collection.],
+    [B],
+    [Time spent doing ADD operations like `MVMult` and `Apply`, which are used to construct `Z` symbolically for all states at once.],
+
+    [C],
+    [Time to build each matrix game for each state out of `Z` within the hybrid `val`, and time taken to rebuild the ADD after solving the matrix game.],
+
+    [D], [Time spent to build the linear program for each matrix game and to solve it with the LP solver.],
+    [E], [The rest of the time],
+  )
+]
+
+
+We thus see that in this case, the time spent is mostly split between doing the `MVMult` operations and the linear programming solving. Other areas like building the matrix games and the rest of the code take much less time in comparison. We note that from the evaluation, this testcase favours the symbolic implementation rather than the explicit implementation.
+
+On the otherhand, if we take a look at @flame_graph_symbolic_aloha3p1, which is the flame graph for the symbolic model checking algorithm for the 1st property of "Aloha Backoff 3", `<<usr1>>R{"time"}min=?[F s1=3]`, we see a very different picture.
+
+#figure(caption: "Flame Graph for Symbolic Model Checking of Aloha Backoff 3 Prop 1")[
+  #image("img/annotated_alohabackoff3p1_mtbdd.png")
+] <flame_graph_symbolic_aloha3p1>
+
+In this case, the vast majority of the time is spent in doing ADD operations (and `MVMult` in particular accounts for about 50% of the total time). On the otherhand, the time taken to solve the linear programming problems is too small to be viewed without zooming into the `val` method in the flame graph (it is counted as part of section D in @flame_graph_symbolic_aloha3p1). We note that this property is one where the symbolic implementation performs much worse than the explicit implementation, which is likely due to the fact that the ADDs are much larger and more complex in this case, making the symbolic operations on them more costly.
+
+The most important conclusion that we can derive from these flame graphs is that in any case, it seems that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases. This suggests that any performance issue on the symbolic version is likely intrinstic to using symbolic representations and ADD operations and should be focus of further research rather than trying to optimise the hybrid `val` operation.
 
 
 
