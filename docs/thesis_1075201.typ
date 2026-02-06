@@ -1426,8 +1426,8 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 We will see in @profiling that the translation between symbolic and explicit representations is not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
 
 
-= Experimental Results
-We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardised real-world case studies. We do so by comparing the performance of the symbolic algorithms with their explicit counterparts.
+= Experimental Results and Analysis
+We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardised real-world case studies that can be found the #link("https://www.prismmodelchecker.org/games/casestudies.php")[prism-games webpage]. We do so by comparing the performance of the symbolic algorithms with their explicit counterparts.
 
 The timings measured are wall times, these are measured directly by the prism program, allowing it to display timings for different parts of its execution (model construction, precomputation, value iteration). The memory usage measured is the maximum resident set size as measured by the unix `time` utility. Measuring the memory of the entire process ensures we capture memory use by both java as well as the native CUDD code.
 
@@ -1663,15 +1663,13 @@ Like what we saw for the linear programming based variants, the symbolic regret 
 While the idea of a purely symbolic approach via symbolic regret matching is an interesting concept, it does not seem to be a practical approach for model checking CSGs at the moment.
 
 == Profiling <profiling>
-Focusing on the faster linear programming based methods, we use profiling to derive more insights into the bottlenecks of the symbolic model checking algorithms.
+Focusing on the faster linear programming based methods, we use profiling to derive more insights into the bottlenecks of the hybrid symbolic model checking algorithm.
 
 We use "async-profiler" @asyncProfiler, which is a sampling profiler that can give track both Java and native stack frames, allowing us to accurately capture the time spent in both the Java code as well as the native CUDD code. We analyse the "flamegraph" output of async-profiler, which gives a visual representation of the call stack and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
 
-Note that while this section is presented after the methodology and experimental results, profiling was used to guide the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. Thus, the flame graphs presented here are of the final version of the implementations done.
+Note that while this section is presented after the methodology and experimental results, profiling was used to guide the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. Thus, the flame graphs presented here are of the final version of the implementation done.
 
-For each model and property with the algorithms profiled, we find the arguments that result in the algorithm taking a reasonable but sufficiently long time to run to get accurate profiling results.
-
-First analyse the flame graph for runs of the symbolic algorithm.
+For each property we profile for, we find the arguments that result in the algorithm taking a reasonable but sufficiently long time to run to get accurate profiling results.
 
 @flame_graph_symbolic_jamming6p2 is a flame graph of the symbolic model checking algorithm for second property of "Jamming 6", `<<user>> R{"rew"}max=? [ F t=slots+1 ]`.
 
@@ -1680,7 +1678,7 @@ First analyse the flame graph for runs of the symbolic algorithm.
 ] <flame_graph_symbolic_jamming6p2>
 
 We can roughly divide the flame graph into 5 significant sections.
-#figure(caption: "Sections of the Flame Graph for Symbolic Execution on Jamming 6")[
+#figure(caption: "Sections of the Flame Graph for Symbolic Model Checking Executions")[
   #set table(
     stroke: (x, y) => {
       if y == 0 { (bottom: 0.7pt + black) }
@@ -1703,12 +1701,12 @@ We can roughly divide the flame graph into 5 significant sections.
     [Time to build each matrix game for each state out of `Z` within the hybrid `val`, and time taken to rebuild the ADD after solving the matrix game.],
 
     [D], [Time spent to build the linear program for each matrix game and to solve it with the LP solver.],
-    [E], [The rest of the time],
+    [E], [The rest of the time, including model construction],
   )
 ]
 
 
-We thus see that in this case, the time spent is mostly split between doing the `MVMult` operations and the linear programming solving. Other areas like building the matrix games and the rest of the code take much less time in comparison. We note that from the evaluation, this testcase favours the symbolic implementation rather than the explicit implementation.
+We thus see that in this case, the time spent is mostly split between doing the ADD operations and the linear programming solving. Other areas like building the matrix games and the rest of the code take much less time in comparison. We note that from the evaluation, this testcase favours the symbolic implementation rather than the explicit implementation.
 
 On the otherhand, if we take a look at @flame_graph_symbolic_aloha3p1, which is the flame graph for the symbolic model checking algorithm for the 1st property of "Aloha Backoff 3", `<<usr1>>R{"time"}min=?[F s1=3]`, we see a very different picture.
 
@@ -1718,23 +1716,62 @@ On the otherhand, if we take a look at @flame_graph_symbolic_aloha3p1, which is 
 
 In this case, the vast majority of the time is spent in doing ADD operations (and `MVMult` in particular accounts for about 50% of the total time). On the otherhand, the time taken to solve the linear programming problems is too small to be viewed without zooming into the `val` method in the flame graph (it is counted as part of section D in @flame_graph_symbolic_aloha3p1). We note that this property is one where the symbolic implementation performs much worse than the explicit implementation, which is likely due to the fact that the ADDs are much larger and more complex in this case, making the symbolic operations on them more costly.
 
-The most important conclusion that we can derive from these flame graphs is that in any case, it seems that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases. This suggests that any performance issue on the symbolic version is likely intrinstic to using symbolic representations and ADD operations and should be focus of further research rather than trying to optimise the hybrid `val` operation.
+An important conclusion that we can derive from these flame graphs is that in any case, it seems that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases. This suggests that any performance issue on the symbolic version is likely intrinstic to using our symbolic representations and the ADD operations we describe in @symbolicModelCheckingCSGs rather than in the hybrid approach to do `Val`.
 
+While not the main focus of the paper, we also profiled the explicit model checking algorithm on the same two properties.
 
+#figure(caption: "Flame Graph for Explicit Model Checking of Jamming 6 Prop 2")[
+  #image("img/annotated_jamming6p2_exp.png")
+] <flame_graph_explicit_jamming6p2>
+
+#figure(caption: "Flame Graph for Explicit Model Checking of Aloha Backoff 3 Prop 1")[
+  #image("img/annotated_alohabackoff3p1_exp.png")
+] <flame_graph_explicit_aloha3p1>
+
+We can divide these flame graphs into 6 different sections.
+
+#figure(caption: "Sections of the Flame Graph for Explicit Model Checking Executions")[
+  #set table(
+    stroke: (x, y) => {
+      if y == 0 { (bottom: 0.7pt + black) }
+      if x == 0 { (right: 0.7pt + black) }
+    },
+  )
+
+  #table(
+    columns: (20%, auto),
+    inset: 10pt,
+    align: (center, left),
+    // per-column alignment: col1 center, col2 left
+
+    table.header([*Section*], table.cell(align: center)[*Description*]),
+    [A], [Time spent not in the main thread, particularly time spent for JIT compilation and garbage collection],
+    [B], [Time spent doing qualitative precomputation],
+    [C], [Time spent constructing each matrix game in value iteration],
+    [D], [Time spent constructing and solving linear programs],
+    [E], [Time spent in model construction (including reachability)],
+    [F], [The rest of the time],
+  )
+]
+We can see that between the 2 graphs, like in the case for the symbolic profiling, the Aloha Backoff 3 property has much more time spent in constructing the matrix games than the Jamming 6 property. However, this difference is definitely less stark than in the symbolic version, explaining superior performance of the explicit version on the Aloha Backoff 3 property.
+
+Compared to the symbolic version, we see much more time allocated to non-main thread activities such as JIT compilation and garbage collection. This is also expected since most of the hot spots in the explicit version are in Java code where as in the symbolic version, a lot of the hot spots are in the native CUDD code where there is no JIT compilation and less garbage collection. This means that the explicit version could potentially benefit more from a rewrite in native code rather than Java, whereas the symbolic version is likely to still be bottlenecked by the ADD operations since its hot spots are in CUDD code, which is already native code.
 
 = Conclusion
+In this project, we have formulated theory for and implemented a symbolic model construction and hybrid property checking algorithm for concurrent stochastic games, which is the first of its kind. We have shown that our symbolic model checking algorithm can outperform the existing explicit model checking algorithm in terms of both time and memory usage on a variety of case studies. We have also provided theory for and evaluated a purely symbolic model checking algorithm based on symbolic regret matching, which is an interesting idea but does not seem to be practical at the moment. We have profiled our implementation to identify that the main bottlenecks in the symbolic model checking algorithm are in the ADD operations to construct the matrices, which guides us towards potential future optimizations.
+
 == Furtherwork
 We have only considered a limited subset of the full rPATL logic for CSG properties. In particular, we have not considered situations with more than 2 coalitions, general-sum properties, multi-objective properties and some other variants of reward properties, e.g. $mono(F c)$. Existing strategies for some of these ideas have been explored in @correlatedEquilibriaAndFairnessInCSGs but it remains to be seen how well they can be adapted to work symbolically.
 
 We also have yet to implement strategy synthesis for the computed optimal strategies. These strategies should be fairly easy to represent symbolically but will need to be processed to be output in a human-readable format.
 
-Finally, there is definitely scope for further improving the variations of the model checking algorithms that use (symbolic) regret matching. The field of regret matching is quickly evolving with several new variations such as @scalaInvariantRM coming out in recent years. It would be interesting to see how well these new algorithms can be adapted to work symbolically and how they compare to the current discounted regret matching approach.
+Finally, there is scope for further improving the variations of the model checking algorithms that use (symbolic) regret matching. The field of regret matching is quickly evolving with several new variations such as @scalaInvariantRM coming out in recent years. It would be interesting to see how well these new algorithms can be adapted to work symbolically and how they compare to the current discounted regret matching approach.
 
 
 #pagebreak()
 #bibliography("works.bib")
 
-== References
-- https://www.cs.ox.ac.uk/people/david.parker/papers/arcras-pmc.pdf
-- https://www.ma.imperial.ac.uk/~dturaev/neller-lanctot.pdf
-- https://www.cs.cmu.edu/~sandholm/cs15-888F21/L03_regret.pdf
+// == References
+// - https://www.cs.ox.ac.uk/people/david.parker/papers/arcras-pmc.pdf
+// - https://www.ma.imperial.ac.uk/~dturaev/neller-lanctot.pdf
+// - https://www.cs.cmu.edu/~sandholm/cs15-888F21/L03_regret.pdf
