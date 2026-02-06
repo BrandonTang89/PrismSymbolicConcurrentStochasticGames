@@ -1426,12 +1426,20 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 We will see in @profiling that the translation between symbolic and explicit representations is not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
 
 
-
 = Experimental Results
-== CSG Benchmarks
-== Experimental Results for Model Construction
-For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `N/A` values in the following table.
+We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardised real-world case studies. We do so by comparing the performance of the symbolic algorithms with their explicit counterparts.
 
+The timings measured are wall times, these are measured directly by the prism program, allowing it to display timings for different parts of its execution (model construction, precomputation, value iteration). The memory usage measured is the maximum resident set size as measured by the unix `time` utility. Measuring the memory of the entire process ensures we capture memory use by both java as well as the native CUDD code.
+
+These experimental runs are taken as average of 3 runs with the default configuration of the tool (1GB Java Heap limit, 1GB CUDD memory limit) on a machine with a i7-11800H CPU.
+
+== Experimental Results for Model Construction
+We first compare the performance of the symbolic and explict model construction algorithms. Model construction involves parsing the input file, building the transition system (including the reward structures if applicable), and then performing reachability to filter out irrelevant states. We also report the number of states and the size of the MTBDD for the transition system after reachability. The better time/memory performance is bolded.
+
+For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `N/A` values in @model_creation_results.
+
+#show figure: set block(breakable: true)
+#figure(caption: "Model Creation Results")[
 
   #table(
     columns: (26%, 20%, auto, auto, auto, auto),
@@ -1472,49 +1480,49 @@ For some bigger testcases, it is possible for either the symbolic or explicit mo
     [K=1, td=1], [1409], [0], [N/A], [*0.23*],
     [K=2, td=2], [7825], [0], [N/A], [*0.54*],
   )
+] <model_creation_results>
 
+== Experimental Results for Model Checking
 
-  == Experimental Results for Model Checking
+#table(
+  columns: (25%, 15%, auto, auto, auto, auto, auto, auto),
 
-  #table(
-    columns: (25%, 15%, auto, auto, auto, auto, auto, auto),
+  inset: 10pt,
+  align: horizon,
 
-    inset: 10pt,
-    align: horizon,
+  table.header(
+    table.cell(rowspan: 3)[*Case Study \ [Property]*],
+    table.cell(rowspan: 3)[*Param. Values*],
+    table.cell(colspan: 6)[*Verification Time*],
+    table.cell(colspan: 3)[*Symbolic*],
+    table.cell(colspan: 3)[*Explicit*],
+    [Qual. (s)], [Quant. (s)], [Total (s)],
+    [Qual. (s)], [Quant. (s)], [Total (s)],
+  ),
 
-    table.header(
-      table.cell(rowspan: 3)[*Case Study \ [Property]*],
-      table.cell(rowspan: 3)[*Param. Values*],
-      table.cell(colspan: 6)[*Verification Time*],
-      table.cell(colspan: 3)[*Symbolic*],
-      table.cell(colspan: 3)[*Explicit*],
-      [Qual. (s)], [Quant. (s)], [Total (s)],
-      [Qual. (s)], [Quant. (s)], [Total (s)],
-    ),
-
-    table.cell(rowspan: 1)[Jamming 4 \ `<<user>> Pmax=? [ F sent>=slots/2 ]`],
-    [slots=23], [*0.07*], [*1.80*], [*1.87*], [4.22], [2.58], [6.80],
-    table.cell(rowspan: 2)[Jamming 6 \ `<<user>> Pmax=? [ F sent>=slots/2 ]`],
-    [slots=10], [*0.02*], [*0.29*], [*0.31*], [1.32], [0.58], [1.90],
-    [slots=23], [*0.04*], [*2.17*], [*2.22*], [21.77], [3.20], [24.96],
-    table.cell(rowspan: 2)[Jamming 6 \ `<<user>> R{"rew"}max=? [ F t=slots+1 ]`],
-    [slots=10], [*0.00*], [*1.41*], [*1.41*], [0.64], [1.95], [2.59],
-    [slots=23], [*0.01*], [*14.81*], [*14.82*], [4.81], [16.74], [21.54],
-    table.cell(rowspan: 1)[Aloha Backoff 3 \ `<<usr1>>Pmax=?[F (s1=3 & t<=D)]`],
-    [bcmax=4, D=5, q=0.8], [*0.17*], [1.03], [*1.20*], [6.67], [*0.69*], [7.36],
-    table.cell(rowspan: 1)[Aloha Backoff 3 \ `<<usr1>>R{"time"}min=?[F s1=3]`],
-    [bcmax=3, D=2, q=0.8], [*0.05*], [36.87], [36.92], [0.64], [*2.58*], [*3.22*],
-    table.cell(rowspan: 1)[Robot Coordination \ `<<robot1>>Pmax=? [ !"crash" U "goal1" ]`],
-    [q=0.1, l=10], [*0.20*], [5.50], [*5.69*], [4.73], [*1.10*], [5.83],
-    table.cell(rowspan: 1)[Robot Coordination \ `<<robot1>>R{"time1"}min=? [ F "goal1" ]`],
-    [q=0.1, l=10], [*0.00*], [32.04], [32.04], [0.74], [*5.34*], [*6.08*],
-    table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"damage"}min=? [F r=rounds ]`],
-    [rounds=50, K=50], [*0.00*], [0.60], [0.61], [0.07], [*0.35*], [*0.43*],
-    [rounds=100, K=100], [*0.01*], [1.99], [2.00], [0.14], [*0.90*], [*1.05*],
-    table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"i_damage"}min=? [ F r=K ]`],
-    [rounds=50, K=50], [*0.01*], [*0.25*], [*0.26*], [0.08], [0.34], [0.42],
-    [rounds=100, K=100], [*0.01*], [*0.80*], [*0.81*], [0.16], [0.90], [1.06],
-  )
+  table.cell(rowspan: 1)[Jamming 4 \ `<<user>> Pmax=? [ F sent>=slots/2 ]`],
+  [slots=23], [*0.07*], [*1.80*], [*1.87*], [4.22], [2.58], [6.80],
+  table.cell(rowspan: 2)[Jamming 6 \ `<<user>> Pmax=? [ F sent>=slots/2 ]`],
+  [slots=10], [*0.02*], [*0.29*], [*0.31*], [1.32], [0.58], [1.90],
+  [slots=23], [*0.04*], [*2.17*], [*2.22*], [21.77], [3.20], [24.96],
+  table.cell(rowspan: 2)[Jamming 6 \ `<<user>> R{"rew"}max=? [ F t=slots+1 ]`],
+  [slots=10], [*0.00*], [*1.41*], [*1.41*], [0.64], [1.95], [2.59],
+  [slots=23], [*0.01*], [*14.81*], [*14.82*], [4.81], [16.74], [21.54],
+  table.cell(rowspan: 1)[Aloha Backoff 3 \ `<<usr1>>Pmax=?[F (s1=3 & t<=D)]`],
+  [bcmax=4, D=5, q=0.8], [*0.17*], [1.03], [*1.20*], [6.67], [*0.69*], [7.36],
+  table.cell(rowspan: 1)[Aloha Backoff 3 \ `<<usr1>>R{"time"}min=?[F s1=3]`],
+  [bcmax=3, D=2, q=0.8], [*0.05*], [36.87], [36.92], [0.64], [*2.58*], [*3.22*],
+  table.cell(rowspan: 1)[Robot Coordination \ `<<robot1>>Pmax=? [ !"crash" U "goal1" ]`],
+  [q=0.1, l=10], [*0.20*], [5.50], [*5.69*], [4.73], [*1.10*], [5.83],
+  table.cell(rowspan: 1)[Robot Coordination \ `<<robot1>>R{"time1"}min=? [ F "goal1" ]`],
+  [q=0.1, l=10], [*0.00*], [32.04], [32.04], [0.74], [*5.34*], [*6.08*],
+  table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"damage"}min=? [F r=rounds ]`],
+  [rounds=50, K=50], [*0.00*], [0.60], [0.61], [0.07], [*0.35*], [*0.43*],
+  [rounds=100, K=100], [*0.01*], [1.99], [2.00], [0.14], [*0.90*], [*1.05*],
+  table.cell(rowspan: 2)[IDS Simple \ `<<policy>> R{"i_damage"}min=? [ F r=K ]`],
+  [rounds=50, K=50], [*0.01*], [*0.25*], [*0.26*], [0.08], [0.34], [0.42],
+  [rounds=100, K=100], [*0.01*], [*0.80*], [*0.81*], [0.16], [0.90], [1.06],
+)
 
 For regret matching:
 - `<<usr1>>R{"time"}min=?[F s1=3]` with minimally sized constants took times out for the symbolic version (> 10 minutes)
