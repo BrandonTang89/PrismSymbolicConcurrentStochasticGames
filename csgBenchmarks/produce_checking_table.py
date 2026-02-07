@@ -8,6 +8,7 @@ from enum import Enum
 csv_file = "csgBenchmarks/results/model_check_benchmarks.csv"
 # csv_file = "csgBenchmarks/results/model_check_benchmarks_regret.csv"
 
+
 class Modes(Enum):
     Symbolic = "MTBDD"
     Explicit = "Explicit"
@@ -23,31 +24,44 @@ class CommonColumns(Enum):
 class ModeColumns(Enum):
     QUAL_TIME = "PrecompTime"
     QUANT_TIME = "QuantTime"
-    TOTAL_TIME = "TimeAvg"
+    CHECK_TIME = "CheckTime"
+    CONSTRUCTION_TIME = "ConstructionTime"
+    TOTAL_TIME = "TotalTime"
     MEM = "Max_Memory_KB"
 
 
 Column = CommonColumns | tuple[Modes, ModeColumns]
 
-order: list[Column] = [
-    CommonColumns.ARGS,
-    (Modes.Symbolic, ModeColumns.TOTAL_TIME),
-    (Modes.Symbolic, ModeColumns.MEM),
-    (Modes.Explicit, ModeColumns.TOTAL_TIME),
-    (Modes.Explicit, ModeColumns.MEM),
-    (Modes.ExplicitCache, ModeColumns.TOTAL_TIME),
-    (Modes.ExplicitCache, ModeColumns.MEM),
-]
+# order: list[Column] = [
+#     CommonColumns.ARGS,
+#     (Modes.Symbolic, ModeColumns.TOTAL_TIME),
+#     (Modes.Symbolic, ModeColumns.MEM),
+#     (Modes.Explicit, ModeColumns.TOTAL_TIME),
+#     (Modes.Explicit, ModeColumns.MEM),
+#     (Modes.ExplicitCache, ModeColumns.TOTAL_TIME),
+#     (Modes.ExplicitCache, ModeColumns.MEM),
+# ]
+
 
 # order: list[Column] = [
 #     CommonColumns.ARGS,
-#     (Modes.Symbolic, ModeColumns.QUAL_TIME),
-#     (Modes.Symbolic, ModeColumns.QUANT_TIME),
-#     (Modes.Explicit, ModeColumns.QUAL_TIME),
-#     (Modes.Explicit, ModeColumns.QUANT_TIME),
-#     (Modes.ExplicitCache, ModeColumns.QUAL_TIME),
-#     (Modes.ExplicitCache, ModeColumns.QUANT_TIME),
+#     (Modes.Symbolic, ModeColumns.CONSTRUCTION_TIME),
+#     (Modes.Symbolic, ModeColumns.CHECK_TIME),
+#     (Modes.Explicit, ModeColumns.CONSTRUCTION_TIME),
+#     (Modes.Explicit, ModeColumns.CHECK_TIME),
+#     (Modes.ExplicitCache, ModeColumns.CONSTRUCTION_TIME),
+#     (Modes.ExplicitCache, ModeColumns.CHECK_TIME),
 # ]
+
+order: list[Column] = [
+    CommonColumns.ARGS,
+    (Modes.Symbolic, ModeColumns.QUAL_TIME),
+    (Modes.Symbolic, ModeColumns.QUANT_TIME),
+    (Modes.Explicit, ModeColumns.QUAL_TIME),
+    (Modes.Explicit, ModeColumns.QUANT_TIME),
+    (Modes.ExplicitCache, ModeColumns.QUAL_TIME),
+    (Modes.ExplicitCache, ModeColumns.QUANT_TIME),
+]
 
 # order: list[Column] = [
 #     CommonColumns.ARGS,
@@ -73,7 +87,9 @@ class PropTypes(Enum):
 class ModeStats:
     precomp_time: float | None  # Qualitative time
     quant_time: float | None  # Quantitative time (TimeAvg - PrecompTime)
-    total_time: float | None  # Total time (TimeAvg)
+    check_time: float | None  # Check time (TimeAvg)
+    construction_time: float | None  # Construction time
+    total_time: float | None  # Total time (construction_time + check_time)
     mem: int | None  # Memory in KB
 
 
@@ -197,18 +213,30 @@ def parse_csv_to_testsets(path: str) -> list[TestSet]:
             # Parse fields
             states = int(row["States"]) if row.get("States") else None
             precomp_time = float(row["PrecompTime"]) if row.get("PrecompTime") else None
-            time_avg = float(row["TimeAvg"]) if row.get("TimeAvg") else None
+            construction_time = (
+                float(row["ConstructionTimeAvg"])
+                if row.get("ConstructionTimeAvg")
+                else None
+            )
+            check_time = float(row["CheckTimeAvg"]) if row.get("CheckTimeAvg") else None
             mem = int(row["Max_Memory_KB"]) if row.get("Max_Memory_KB") else None
 
-            # Calculate quantitative time (TimeAvg - PrecompTime)
+            # Calculate quantitative time (CheckTimeAvg - PrecompTime)
             quant_time = None
-            if time_avg is not None and precomp_time is not None:
-                quant_time = time_avg - precomp_time
+            if check_time is not None and precomp_time is not None:
+                quant_time = check_time - precomp_time
+
+            # Calculate total time (ConstructionTimeAvg + CheckTimeAvg)
+            total_time = None
+            if construction_time is not None and check_time is not None:
+                total_time = construction_time + check_time
 
             entry["modes"][mode] = ModeStats(
                 precomp_time=precomp_time,
                 quant_time=quant_time,
-                total_time=time_avg,
+                check_time=check_time,
+                construction_time=construction_time,
+                total_time=total_time,
                 mem=mem,
             )
             entry["states"] = states
@@ -278,8 +306,8 @@ def get_typst_rows(results: list[TestSet]) -> str:
             }
 
             for mode, stats in run.mode_stats.items():
-                if stats.total_time is not None:
-                    stat_values[ModeColumns.TOTAL_TIME].append((mode, stats.total_time))
+                if stats.check_time is not None:
+                    stat_values[ModeColumns.CHECK_TIME].append((mode, stats.check_time))
                 if stats.mem is not None:
                     stat_values[ModeColumns.MEM].append((mode, stats.mem))
                 if stats.precomp_time is not None:
@@ -288,6 +316,12 @@ def get_typst_rows(results: list[TestSet]) -> str:
                     )
                 if stats.quant_time is not None:
                     stat_values[ModeColumns.QUANT_TIME].append((mode, stats.quant_time))
+                if stats.construction_time is not None:
+                    stat_values[ModeColumns.CONSTRUCTION_TIME].append(
+                        (mode, stats.construction_time)
+                    )
+                if stats.total_time is not None:
+                    stat_values[ModeColumns.TOTAL_TIME].append((mode, stats.total_time))
 
             # Determine best (smallest) value for each stat type
             best_modes: dict[ModeColumns, set[Modes]] = {}
@@ -323,8 +357,8 @@ def get_typst_rows(results: list[TestSet]) -> str:
                     # Get the value and format it
                     value = None
                     formatted = "N/A"
-                    if mode_col == ModeColumns.TOTAL_TIME:
-                        value = stats.total_time
+                    if mode_col == ModeColumns.CHECK_TIME:
+                        value = stats.check_time
                         if value is not None:
                             formatted = _fmt_time(value)
                     elif mode_col == ModeColumns.MEM:
@@ -337,6 +371,14 @@ def get_typst_rows(results: list[TestSet]) -> str:
                             formatted = _fmt_time(value)
                     elif mode_col == ModeColumns.QUANT_TIME:
                         value = stats.quant_time
+                        if value is not None:
+                            formatted = _fmt_time(value)
+                    elif mode_col == ModeColumns.CONSTRUCTION_TIME:
+                        value = stats.construction_time
+                        if value is not None:
+                            formatted = _fmt_time(value)
+                    elif mode_col == ModeColumns.TOTAL_TIME:
+                        value = stats.total_time
                         if value is not None:
                             formatted = _fmt_time(value)
 

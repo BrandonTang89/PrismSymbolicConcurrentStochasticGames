@@ -1434,7 +1434,9 @@ The timings measured are wall times, these are measured directly by the prism pr
 These experimental runs are taken as average of 3 runs with the default configuration of the tool (1GB Java Heap limit, 1GB CUDD memory limit) on a machine with a i7-11800H CPU.
 
 == Experimental Results for Model Construction
-We first compare the performance of the symbolic and explict model construction algorithms. Model construction involves parsing the input file, building the transition system (including the reward structures if applicable), and then performing reachability to filter out irrelevant states. The explict version is the one described in @GabrielPhD and the symbolic version is the one described in @symbolicConstructionCSGs.
+We first compare the performance of the symbolic and explict model construction algorithms. This is done as a separate section as it is mostly independent of how the property checking code is written, and thus could be useful for future work that wishes to use the construction procedure but with different property checking algorithms.
+
+Model construction involves parsing the input file, building the transition system (including the reward structures if applicable), and then performing reachability to filter out irrelevant states. The explict version is the one described in @GabrielPhD and the symbolic version is the one described in @symbolicConstructionCSGs.
 
 For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `N/A` values in @model_creation_results.
 
@@ -1491,26 +1493,82 @@ Apart from the initial transition relation construction, a large reason for the 
 We do note that like all methods that use BDDs/ADDs, variable ordering makes a big difference. For example, in testing with ordering the action variables before the state variables, we were able to construct models for the "User Centric" case study symbolically, but not when ordering the state variables before the action variables. That being said, we choose to keep with ordering the state variables before the action variables to enable the use of the hybrid minimax algorithm in @hybridVal.
 
 == Experimental Results for Model Checking
-We have implemented several different variations of the model checking algorithm in Prism and will compare them on various case studies.
+We now compare the performance of different complete implementations of the model checking algorithms, listed in @model_checking_variants, presenting memory statistics and various time statistics (@model_checking_time_stats).
 
-The different variations of the model checking algorithm are as follows:
-- Explicit: The existing implementation, described in @GabrielPhD.
-- Explicit With Cache: The explicit version but we use a hashtable to store previously solved matrix games, which is used to avoid solving the same matrix game multiple times.
-- Symbolic: The symbolic model checking algorithm as described in @symbolicModelCheckingCSGs, which uses an ADD representation of the transition system and the hybrid minimax algorithm in @hybridVal to solve the matrix games.
-- Explicit with Regret Matching: The same explicit representation as the explicit version but with the symbolic regret matching algorithm in @regretMatchingPrelim to solve the matrix games.
-- Symbolic with Regret Matching: The same symbolic representation as the symbolic version but with the symbolic regret matching algorithm in @symbolicRegretMatching to solve the matrix games.
+#figure(caption: "CSG Model Checking Implementation Variants")[
+  #set table(
+    stroke: (x, y) => {
+      if y == 0 { (bottom: 0.7pt + black) }
+      if x == 0 { (right: 0.7pt + black) }
+    },
+  )
 
-The model checking time measured consists of the time taken for qualitative checks (i.e. precomputation for infinite horizon properties) as well as the time taken for quantitative checks (i.e. value iteration).
+  #table(
+    columns: (20%, auto),
+    inset: 10pt,
+    align: (center, left),
+    // per-column alignment: col1 center, col2 left
 
-From preliminary testing, the regret matching variants perform much slower than the linear programming approaches, thus we use 2 separate sets of benchmarks for the linear programming and regret matching approaches.
+    table.header([*Variant*], table.cell(align: center)[*Description*]),
+    [Explicit], [The existing implementation, described in @GabrielPhD],
+    [Explicit With Cache],
+    [The explicit version but modified to use a hashtable to store previously solved matrix games, which is used to avoid solving the same matrix game multiple times],
+
+    [Symbolic],
+    [The symbolic model checking algorithm as described in @symbolicModelCheckingCSGs, which uses an ADD representation of the transition system and the hybrid minimax algorithm in @hybridVal to solve the matrix games],
+
+    [Explicit with Regret Matching],
+    [The same explicit representation as the explicit version but with the symbolic regret matching algorithm in @regretMatchingPrelim to solve the matrix games],
+
+    [Symbolic with Regret Matching],
+    [The same symbolic representation as the symbolic version but with the symbolic regret matching algorithm in @symbolicRegretMatching to solve the matrix games],
+  )
+]<model_checking_variants>
+
+
+
+#figure(caption: "Model Checking Time Statistics")[
+  #set table(
+    stroke: (x, y) => {
+      if y == 0 { (bottom: 0.7pt + black) }
+      if x == 0 { (right: 0.7pt + black) }
+    },
+  )
+
+  #table(
+    columns: (30%, auto),
+    inset: 10pt,
+    align: (center, left),
+    // per-column alignment: col1 center, col2 left
+
+    table.header([*Timing*], table.cell(align: center)[*Description*]),
+    [Qualitative Time],
+    [The time taken for qualitative checks, i.e. the precomputation time for infinite horizon properties],
+
+    [Quantitative Time], [The time taken for quantitative checks, i.e. the value iteration time],
+    [Model Checking Time], [The total time taken for model checking, i.e. Qualitative Time + Quantitative Time],
+
+    [Construction Time], [The time taken for model construction like in @model_creation_results],
+
+    [Total Time],
+    [The total time taken for model construction and model checking, i.e. Construction Time + Model Checking Time],
+  )
+] <model_checking_time_stats>
+
+
+The model checking algorithms are run against smaller test cases than in @model_creation_results since the model checking process is more computationally intensive, and we want to be able to compare the different variants of the model checking algorithm.
+
+In fact, from preliminary testing, we determined that the regret matching variants perform much slower than the linear programming approaches, thus we use 2 separate sets of benchmarks of different scales for the linear programming and regret matching approaches.
+
+For each case study and property, we try to select parameters such that the largest time for all models being compared is at least 10 seconds. The exception is Jamming properties, where past 23 slots, the linear programming solver fails to solve the matrix games with a numerical error.
 
 We first consider the linear programming variants.
 
 #figure(
-  caption: "Comparison of Total Time and Memory Usage for Symbolic, Explicit and Explicit with Caching Model Checking Algorithms",
+  caption: "Comparison of Total Time and Memory Usage for Linear Programming Model Checking Algorithms",
 )[
   #table(
-    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
+    columns: (20%, 11%, auto, auto, auto, auto, auto, auto),
 
     inset: 10pt,
     align: horizon,
@@ -1521,43 +1579,92 @@ We first consider the linear programming variants.
       table.cell(colspan: 2)[*Symbolic*],
       table.cell(colspan: 2)[*Explicit*],
       table.cell(colspan: 2)[*Explicit w Caching*],
-      [*Time\ (s)*], [*Mem\ (MB)*],
-      [*Time\ (s)*], [*Mem\ (MB)*],
-      [*Time\ (s)*], [*Mem\ (MB)*],
+      [*Total \ Time\ (s)*], [*Mem\ (MB)*],
+      [*Total \ Time\ (s)*], [*Mem\ (MB)*],
+      [*Total \ Time\ (s)*], [*Mem\ (MB)*],
     ),
 
     table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
-    [10], [*0.19*], [*161.1*], [0.67], [335.0], [0.65], [321.2],
-    [23], [*1.24*], [*202.5*], [5.80], [588.1], [5.25], [570.7],
+    [10], [*0.26*], [*158.6*], [1.55], [334.6], [1.77], [350.0],
+    [23], [*1.48*], [*205.9*], [10.01], [537.9], [9.62], [544.4],
     table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
-    [10], [*0.25*], [*159.2*], [1.81], [588.8], [1.78], [591.5],
-    [23], [*1.76*], [*247.0*], [34.41], [1246.3], [32.60], [1252.4],
-    // [24], [N/A], [*211.5*], [N/A], [1261.4], [N/A], [1248.9],
+    [10], [*0.35*], [*157.9*], [6.04], [569.8], [5.98], [547.4],
+    [23], [*2.79*], [*246.8*], [48.64], [1246.0], [46.07], [1236.4],
     table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
-    [10], [*1.06*], [*201.5*], [3.25], [584.0], [3.04], [553.3],
-    [23], [*12.29*], [*455.5*], [27.08], [1248.9], [21.55], [1241.5],
+    [10], [*1.20*], [*197.2*], [7.34], [550.5], [6.60], [531.8],
+    [23], [*11.59*], [*451.8*], [43.63], [1252.6], [39.62], [1254.6],
     table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
-    [4,4,0.8], [*0.68*], [*187.2*], [6.75], [724.8], [6.38], [659.5],
-    [5,4,0.8], [*1.51*], [*204.4*], [10.01], [805.4], [9.87], [796.1],
+    [4,4,0.8], [*0.63*], [*185.4*], [6.75], [713.9], [7.97], [700.4],
+    [5,4,0.8], [*1.01*], [*209.1*], [9.78], [850.4], [11.12], [816.5],
     table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 1 \ `Rmin=? [F..]` \ [D, bcmax, q]],
-    [2,2,0.8], [3.38], [*293.9*], [1.29], [330.6], [*1.16*], [343.5],
-    [2,3,0.8], [39.14], [*415.2*], [*2.88*], [461.9], [4.44], [582.7],
-    table.cell(rowspan: 1)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
-    [10,0.1], [*4.06*], [*315.1*], [5.74], [530.3], [5.72], [524.8],
-    table.cell(rowspan: 1)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
-    [10,0.1], [22.00], [623.0], [5.63], [519.8], [*5.41*], [*516.7*],
+    [2,2,0.8], [3.69], [*295.9*], [*1.35*], [338.0], [1.44], [362.8],
+    [2,3,0.8], [25.99], [*417.5*], [*3.42*], [462.5], [5.03], [593.3],
+    table.cell(rowspan: 2)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
+    [10,0.1], [*4.12*], [*311.4*], [6.82], [540.1], [6.75], [534.7],
+    [13,0.1], [*14.92*], [*599.7*], [28.68], [752.1], [28.26], [795.9],
+    table.cell(rowspan: 2)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
+    [8,0.1], [7.59], [397.8], [*2.91*], [*397.3*], [3.15], [412.8],
+    [10,0.1], [24.48], [623.4], [6.74], [537.1], [*6.09*], [*525.4*],
     table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
-    [250,250], [6.91], [*281.4*], [4.20], [309.7], [*2.16*], [320.6],
-    [500,500], [27.76], [*287.6*], [15.23], [371.5], [*6.62*], [405.7],
+    [250,250], [7.69], [*282.7*], [4.42], [317.9], [*2.26*], [341.5],
+    [500,500], [28.06], [*294.8*], [16.93], [374.3], [*6.98*], [396.9],
     table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
-    [250,250], [2.34], [*224.5*], [3.90], [306.6], [*1.27*], [346.4],
-    [500,500], [8.83], [*276.8*], [14.40], [366.3], [*3.43*], [395.1],
+    [250,250], [2.54], [*225.9*], [4.04], [315.2], [*1.51*], [334.5],
+    [500,500], [9.20], [*276.5*], [14.92], [391.6], [*3.66*], [380.3],
   )] <model_checking_total_time_and_memory>
 
 
+#figure(
+  caption: "Comparison of Construction and Checking Times for Linear Programming Model Checking Algorithms",
+)[
+  #table(
+    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
+
+    inset: 10pt,
+    align: horizon,
+
+    table.header(
+      table.cell(rowspan: 2)[*Case Study: \ Prop ID \ Prop Type \ [Params]*],
+      table.cell(rowspan: 2)[*Args*],
+      table.cell(colspan: 2)[*Symbolic*],
+      table.cell(colspan: 2)[*Explicit*],
+      table.cell(colspan: 2)[*Explicit w Caching*],
+      [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
+      [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
+      [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
+    ),
+
+    table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    [10], [*0.04*], [*0.22*], [0.75], [0.80], [0.81], [0.97],
+    [23], [*0.03*], [*1.45*], [2.23], [7.78], [2.41], [7.21],
+    table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    [10], [*0.04*], [*0.31*], [3.27], [2.78], [3.47], [2.51],
+    [23], [*0.05*], [*2.74*], [16.55], [32.10], [16.66], [29.41],
+    table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
+    [10], [*0.04*], [*1.15*], [3.63], [3.71], [3.55], [3.04],
+    [23], [*0.05*], [*11.54*], [15.64], [27.98], [16.26], [23.36],
+    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
+    [4,4,0.8], [*0.26*], [*0.37*], [2.24], [4.51], [2.50], [5.46],
+    [5,4,0.8], [*0.25*], [*0.76*], [2.70], [7.07], [3.05], [8.06],
+    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 1 \ `Rmin=? [F..]` \ [D, bcmax, q]],
+    [2,2,0.8], [*0.15*], [3.53], [0.26], [*1.09*], [0.27], [1.17],
+    [2,3,0.8], [*0.16*], [25.83], [0.54], [*2.88*], [0.57], [4.46],
+    table.cell(rowspan: 2)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
+    [10,0.1], [*0.03*], [*4.09*], [0.73], [6.09], [0.74], [6.00],
+    [13,0.1], [*0.04*], [*14.88*], [1.66], [27.02], [1.76], [26.49],
+    table.cell(rowspan: 2)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
+    [8,0.1], [*0.03*], [7.56], [0.46], [2.44], [0.79], [*2.36*],
+    [10,0.1], [*0.04*], [24.43], [0.81], [5.92], [0.77], [*5.32*],
+    table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
+    [250,250], [*0.03*], [7.66], [0.12], [4.30], [0.12], [*2.13*],
+    [500,500], [*0.06*], [28.00], [0.16], [16.77], [0.16], [*6.82*],
+    table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
+    [250,250], [*0.03*], [2.51], [0.11], [3.93], [0.12], [*1.39*],
+    [500,500], [*0.05*], [9.15], [0.14], [14.78], [0.16], [*3.50*],
+  )] <model_checking_constr_and_check>
 
 #figure(
-  caption: "Comparison of Qualitative and Quantitative Times for Symbolic, Explicit and Explicit with Caching Model Checking Algorithms",
+  caption: "Comparison of Qualitative and Quantitative Times for Linear Programming Model Checking Algorithms",
 )[
   #table(
     columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
@@ -1577,50 +1684,50 @@ We first consider the linear programming variants.
     ),
 
     table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
-    [10], [*0.01*], [0.18], [0.46], [0.20], [0.51], [*0.15*],
-    [23], [*0.04*], [1.20], [4.49], [1.31], [4.35], [*0.90*],
+    [10], [*0.02*], [*0.20*], [0.57], [0.23], [0.75], [0.21],
+    [23], [*0.05*], [1.40], [6.18], [1.61], [6.16], [*1.06*],
     table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
-    [10], [*0.01*], [*0.24*], [1.22], [0.59], [1.30], [0.49],
-    [23], [*0.04*], [*1.72*], [28.95], [5.46], [28.52], [4.07],
-    // [24], [*0.09*], [N/A], [N/A], [N/A], [N/A], [N/A],
+    [10], [*0.01*], [*0.30*], [1.89], [0.89], [1.81], [0.71],
+    [23], [*0.06*], [*2.68*], [27.07], [5.03], [25.78], [3.63],
     table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
-    [10], [*0.01*], [*1.05*], [0.69], [2.56], [0.83], [2.21],
-    [23], [*0.01*], [*12.28*], [5.73], [21.35], [6.46], [15.09],
+    [10], [*0.01*], [*1.15*], [0.79], [2.92], [0.78], [2.26],
+    [23], [*0.01*], [*11.52*], [6.50], [21.48], [6.70], [16.66],
     table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
-    [4,4,0.8], [*0.30*], [*0.38*], [6.21], [0.54], [5.83], [0.55],
-    [5,4,0.8], [*0.51*], [1.00], [9.01], [0.99], [8.90], [*0.97*],
+    [4,4,0.8], [*0.13*], [*0.23*], [4.12], [0.39], [5.02], [0.45],
+    [5,4,0.8], [*0.23*], [*0.54*], [6.35], [0.73], [7.18], [0.89],
     table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 1 \ `Rmin=? [F..]` \ [D, bcmax, q]],
-    [2,2,0.8], [*0.03*], [3.36], [0.23], [1.06], [0.22], [*0.94*],
-    [2,3,0.8], [*0.10*], [39.04], [0.64], [*2.24*], [0.63], [3.81],
-    table.cell(rowspan: 1)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
-    [10,0.1], [*0.21*], [3.85], [4.75], [0.98], [4.90], [*0.82*],
-    table.cell(rowspan: 1)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
-    [10,0.1], [*0.00*], [21.99], [0.71], [4.92], [0.76], [*4.65*],
+    [2,2,0.8], [*0.03*], [3.50], [0.21], [*0.88*], [0.22], [0.95],
+    [2,3,0.8], [*0.05*], [25.78], [0.64], [*2.25*], [0.64], [3.82],
+    table.cell(rowspan: 2)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
+    [10,0.1], [*0.20*], [3.89], [5.03], [1.06], [5.12], [*0.88*],
+    [13,0.1], [*0.56*], [14.33], [24.16], [2.86], [24.28], [*2.22*],
+    table.cell(rowspan: 2)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
+    [8,0.1], [*0.00*], [7.55], [0.39], [2.06], [0.37], [*1.99*],
+    [10,0.1], [*0.01*], [24.43], [0.78], [5.15], [0.78], [*4.54*],
     table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
-    [250,250], [*0.01*], [6.90], [0.43], [3.77], [0.43], [*1.73*],
-    [500,500], [*0.02*], [27.74], [1.25], [13.99], [1.20], [*5.41*],
+    [250,250], [*0.01*], [7.65], [0.46], [3.84], [0.47], [*1.67*],
+    [500,500], [*0.02*], [27.98], [1.38], [15.39], [1.25], [*5.57*],
     table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
-    [250,250], [*0.01*], [2.33], [0.45], [3.46], [0.42], [*0.85*],
-    [500,500], [*0.02*], [8.81], [1.19], [13.21], [1.24], [*2.19*],
+    [250,250], [*0.01*], [2.50], [0.45], [3.48], [0.50], [*0.89*],
+    [500,500], [*0.02*], [9.13], [1.19], [13.59], [1.25], [*2.25*],
   )] <model_checking_qual_and_quant>
 
 From @model_checking_total_time_and_memory, we can see that in almost all benchmarks, the symbolic algorithm performs with better memory usage. Furthermore, in all of the ones that involve calculating a maximum/minimum probability the symbolic algorithm performs better in terms of time as well. The better memory usage can be attributed to the more compact representation of sets and state vectors used symbolically rather than explicitly. The fact that the symbolic algorithm is favored more for probabilistic properties is likely due to the reduced number of distinct terminals when all the terminals are probabilities, which allows the ADDs to be more compact and efficient, as compared to reward properties where the terminals can take any real values.
 
-To better understand the source of the timing improvements, we can look at the the timing breakdowns into the qualitative and quantitative parts in @model_checking_qual_and_quant. It is clear that the qualitative part run much faster in the symbolic algorithm than the explicit algorithms. This accurately reflects the success of symbolic model checking in non-probabilistic settings, where the qualitative algorithms the main focus.
+To better understand the source of the timing improvements, we can look at the the timing breakdowns in @model_checking_constr_and_check. As expected from @model_creation_results, the symbolic version is generally only slower when the model checking part of the algorithm is the bottleneck. From @model_checking_qual_and_quant, the qualitative part run much faster in the symbolic algorithm than the explicit algorithm. This accurately reflects the success of symbolic model checking in non-probabilistic settings, where the qualitative algorithms the main focus.
 
-We can see that typically the quantitative performance of the symbolic model checking algorithm is generally worse than that of the explicit versions. This can be explained as in the symbolic algorithm, we need to convert subtrees of ADDs into matrix games to solve explictly, then back into ADDs again. However, there are some cases where the overhead of this is less than the savings gained.
+Thus, we can see that the symbolic algorithm is typically limited by its performance in the quantitative section of the symbolic model checking algorithm. In @profiling, we gather deeper insights on this. However, there are some cases where the quantitative version of the symbolic algorithm performs better than the explicit version despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive even for quantitative properties.
 
-There are 2 sources of such time savings. One is from the symbolic computation of the elements of matrix $Z$ for each state, which is done using `MVMult` in the symbolic version and explicitly per state in the explict versions. The second is from the fact that we do not need to recompute the minimax value for the same matrix game twice, since they will be represented by the same ADD subtree in the symbolic version. The inclusion of a comparision agasint the explicit version of caching allows us to see that both of these factors contribute to the improved performance of the symbolic version as there are both cases where the symbolic version performs better than both explicit versions in the quantitative part but also cases where the symbolic version performs better than the explicit version without caching but worse than the explicit version with caching.
+There are 2 sources of such time savings. One is from the symbolic computation of the elements of matrix $Z$ for each state, which is done using `MVMult` in the symbolic version and explicitly per state in the explict versions. The second is from the fact that we do not need to recompute the minimax value for the same matrix game twice, since they will be represented by the same ADD subtree in the symbolic version. The inclusion of a comparision against the explicit version of caching allows us to see that both of these factors contribute to the improved performance of the symbolic version as there are both cases where the symbolic version performs better than both explicit versions in the quantitative part but also cases where the symbolic version performs better than the explicit version without caching but worse than the explicit version with caching.
 
-Overall, while there are cases solved faster by the explicit version, the symbolic version performs faster and with less memory in majority of cases, making it a better choice as a general model checking algorithm for CSGs.
+Overall, while there are cases solved faster by the explicit versions, the symbolic version performs faster and with less memory in many of cases, making it a good choice as a general model checking algorithm for CSGs.
 
 We now look at the regret matching variants.
-
 #figure(
   caption: "Comparison of Symbolic and Explicit Regret Matching Model Checking Algorithms",
 )[
   #table(
-    columns: (23%, 12%, auto, auto, auto, auto, auto, auto, auto, auto),
+    columns: (22%, 10%, auto, auto, auto, auto, auto, auto, auto, auto),
 
     inset: 10pt,
     align: horizon,
@@ -1630,33 +1737,35 @@ We now look at the regret matching variants.
       table.cell(rowspan: 2)[*Args*],
       table.cell(colspan: 4)[*Symbolic \ w Reg Matching*],
       table.cell(colspan: 4)[*Explicit \ w Reg Matching*],
-      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*], [*Time\ (s)*], [*Mem\ (MB)*],
-      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*], [*Time\ (s)*], [*Mem\ (MB)*],
+      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*], [#text(hyphenate: false)[*Total\ Time\ (s)*]], [*Mem\ (MB)*],
+      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*], [#text(hyphenate: false)[*Total\ Time\ (s)*]], [*Mem\ (MB)*],
     ),
     table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
-    [2], [*0.00*], [*0.29*], [*0.30*], [*139.7*], [0.03], [0.30], [0.34], [288.3],
-    [3], [*0.01*], [7.68], [7.69], [*211.5*], [0.06], [*0.79*], [*0.85*], [380.2],
+    [2], [*0.00*], [*0.19*], [*0.22*], [*139.3*], [0.04], [0.31], [0.54], [300.2],
+    [3], [*0.01*], [6.49], [6.54], [*211.7*], [0.07], [*0.75*], [*1.09*], [407.8],
     table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
-    [4], [*0.01*], [15.54], [15.55], [*255.0*], [0.21], [*4.37*], [*4.59*], [521.9],
-    [5], [*0.01*], [29.81], [29.82], [*290.7*], [0.41], [*13.24*], [*13.65*], [490.7],
+    [4], [*0.01*], [13.07], [13.11], [*257.0*], [0.25], [*4.78*], [*6.06*], [500.2],
+    [5], [*0.01*], [27.15], [27.20], [*296.2*], [0.34], [*11.44*], [*13.00*], [540.9],
     table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
-    [1], [*0.00*], [*0.00*], [*0.01*], [*138.8*], [0.04], [0.15], [0.20], [159.8],
-    [2], [*0.00*], [74.88], [74.89], [*282.2*], [0.06], [*5.89*], [*5.95*], [485.2],
+    [1], [*0.00*], [*0.01*], [*0.05*], [*140.0*], [0.04], [0.16], [0.32], [164.0],
+    [2], [*0.00*], [94.38], [94.41], [*287.6*], [0.06], [*4.90*], [*5.36*], [539.0],
     table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
-    [2,2,0.8], [*0.05*], [2.34], [2.39], [*154.2*], [0.39], [*0.36*], [*0.75*], [308.1],
-    [3,2,0.8], [*0.11*], [100.03], [100.13], [*291.8*], [0.43], [*0.84*], [*1.27*], [513.9],
+    [2,2,0.8], [*0.03*], [2.06], [2.26], [*156.5*], [0.40], [*0.35*], [*1.07*], [325.2],
+    [3,2,0.8], [*0.08*], [68.71], [68.97], [*296.8*], [0.44], [*1.04*], [*1.84*], [466.4],
     table.cell(rowspan: 2)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
-    [3,0.1], [*0.00*], [3.26], [3.26], [*160.1*], [0.03], [*1.37*], [*1.40*], [466.0],
-    [4,0.1], [*0.01*], [11.47], [11.48], [*167.3*], [0.08], [*2.52*], [*2.59*], [499.7],
+    [3,0.1], [*0.01*], [3.50], [3.54], [*160.2*], [0.03], [*1.57*], [*1.68*], [456.3],
+    [4,0.1], [*0.01*], [14.76], [14.81], [*165.9*], [0.08], [*3.06*], [*3.28*], [473.5],
     table.cell(rowspan: 1)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
-    [2,0.1], [*0.00*], [24.49], [24.49], [279.5], [0.01], [*0.12*], [*0.13*], [*165.9*],
+    [2,0.1], [*0.00*], [30.32], [30.34], [278.8], [0.02], [*0.15*], [*0.22*], [*170.1*],
     table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
-    [3,3], [*0.00*], [72.68], [72.69], [*285.7*], [0.02], [*4.57*], [*4.59*], [416.2],
-    [4,4], [*0.00*], [135.85], [135.85], [*281.3*], [0.02], [*4.82*], [*4.84*], [479.7],
+    [3,3], [*0.00*], [55.57], [55.59], [*281.0*], [0.02], [*2.64*], [*2.70*], [477.8],
+    [4,4], [*0.00*], [114.85], [114.88], [*289.6*], [0.02], [*6.22*], [*6.28*], [410.9],
     table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
-    [3,3], [*0.00*], [29.22], [29.22], [*282.3*], [0.02], [*1.02*], [*1.04*], [467.2],
-    [4,4], [*0.00*], [54.29], [54.29], [*283.2*], [0.02], [*1.86*], [*1.88*], [397.3],
+    [3,3], [*0.00*], [42.97], [42.99], [*286.0*], [0.02], [*1.31*], [*1.37*], [397.3],
+    [4,4], [*0.00*], [60.41], [60.44], [*284.9*], [0.02], [*1.61*], [*1.69*], [398.4],
   )] <model_checking_total_time_and_memory_regret_matching>
+
+We don't consider the time for model construction much here since the benchmarks are much smaller, so the time taken for model construction is not significant.
 
 Like what we saw for the linear programming based variants, the symbolic regret matching variant performs better in terms of memory usage than the explicit regret matching variant. However, the symbolic regret matching variant performs much worse in terms of time than the explicit regret matching variant. This is likely due to the fact that during the regret matching process, the number of distinct values in the matrices across all states can become very large, resulting in very large and sparse ADDs that don't share many nodes and have many terminals, which makes the symbolic operations on them very costly. In contrast, the explicit regret matching variant only needs to consider one matrix at a time, which is much more efficient.
 

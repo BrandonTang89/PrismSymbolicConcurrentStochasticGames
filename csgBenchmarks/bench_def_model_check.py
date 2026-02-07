@@ -29,13 +29,6 @@ BENCHMARKS = [
         prop_index=1,
         constants={"slots": 23},
     ),
-    ModelCheckBenchmarkConfig(  # LP fails to solve
-        name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (large)",
-        model_file="prism-examples/csgs/jamming/jamming6.prism",
-        props_file="prism-examples/csgs/jamming/jamming.props",
-        prop_index=1,
-        constants={"slots": 24},
-    ),
     ModelCheckBenchmarkConfig(
         name='Jamming 6:<<user>> R{"rew"}max=? [ F t=slots+1 ] (small)',
         model_file="prism-examples/csgs/jamming/jamming6.prism",
@@ -86,6 +79,20 @@ BENCHMARKS = [
         constants={"q": 0.1, "l": 10},
     ),
     ModelCheckBenchmarkConfig(
+        name='Robot Coordination: <<robot1>>Pmax=? [ !"crash" U "goal1" ] (large)',
+        model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
+        props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
+        prop_index=1,
+        constants={"q": 0.1, "l": 13},
+    ),
+    ModelCheckBenchmarkConfig(
+        name='Robot Coordination: <<robot1>>R{"time1"}min=? [ F "goal1" ] (small)',
+        model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
+        props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
+        prop_index=3,
+        constants={"q": 0.1, "l": 8},
+    ),
+    ModelCheckBenchmarkConfig(
         name='Robot Coordination: <<robot1>>R{"time1"}min=? [ F "goal1" ] (medium)',
         model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
         props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
@@ -121,3 +128,12 @@ BENCHMARKS = [
         constants={"rounds": 500, "K": 500},
     ),
 ]
+
+
+# ModelCheckBenchmarkConfig(  # LP fails to solve
+#     name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (large)",
+#     model_file="prism-examples/csgs/jamming/jamming6.prism",
+#     props_file="prism-examples/csgs/jamming/jamming.props",
+#     prop_index=1,
+#     constants={"slots": 24},
+# ),

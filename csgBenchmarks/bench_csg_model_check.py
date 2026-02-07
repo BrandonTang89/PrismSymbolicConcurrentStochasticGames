@@ -39,6 +39,8 @@ class BenchmarkResult:
     prop_index: int
     num_states: Optional[int] = None
     num_transitions: Optional[int] = None
+    construction_time: Optional[float] = None
+    construction_time_std: Optional[float] = None
     precomp_time: Optional[float] = None
     model_check_time: Optional[float] = None
     model_check_time_std: Optional[float] = None
@@ -75,6 +77,14 @@ def extract_metrics(output: str) -> dict:
     trans_match = re.search(r"Transitions:\s+(\d+)", output)
     if trans_match:
         metrics["num_transitions"] = int(trans_match.group(1))
+
+    # Construction time
+    constr_time_match = re.search(
+        r"(?:Time for model construction|Model construction time):\s+([\d.]+)\s+seconds?",
+        output,
+    )
+    if constr_time_match:
+        metrics["construction_time"] = float(constr_time_match.group(1))
 
     # Precomputation time
     precomp_match = re.search(r"Precomputation took\s+([\d.]+)\s+seconds?", output)
@@ -137,6 +147,7 @@ def run_benchmark(
         print(f"Runs: {config.runs}")
 
     model_check_times: List[float] = []
+    construction_times: List[float] = []
     precomp_times: List[float] = []
     memory_usages: List[int] = []
     last_metrics: dict = {}
@@ -172,6 +183,9 @@ def run_benchmark(
             if metrics.get("model_check_time") is not None:
                 model_check_times.append(metrics["model_check_time"])
 
+            if metrics.get("construction_time") is not None:
+                construction_times.append(metrics["construction_time"])
+
             if metrics.get("precomp_time") is not None:
                 precomp_times.append(metrics["precomp_time"])
 
@@ -179,13 +193,21 @@ def run_benchmark(
                 memory_usages.append(metrics["max_memory_kb"])
 
             if verbose and config.runs > 1:
-                t = metrics.get("model_check_time", "?")
+                t_check = metrics.get("model_check_time", "?")
+                t_constr = metrics.get("construction_time", "?")
+
+                total_t = (
+                    f"{t_check + t_constr:.2f}"
+                    if isinstance(t_check, (int, float))
+                    and isinstance(t_constr, (int, float))
+                    else "?"
+                )
                 mem_str = (
                     f", {metrics.get('max_memory_kb', '?')} KB"
                     if metrics.get("max_memory_kb")
                     else ""
                 )
-                print(f" done ({t}s{mem_str})")
+                print(f" done ({total_t}s{mem_str})")
 
         except subprocess.TimeoutExpired:
             error = "Command timed out (300s)"
@@ -201,6 +223,11 @@ def run_benchmark(
     avg_time = mean(model_check_times) if model_check_times else None
     std_time = stdev(model_check_times) if len(model_check_times) > 1 else None
 
+    avg_construction = mean(construction_times) if construction_times else None
+    std_construction = (
+        stdev(construction_times) if len(construction_times) > 1 else None
+    )
+
     avg_precomp = mean(precomp_times) if precomp_times else None
 
     avg_memory = mean(memory_usages) if memory_usages else None
@@ -214,6 +241,8 @@ def run_benchmark(
         results=last_metrics.get("results"),
         num_states=last_metrics.get("num_states"),
         num_transitions=last_metrics.get("num_transitions"),
+        construction_time=avg_construction,
+        construction_time_std=std_construction,
         model_check_time=avg_time,
         precomp_time=avg_precomp,
         runs=len(model_check_times) if model_check_times else 0,
@@ -236,8 +265,9 @@ def print_results_table(results: List[BenchmarkResult]):
         "Results",
         "States",
         "Trans",
+        "Constr(s)",
         "Precomp(s)",
-        "Time(s)",
+        "CheckTime(s)",
         "MaxMem(MB)",
         "Runs",
         "Error",
@@ -248,6 +278,15 @@ def print_results_table(results: List[BenchmarkResult]):
         results_str = ",".join(f"{v:.9g}" for v in r.results) if r.results else "N/A"
         states_str = str(r.num_states) if r.num_states else "N/A"
         trans_str = str(r.num_transitions) if r.num_transitions else "N/A"
+        constr_str = (
+            (
+                f"{r.construction_time:.3f}±{r.construction_time_std:.3f}"
+                if r.construction_time_std
+                else f"{r.construction_time:.3f}"
+            )
+            if r.construction_time
+            else "N/A"
+        )
         precomp_str = f"{r.precomp_time:.3f}" if r.precomp_time else "N/A"
         time_str = (
             (
@@ -281,6 +320,7 @@ def print_results_table(results: List[BenchmarkResult]):
                 results_str,
                 states_str,
                 trans_str,
+                constr_str,
                 precomp_str,
                 time_str,
                 mem_str,
@@ -371,9 +411,11 @@ def export_csv(results: List[BenchmarkResult], filename: str):
                 "Results",
                 "States",
                 "Transitions",
+                "ConstructionTimeAvg",
+                "ConstructionTimeStd",
                 "PrecompTime",
-                "TimeAvg",
-                "TimeStd",
+                "CheckTimeAvg",
+                "CheckTimeStd",
                 "Max_Memory_KB",
                 "Max_Memory_KB_Std",
                 "Runs",
@@ -390,6 +432,8 @@ def export_csv(results: List[BenchmarkResult], filename: str):
                     ";".join(str(x) for x in (r.results or [])),
                     r.num_states or "",
                     r.num_transitions or "",
+                    r.construction_time or "",
+                    r.construction_time_std or "",
                     r.precomp_time or "",
                     r.model_check_time or "",
                     r.model_check_time_std or "",
