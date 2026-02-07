@@ -1,3 +1,4 @@
+// Regret Matching
 @misc{discountedRegretMatching,
     title         = {Solving Imperfect-Information Games via Discounted Regret Minimization},
     author        = {Noam Brown and Tuomas Sandholm},
@@ -6,24 +7,6 @@
     archiveprefix = {arXiv},
     primaryclass  = {cs.GT},
     url           = {https://arxiv.org/abs/1809.04040}
-}
-@misc{automaticVerificationOfConcurrentStochasticSystems,
-    title         = {Automatic Verification of Concurrent Stochastic Systems},
-    author        = {Marta Kwiatkowska and Gethin Norman and David Parker and Gabriel Santos},
-    year          = {2020},
-    eprint        = {2008.04613},
-    archiveprefix = {arXiv},
-    primaryclass  = {cs.LO},
-    url           = {https://arxiv.org/abs/2008.04613}
-}
-@misc{correlatedEquilibriaAndFairnessInCSGs,
-    title         = {Correlated Equilibria and Fairness in Concurrent Stochastic Games},
-    author        = {Marta Kwiatkowska and Gethin Norman and David Parker and Gabriel Santos},
-    year          = {2022},
-    eprint        = {2201.09702},
-    archiveprefix = {arXiv},
-    primaryclass  = {cs.GT},
-    url           = {https://arxiv.org/abs/2201.09702}
 }
 @misc{scalaInvariantRM,
     title         = {Scale-Invariant Regret Matching and Online Learning with Optimal Convergence: Bridging Theory and Practice in Zero-Sum Games},
@@ -57,40 +40,33 @@
     primaryclass  = {cs.GT},
     url           = {https://arxiv.org/abs/1407.5042}
 }
-@inproceedings{algebraicDecisionDiagrams,
-    author        = {Bahar, R.I. and Frohm, E.A. and Gaona, C.M. and Hachtel, G.D. and Macii, E. and Pardo, A. and Somenzi, F.},
-    booktitle     = {Proceedings of 1993 International Conference on Computer Aided Design (ICCAD)},
-    title         = {Algebraic decision diagrams and their applications},
-    year          = {1993},
-    volume        = {},
-    number        = {},
-    pages         = {188--191},
-    keywords      = {Boolean functions;Logic testing;Data structures;Formal verification;System testing;Binary decision diagrams;Boolean algebra;Digital systems;Arithmetic;Application software},
-    doi           = {10.1109/ICCAD.1993.580054}
-}
-@inproceedings{prismGames,
-    author        = {M. Kwiatkowska and G. Norman and D. Parker and G. Santos},
-    title         = {{PRISM}-games 3.0: Stochastic Game Verification with Concurrency, Equilibria and Time},
-    booktitle     = {Proc. 32nd International Conference on Computer Aided Verification (CAV'20)},
+// Concurrent Stochastic Games
+@misc{automaticVerificationOfConcurrentStochasticSystems,
+    title         = {Automatic Verification of Concurrent Stochastic Systems},
+    author        = {Marta Kwiatkowska and Gethin Norman and David Parker and Gabriel Santos},
     year          = {2020},
-    editors       = {},
-    pages         = {475--487},
-    organization  = {},
-    publisher     = {Springer},
-    series        = {LNCS},
-    volume        = {12225},
-    address       = {},
-    month         = {},
-    note          = {},
-    key           = {}
+    eprint        = {2008.04613},
+    archiveprefix = {arXiv},
+    primaryclass  = {cs.LO},
+    url           = {https://arxiv.org/abs/2008.04613}
 }
-@techreport{cuddLibrary,
-    author        = {Fabio Somenzi},
-    title         = {CUDD: {CU} Decision Diagram Package},
-    institution   = {University of Colorado at Boulder},
-    year          = {2018},
-    note          = {Release 2.4.2},
-    url           = {https://web.mit.edu/sage/export/tmp/y/usr/share/doc/polybori/cudd/cuddIntro.html}
+@misc{equilibriaBasedPMCForCSGs,
+    title         = {Equilibria-based Probabilistic Model Checking for Concurrent Stochastic Games},
+    author        = {Marta Kwiatkowska and Gethin Norman and David Parker and Gabriel Santos},
+    year          = {2019},
+    eprint        = {1811.07145},
+    archiveprefix = {arXiv},
+    primaryclass  = {cs.LO},
+    url           = {https://arxiv.org/abs/1811.07145}
+}
+@misc{correlatedEquilibriaAndFairnessInCSGs,
+    title         = {Correlated Equilibria and Fairness in Concurrent Stochastic Games},
+    author        = {Marta Kwiatkowska and Gethin Norman and David Parker and Gabriel Santos},
+    year          = {2022},
+    eprint        = {2201.09702},
+    archiveprefix = {arXiv},
+    primaryclass  = {cs.GT},
+    url           = {https://arxiv.org/abs/2201.09702}
 }
 @inproceedings{concurrentOmegaRegularGames,
     author        = {Luca de Alfaro and Thomas A. Henzinger},
@@ -102,14 +78,83 @@
     location      = {Santa Barbara, CA, USA},
     publisher     = {IEEE Computer Society Press}
 }
-@misc{symbolicVerificationTurnBasedStochasticGames,
-    title         = {Symbolic Verification and Strategy Synthesis for Turn-based Stochastic Games},
-    author        = {Marta Kwiatkowska and Gethin Norman and David Parker and Gabriel Santos},
-    year          = {2022},
-    eprint        = {2211.06141},
+@article{quantitativeSolutionOmegaRegularGames,
+    title         = {Quantitative solution of omega-regular games},
+    journal       = {Journal of Computer and System Sciences},
+    volume        = {68},
+    number        = {2},
+    pages         = {374--397},
+    year          = {2004},
+    note          = {Special Issue on STOC 2001},
+    issn          = {0022-0000},
+    doi           = {https://doi.org/10.1016/j.jcss.2003.07.009},
+    url           = {https://www.sciencedirect.com/science/article/pii/S0022000003001429},
+    author        = {Luca {de Alfaro} and Rupak Majumdar},
+    keywords      = {Automata, Games, -Calculus, Probabilistic algorithm, Temporal logic},
+    abstract      = {We consider two-player games played for an infinite number of rounds, with \ensuremath{\omega}-regular winning conditions. The games may be concurrent, in that the players choose their moves simultaneously and independently, and probabilistic, in that the moves determine a probability distribution for the successor state. We introduce quantitative game \ensuremath{\mu}-calculus, and we show that the maximal probability of winning such games can be expressed as the fixpoint formulas in this calculus. We develop the arguments both for deterministic and for probabilistic concurrent games; as a special case, we solve probabilistic turn-based games with \ensuremath{\omega}-regular winning conditions, which was also open. We also characterize the optimality, and the memory requirements, of the winning strategies. In particular, we show that while memoryless strategies suffice for winning games with safety and reachability conditions, B\"{u}chi conditions require the use of strategies with infinite memory. The existence of optimal strategies, as opposed to ϵ-optimal, is only guaranteed in games with safety winning conditions.}
+}
+@phdthesis{GabrielPhD,
+    author        = {Gabriel Santos},
+    title         = {Automatic Verification and Strategy Synthesis for Zero-sum and Equilibria Properties of Concurrent Stochastic Games},
+    school        = {Department of Computer Science, University of Oxford},
+    year          = {2021},
+    type          = {},
+    address       = {},
+    month         = {},
+    note          = {},
+    key           = {}
+}
+@misc{robustCSGs,
+    title         = {Robust Verification of Concurrent Stochastic Games},
+    author        = {Angel Y. He and David Parker},
+    year          = {2026},
+    eprint        = {2601.12003},
     archiveprefix = {arXiv},
     primaryclass  = {cs.LO},
-    url           = {https://arxiv.org/abs/2211.06141}
+    url           = {https://arxiv.org/abs/2601.12003}
+}
+@article{stochasticGames,
+    author        = {L. S. Shapley},
+    title         = {Stochastic Games\textasteriskcentered},
+    journal       = {Proceedings of the National Academy of Sciences},
+    volume        = {39},
+    number        = {10},
+    pages         = {1095--1100},
+    year          = {1953},
+    doi           = {10.1073/pnas.39.10.1095},
+    url           = {https://www.pnas.org/doi/abs/10.1073/pnas.39.10.1095},
+    eprint        = {https://www.pnas.org/doi/pdf/10.1073/pnas.39.10.1095}
+}
+@article{strategyImprovementForCSGs,
+    title         = {Strategy improvement for concurrent reachability and turn-based stochastic safety games},
+    journal       = {Journal of Computer and System Sciences},
+    volume        = {79},
+    number        = {5},
+    pages         = {640--657},
+    year          = {2013},
+    issn          = {0022-0000},
+    doi           = {https://doi.org/10.1016/j.jcss.2012.12.001},
+    url           = {https://www.sciencedirect.com/science/article/pii/S0022000012001778},
+    author        = {Krishnendu Chatterjee and Luca {de Alfaro} and Thomas A. Henzinger},
+    keywords      = {Game theory, Stochastic games, Concurrent games, Reachability and safety objectives, Strategy-improvement algorithms},
+    abstract      = {We consider concurrent games played on graphs. At every round of a game, each player simultaneously and independently selects a move; the moves jointly determine the transition to a successor state. Two basic objectives are the safety objective to stay forever in a given set of states, and its dual, the reachability objective to reach a given set of states. First, we present a simple proof of the fact that in concurrent reachability games, for all \ensuremath{\epsilon}>0, memoryless \ensuremath{\epsilon}-optimal strategies exist. A memoryless strategy is independent of the history of plays, and an \ensuremath{\epsilon}-optimal strategy achieves the objective with probability within \ensuremath{\epsilon} of the value of the game. In contrast to previous proofs of this fact, our proof is more elementary and more combinatorial. Second, we present a strategy-improvement (a.k.a. policy-iteration) algorithm for concurrent games with reachability objectives. Finally, we present a strategy-improvement algorithm for turn-based stochastic games (where each player selects moves in turns) with safety objectives. Our algorithms yield sequences of player-1 strategies which ensure probabilities of winning that converge monotonically (from below) to the value of the game.}
+}
+// Other Probabilistic Model Checking Work
+@inproceedings{MultiAgentVerificationAndControlWithPMC,
+    author        = {David Parker},
+    title         = {Multi-Agent Verification and Control with Probabilistic Model Checking},
+    booktitle     = {Proc. 20th International Conference on Quantitative Evaluation of SysTems (QEST'23)},
+    year          = {2023},
+    editors       = {},
+    pages         = {1--9},
+    organization  = {},
+    publisher     = {Springer},
+    series        = {LNCS},
+    volume        = {14287},
+    address       = {},
+    month         = {},
+    note          = {},
+    key           = {}
 }
 @article{PCTL,
     author        = {H. Hansson and B. Jonsson},
@@ -123,35 +168,14 @@
     note          = {},
     key           = {}
 }
-@phdthesis{GabrielPhD,
-    author        = {Gabriel Santos},
-    title         = {Automatic Verification and Strategy Synthesis for Zero-sum and Equilibria Properties of Concurrent Stochastic Games},
-    school        = {Department of Computer Science, University of Oxford},
-    year          = {2021},
-    type          = {},
-    address       = {},
-    month         = {},
-    note          = {},
-    key           = {}
-}
-@article{bddSurvey,
-    author        = {Bryant, Randal E.},
-    title         = {Symbolic Boolean manipulation with ordered binary-decision diagrams},
-    year          = {1992},
-    issue_date    = {Sept. 1992},
-    publisher     = {Association for Computing Machinery},
-    address       = {New York, NY, USA},
-    volume        = {24},
-    number        = {3},
-    issn          = {0360-0300},
-    url           = {https://doi.org/10.1145/136035.136043},
-    doi           = {10.1145/136035.136043},
-    abstract      = {Ordered Binary-Decision Diagrams (OBDDs) represent Boolean functions as directed acyclic graphs. They form a canonical representation, making testing of functional properties such as satisfiability and equivalence straightforward. A number of operations on Boolean functions can be implemented as graph algorithms on OBDD data structures. Using OBDDs, a wide variety of problems can be solved through symbolic analysis. First, the possible variations in system parameters and operating conditions are encoded with Boolean variables. Then the system is evaluated for all variations by a sequence of OBDD operations. Researchers have thus solved a number of problems in digital-system design, finite-state system analysis, artificial intelligence, and mathematical logic. This paper describes the OBDD data structure and surveys a number of applications that have been solved by OBDD-based symbolic analysis.},
-    journal       = {ACM Comput. Surv.},
-    month         = sep,
-    pages         = {293–318},
-    numpages      = {26},
-    keywords      = {Boolean algebra, Boolean functions, binary-decision diagrams, branching programs, symbolic analysis, symbolic manipulation}
+@misc{symbolicVerificationTurnBasedStochasticGames,
+    title         = {Symbolic Verification and Strategy Synthesis for Turn-based Stochastic Games},
+    author        = {Marta Kwiatkowska and Gethin Norman and David Parker and Gabriel Santos},
+    year          = {2022},
+    eprint        = {2211.06141},
+    archiveprefix = {arXiv},
+    primaryclass  = {cs.LO},
+    url           = {https://arxiv.org/abs/2211.06141}
 }
 @inproceedings{prism4,
     author        = {M. Kwiatkowska and G. Norman and D. Parker},
@@ -164,17 +188,6 @@
     publisher     = {Springer},
     series        = {LNCS},
     volume        = {6806},
-    address       = {},
-    month         = {},
-    note          = {},
-    key           = {}
-}
-@phdthesis{DaveThesis,
-    author        = {D. Parker},
-    title         = {Implementation of Symbolic Model Checking for Probabilistic Systems},
-    school        = {University of Birmingham},
-    year          = {2002},
-    type          = {},
     address       = {},
     month         = {},
     note          = {},
@@ -196,6 +209,76 @@
     note          = {},
     key           = {}
 }
+// Symbolic Model Checking
+@article{originalSymbolicModelChecking,
+    author        = {Clarke, Edmund M. and Grumberg, Orna and Long, David E.},
+    title         = {Model checking and abstraction},
+    year          = {1994},
+    issue_date    = {Sept. 1994},
+    publisher     = {Association for Computing Machinery},
+    address       = {New York, NY, USA},
+    volume        = {16},
+    number        = {5},
+    issn          = {0164-0925},
+    url           = {https://doi.org/10.1145/186025.186051},
+    doi           = {10.1145/186025.186051},
+    abstract      = {We describe a method for using abstraction to reduce the complexity of temporal-logic model checking. Using techniques similar to those involved in abstract interpretation, we construct an abstract model of a program without ever examining the corresponding unabstracted model. We show how this abstract model can be used to verify properties of the original program. We have implemented a system based on these techniques, and we demonstrate their practicality using a number of examples, including a program representing a pipelined ALU circuit with over 101300 states.},
+    journal       = {ACM Trans. Program. Lang. Syst.},
+    month         = sep,
+    pages         = {1512–1542},
+    numpages      = {31},
+    keywords      = {abstract interpretation, binary decision diagrams (BDDs), model checking, temporal logic}
+}
+@inproceedings{algebraicDecisionDiagrams,
+    author        = {Bahar, R.I. and Frohm, E.A. and Gaona, C.M. and Hachtel, G.D. and Macii, E. and Pardo, A. and Somenzi, F.},
+    booktitle     = {Proceedings of 1993 International Conference on Computer Aided Design (ICCAD)},
+    title         = {Algebraic decision diagrams and their applications},
+    year          = {1993},
+    volume        = {},
+    number        = {},
+    pages         = {188--191},
+    keywords      = {Boolean functions;Logic testing;Data structures;Formal verification;System testing;Binary decision diagrams;Boolean algebra;Digital systems;Arithmetic;Application software},
+    doi           = {10.1109/ICCAD.1993.580054}
+}
+@techreport{cuddLibrary,
+    author        = {Fabio Somenzi},
+    title         = {CUDD: {CU} Decision Diagram Package},
+    institution   = {University of Colorado at Boulder},
+    year          = {2018},
+    note          = {Release 2.4.2},
+    url           = {https://web.mit.edu/sage/export/tmp/y/usr/share/doc/polybori/cudd/cuddIntro.html}
+}
+@article{bddSurvey,
+    author        = {Bryant, Randal E.},
+    title         = {Symbolic Boolean manipulation with ordered binary-decision diagrams},
+    year          = {1992},
+    issue_date    = {Sept. 1992},
+    publisher     = {Association for Computing Machinery},
+    address       = {New York, NY, USA},
+    volume        = {24},
+    number        = {3},
+    issn          = {0360-0300},
+    url           = {https://doi.org/10.1145/136035.136043},
+    doi           = {10.1145/136035.136043},
+    abstract      = {Ordered Binary-Decision Diagrams (OBDDs) represent Boolean functions as directed acyclic graphs. They form a canonical representation, making testing of functional properties such as satisfiability and equivalence straightforward. A number of operations on Boolean functions can be implemented as graph algorithms on OBDD data structures. Using OBDDs, a wide variety of problems can be solved through symbolic analysis. First, the possible variations in system parameters and operating conditions are encoded with Boolean variables. Then the system is evaluated for all variations by a sequence of OBDD operations. Researchers have thus solved a number of problems in digital-system design, finite-state system analysis, artificial intelligence, and mathematical logic. This paper describes the OBDD data structure and surveys a number of applications that have been solved by OBDD-based symbolic analysis.},
+    journal       = {ACM Comput. Surv.},
+    month         = sep,
+    pages         = {293–318},
+    numpages      = {26},
+    keywords      = {Boolean algebra, Boolean functions, binary-decision diagrams, branching programs, symbolic analysis, symbolic manipulation}
+}
+@phdthesis{DaveThesis,
+    author        = {D. Parker},
+    title         = {Implementation of Symbolic Model Checking for Probabilistic Systems},
+    school        = {University of Birmingham},
+    year          = {2002},
+    type          = {},
+    address       = {},
+    month         = {},
+    note          = {},
+    key           = {}
+}
+// Others
 @inproceedings{mediaAccessControlExamplePaper,
     title         = "{PRALINE}: A~Tool for Computing {N}ash Equilibria in Concurrent Games",
     author        = "Brenguier, Romain",
@@ -215,5 +298,21 @@
     title         = {{async-profiler}: Sampling CPU and HEAP profiler for Java},
     author        = {{async-profiler development team}},
     howpublished  = {\url{https://github.com/async-profiler/async-profiler}},
-    year          = {2026},
+    year          = {2026}
+}
+@inproceedings{prismGames,
+    author        = {M. Kwiatkowska and G. Norman and D. Parker and G. Santos},
+    title         = {{PRISM}-games 3.0: Stochastic Game Verification with Concurrency, Equilibria and Time},
+    booktitle     = {Proc. 32nd International Conference on Computer Aided Verification (CAV'20)},
+    year          = {2020},
+    editors       = {},
+    pages         = {475--487},
+    organization  = {},
+    publisher     = {Springer},
+    series        = {LNCS},
+    volume        = {12225},
+    address       = {},
+    month         = {},
+    note          = {},
+    key           = {}
 }

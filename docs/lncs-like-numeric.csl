@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0">
+    <info>
+        <title>LNCS-like Numeric</title>
+        <id>urn:uuid:lncs-like-numeric-2026</id>
+        <link href="urn:example:lncs-like-numeric" rel="self" />
+        <category citation-format="numeric" />
+        <updated>2026-02-07T00:00:00Z</updated>
+    </info>    
+
+    <citation collapse="citation-number" sort="citation-number" disambiguate-add-year-suffix="false">
+        <layout prefix="[" suffix="]" delimiter=", ">       <!-- numeric label used for citation call-outs -->
+            <text variable="citation-number" />       <!-- optionally show locator (e.g., page) if present -->
+            <group prefix=":" delimiter=", ">
+                <text variable="locator" form="short" />
+            </group>
+        </layout>
+    </citation>    <!--
+    BIBLIOGRAPHY:        - numeric labels at start, followed by a period and a space (like `1. Author...`).
+    - author list: Lastname, Initials.  'and' between last two authors.        - title in plain text;
+    container-title used for journals / proceedings;        - include volume(issue):pages, publisher;
+    include DOI as a URL field printed at end.        - use et-al-short to collapse long author lists after
+    3 authors (common in proceedings).   -->
+    <bibliography hanging-indent="true" line-spacing="1">
+        <layout>       <!-- numeric label with period-space -->
+            <text variable="citation-number" prefix="" suffix=". " />        <!-- Authors -->
+            <names variable="author">
+                <name form="long" and="text" delimiter=", " initialize-with=".">
+                    <name-part name="family" />
+                    <name-part name="given" initialize-with="true" suffix="." />
+                </name>
+                <label form="short" prefix=" (" suffix=")" />         <!-- if many authors, collapse with
+                et-al -->
+                <et-al term="et-al" font-style="italic" prefix=", " suffix="" />
+            </names>        <!--
+            Title -->
+            <group delimiter=" ">
+                <text variable="title" font-style="normal" />
+            </group>        <!-- container
+            information: journal / booktitle / proceedings -->
+            <group delimiter=", ">
+                <text variable="container-title" prefix="" suffix="" />
+                <text variable="volume" prefix="vol. " suffix="" />
+                <text variable="issue" prefix="(" suffix=")" />
+                <text variable="page" prefix="pp. " suffix="" />
+            </group>        <!-- Publisher /
+            place -->
+            <group delimiter=", ">
+                <text variable="publisher" prefix="" suffix="" />
+                <text variable="publisher-place" prefix="" suffix="" />
+            </group>        <!-- Year -->
+            <date variable="issued">
+                <date-part name="year" prefix=", " suffix="" />
+            </date>        <!-- DOI / URL -->
+            <group delimiter=" ">
+                <text variable="DOI" prefix=" DOI: " />
+                <text variable="URL" prefix=" URL: " />
+            </group>
+        </layout>
+    </bibliography>    <!--
+    Sorting: by citation order (numeric), then by author -->
+    <sort>
+        <key variable="citation-number" />
+        <key variable="author" />
+    </sort>    <!-- Locale / macros left simple for portability -->
+</style>

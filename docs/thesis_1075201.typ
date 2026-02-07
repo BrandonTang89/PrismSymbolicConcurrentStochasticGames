@@ -5,6 +5,9 @@
 #show: style-algorithm
 
 #pdf.attach("thesis_1075201.typ")
+#pdf.attach("../csgBenchmarks/results/model_creation_benchmarks.csv")
+#pdf.attach("../csgBenchmarks/results/model_check_benchmarks.csv")
+#pdf.attach("../csgBenchmarks/results/model_check_benchmarks_regret.csv")
 
 // Definitions
 #let bigOP = $op("OP", limits: #true)$
@@ -63,7 +66,7 @@
 }
 
 // Extra Content
-#let show_extra = true
+#let show_extra = false
 #let extra(x) = {
   if show_extra {
     [#[#x] <no-wc>]
@@ -136,7 +139,11 @@
 #counter(page).update(1)
 
 = Abstract
-Symbolic Verification of Concurrent Stochastic Games using...
+Concurrent stochastic games (CSGs) are a formal model for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. Probabilistic model checking of CSGs enables the verification of safety, liveness, and performance properties of such systems. Despite substantial existing work, scalability remains a major challenge, with explicit-state techniques struggling to handle large state spaces.
+
+Inspired by the success of symbolic verification for other probabilistic models such as Markov decision processes and turn-based stochastic games, we propose novel symbolic algorithms for constructing and verifying CSGs against a range of two-coalition zero-sum properties. A key challenge in this setting is the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present both a fully symbolic algorithm based on discounted regret matching and a hybrid approach using linear programming.
+
+We implement these techniques in the PRISM-games tool and evaluate them on a range of case studies, including profiling-based analysis of computational bottlenecks, demonstrating significant improvements over existing explicit-state approaches in memory usage while retaining competitive verification times.
 
 #pagebreak()
 
@@ -176,19 +183,34 @@ Symbolic Verification of Concurrent Stochastic Games using...
   }
 }
 
-To Do:
-- Description of explicit version with Caching
-- Memory usage for both model construction and model checking
-
 // Start of Report
 = Introduction
+Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analyzing systems that exhibit stochastic behavior. Concurrent stochastic games @stochasticGames (CSGs) are a powerful modeling framework for multi-agent systems where agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols, security protocols, and autonomous systems.
 
-Formal verification is the process of proving that a system satisfies a given specification or set of properties. Probabilistic model checking is a formal verification technique that deals with systems that exhibit probabilistic behaviour. These probabilistic systems are modelled in different ways, including as Markov chains, Markov decision processes (MDPs), turn-based stochastic games, as well as the focus of this paper, concurrent stochastic games (CSGs).
+Formal verification of CSGs enables one to rigrously prove that a system modelled as a CSG satisfies certain quantitative properties. For example, one can verify that a process can gain access to a shared resource within 10 seconds with probability at least 0.99, regardless of the actions of other processes. Probabilistic model checkers can formally prove these properties to hold and potentially generate strategies for the relevant agents to achieve these properties.
+
+Much work has been done on the theory of probabilistic model checking for CSGs, for both zero-sum @strategyImprovementForCSGs @quantitativeSolutionOmegaRegularGames, as well as general-sum properties @equilibriaBasedPMCForCSGs @correlatedEquilibriaAndFairnessInCSGs. Furthermore, there has been tool support for model checking CSGs in the PRISM-games tool @prismGames for several years. However, scalability remains a major challenge, with existing implementations relying on explicit-state techniques, representing sets of states with bitmaps, and matrices and vectors as (possibly sparse) arrays. This limits the size of CSGs that can be analyzed, particularly.
+
+Symbolic model checking has seen great success in formal verification, not just for non-probabilistic models @originalSymbolicModelChecking, but also for simpler probabilistic models such as Markov decision processes (MPDs) @DaveThesis and turn-based stochastic games (TSGs) @symbolicVerificationTurnBasedStochasticGames. These techniques rely on representing sets of states and transition relations compactly with decision diagrams, such as Binary Decision Diagrams (BDDs) @bddSurvey for non-probabilistic models and Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams for probabilistic models. These structures permit efficient manipulation of large state spaces, enabling the verification of larger systems than explicit-state techniques.
+
+This paper thus brings symbolic model checking to concurrent stochastic games, where we develop, and implement in Prism-games, novel symbolic algorithms for constructing and verifying CSGs against a range of two-coalition zero-sum properties.
+
+== Challenges
+The problem can be split into 2 roughly independent parts, the symbolic construction of CSGs and the symbolic model checking of CSG properties.
+
+While we would like to reuse much of the existing theory and algorithms used in prism-games for other proabbilistic models, the modelling language of CSGs is quite different from that of MDPs and TSGs. Specifically, action labels are no longer used to synchronise between modules but rather to define the concurrent actions of different players. Also, the modeling language of CSGs in prism allows transition to make references to primed variables to allow two different variables to be updated in a synchronised manner from the outcome of a random event. These features require us to develop a mostly new algorithm for the symbolic construction of CSGs.
+
+The standard algorithms for model checking of CSGs involves value iteration with the construction and solving of a matrix game for each state. The solving of matrix games is typically done with linear programming in the explicit implementations, which is difficult to adapt to a symbolic setting. We thus needed to develop new algorithms for solving matrix games in a symbolic manner or develop a hybrid approach that combines symbolic model construction with explicit linear programming for solving matrix games.
 
 == Contributions
-In this paper, we present a theoretical procedure for transforming a CSG defined in the Prism Games @prismGames language into a symbolic representation using ADDs. We also present an algorithm to perform model checking of 2-coalition zero-sum properties on the resulting symbolic representation, including a novel symbolic form of discounted regret matching for solving multiple matrix games concurrently.
+In @symbolicConstructionCSGs, we present a systematic procedure for transforming concurrent stochastic games defined in the PRISM-games @prismGames language into a fully symbolic representation based on Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams. This includes the symbolic encoding of transition relations, action availability, and reward structures, while supporting features specific to PRISM-games CSG models such as idle actions and primed variables.
 
-These theoretical ideas are implemented in the Prism Games tool, with the ADD operations being performed using Java bindings to the Colorado University Decision Diagram (CUDD) library @cuddLibrary, similar to other symbolic model checking algorithms in Prism.
+We then develop symbolic algorithms for model checking a range of two-coalition zero-sum probabilistic and reward-based properties expressed in rPATL in @symbolicModelCheckingCSGs. These algorithms are based on existing explicit-state techniques described in @modelCheckingCSGs but are adapted to operate on symbolic representations, leveraging ADD operations for efficient computation.
+
+These symbolic algorithms require, as a subprocedure, the computation of minimax values for collections of two-player zero-sum normal-form games. As such, we present in @symbolicRegretMatching and @hybridVal, two alternative implementations. @symbolicRegretMatching showcases a novel, fully symbolic formulation of discounted regret matching for computing minimax values of multiple two-player zero-sum normal-form games concurrently. This approach avoids explicit linear programming and is independent of ADD variable ordering. On the otherhand, @hybridVal presents a hybrid algorithm that combines symbolic model construction with explicit linear programming for minimax computation, providing a practical alternative that provides greater performance in most cases.
+
+We implement the proposed techniques within the PRISM-games model checker using Java bindings to the Colorado University Decision Diagram (CUDD) @cuddLibrary library. We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage compared to existing explicit-state approaches, and competitive verification times, particularly for checking probability based properties.
+
 
 = Preliminaries
 == Concurrent Stochastic Games
@@ -445,9 +467,9 @@ We also define the following operator for convenience: $MVMult(T, B, overline(x)
 // - Note that $cal(D)$ doesn't have to be the algebraic set that the ADDs are defined over. Crucially $cal(D)$ can be a set of ADDs/functions, e.g. $cal(D) = S -> RR$ will be used later on.
 
 == Prism-Games
-Prism-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, and thus the target of our symbolic construction procedure.
+Prism-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, and thus the target of our symbolic construction procedure. It currently implements an explicit CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking.
 
-Since there is existing code to lex and parse prism-games CSG models, we will only need to handle the symbolic representation and construction of CSGs from a generated abstract syntax tree (AST) of the model.
+Since there is existing code to lex and parse prism-games CSG models, when constructing a symbolic model, we will can take as input the abstract syntax tree (AST) of the model.
 
 === Prism Language for CSGs
 We target CSG models that can be represented with the following grammar:
@@ -713,7 +735,7 @@ Variable ordering is important for ADDs to be efficient. The variable ordering f
 For action variables, we can decide whether to order them before, interleaved with, or after the state variables. However, to make the hybrid solver in @hybridVal work, we will need to order all action variables after all state variables.
 
 == Construction of Transition Relation
-To construct the transition ADD, we will translate each command in each module separately, then compose them together to form ADDs for each module, then finally compose the module ADDs together to form the full transition ADD.
+To construct the transition ADD, we translate each command in each module separately, compose them together to form ADDs for each module, then finally compose the module ADDs together to form the transition ADD.
 
 We first focus on translating a single CSG command. In general, the command $i$th command of module $M$ can be represented as
 $
@@ -724,7 +746,7 @@ We drop the $M$ superscript when only talking about a single module.
 
 Here, $mu_(i, j)$ corresponds to an `update_element` in the grammar. We observe that $mu_(i, j)$ is a relation over the old and new state variables. We construct an regular BDD $Mu_(i,j)$ such that $Mu_(i,j) (s_old, s_new) = 1$ iff $Mu_i (s_old, s_new)$ holds.
 
-To do so, we construct ADDs $L_(i, j): S times S' -> ZZ$ and $R_(i, j): S times S' -> ZZ$ that represent the left-hand side and right-hand side of the update respectively. These are constructed recursively over their relatively expressions, with the recursive cases being identical to that used in symbolic model checking of other models in Prism @DaveThesis. The elegant change that permits us to use primed variables in the updates is that we allow for base cases where the variable is primed, and just return a BDD $f$ where $f(s, s')$ is the value of the primed variable in state $s'$. We can then set $Mu_(i,j) = Apply(=, L_(i, j), R_(i, j))$.
+To do so, we construct ADDs $L_(i, j): S times S' -> ZZ$ and $R_(i, j): S times S' -> ZZ$ that represent the left-hand side and right-hand side of the update respectively. These are constructed recursively over their relatively expressions, with the recursive cases being identical to that used in symbolic model checking of other models in Prism @DaveThesis. The elegant trick that permits us to use primed variables in the updates is that we allow for base cases where the variable is primed, and just return a BDD $f$ where $f(s, s')$ is the value of the primed variable in state $s'$. We can then set $Mu_(i,j) = Apply(=, L_(i, j), R_(i, j))$.
 
 From this, we can also see that it would be easy to further generalise the grammar of the CSG modelling language later on to allow for more complex expressions in the updates, such as $L < R$ where both $L$ and $R$ can range over both primed and non-primed variables.
 
@@ -1289,8 +1311,6 @@ From here, we will assume $Z$ has no zero payoffs from valid actions tuples.
 
 The first step involves finding the top of these matrix subtrees. We do so with @findMatrixGamesAlgorithm by recursing over $Z$ from the root. We can identify the top of a matrix subtree as a node whose variable is the first action variable encountered in the path from the root to that node. We then remember visited nodes such that we don't need to traverse the same subgraph multiple times (as the ADD is a directed acyclic graph).
 
-
-
 #algorithm-figure(
   "Find Matrix Games",
   line-numbers: false,
@@ -1425,7 +1445,6 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 
 We will see in @profiling that the translation between symbolic and explicit representations is not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
 
-
 = Experimental Results and Analysis
 We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardised real-world case studies that can be found the #link("https://www.prismmodelchecker.org/games/casestudies.php")[prism-games webpage]. We do so by comparing the performance of the symbolic algorithms with their explicit counterparts.
 
@@ -1510,22 +1529,20 @@ We now compare the performance of different complete implementations of the mode
     // per-column alignment: col1 center, col2 left
 
     table.header([*Variant*], table.cell(align: center)[*Description*]),
-    [Explicit], [The existing implementation, described in @GabrielPhD],
+    [Explicit], [The existing implementation, described in @GabrielPhD.],
     [Explicit With Cache],
-    [The explicit version but modified to use a hashtable to store previously solved matrix games, which is used to avoid solving the same matrix game multiple times],
+    [The explicit version but modified to use a hashtable to store previously solved matrix games, which is used to avoid solving the same matrix game multiple times. This was implemented to determine how much of the performance gained by the symbolic algorithm is due to the reuse of previously solved matrix games rather than the symbolic representation of the transition system.],
 
     [Symbolic],
-    [The symbolic model checking algorithm as described in @symbolicModelCheckingCSGs, which uses an ADD representation of the transition system and the hybrid minimax algorithm in @hybridVal to solve the matrix games],
+    [The symbolic model checking algorithm as described in @symbolicModelCheckingCSGs, which uses an ADD representation of the transition system and the hybrid minimax algorithm in @hybridVal to solve the matrix games.],
 
     [Explicit with Regret Matching],
-    [The same explicit representation as the explicit version but with the symbolic regret matching algorithm in @regretMatchingPrelim to solve the matrix games],
+    [The same explicit representation as the explicit version but with the symbolic regret matching algorithm in @regretMatchingPrelim to solve the matrix games.],
 
     [Symbolic with Regret Matching],
-    [The same symbolic representation as the symbolic version but with the symbolic regret matching algorithm in @symbolicRegretMatching to solve the matrix games],
+    [The same symbolic representation as the symbolic version but with the symbolic regret matching algorithm in @symbolicRegretMatching to solve the matrix games.],
   )
 ]<model_checking_variants>
-
-
 
 #figure(caption: "Model Checking Time Statistics")[
   #set table(
@@ -1867,20 +1884,17 @@ We can see that between the 2 graphs, like in the case for the symbolic profilin
 Compared to the symbolic version, we see much more time allocated to non-main thread activities such as JIT compilation and garbage collection. This is also expected since most of the hot spots in the explicit version are in Java code where as in the symbolic version, a lot of the hot spots are in the native CUDD code where there is no JIT compilation and less garbage collection. This means that the explicit version could potentially benefit more from a rewrite in native code rather than Java, whereas the symbolic version is likely to still be bottlenecked by the ADD operations since its hot spots are in CUDD code, which is already native code.
 
 = Conclusion
-In this project, we have formulated theory for and implemented a symbolic model construction and hybrid property checking algorithm for concurrent stochastic games, which is the first of its kind. We have shown that our symbolic model checking algorithm can outperform the existing explicit model checking algorithm in terms of both time and memory usage on a variety of case studies. We have also provided theory for and evaluated a purely symbolic model checking algorithm based on symbolic regret matching, which is an interesting idea but does not seem to be practical at the moment. We have profiled our implementation to identify that the main bottlenecks in the symbolic model checking algorithm are in the ADD operations to construct the matrices, which guides us towards potential future optimizations.
+In this project, we have formulated theory for and implemented a symbolic model construction and hybrid property checking algorithm for concurrent stochastic games, the first known symbolic approach for CSGs. We have shown that our hybrid model checking algorithm can outperform the existing explicit model checking algorithm in terms of both time and memory usage on a variety of case studies. We have also provided theory for and evaluated a purely symbolic model checking algorithm based on symbolic regret matching, which is an interesting idea but does not seem to be practical at the moment. We have profiled our implementation to identify that the main bottlenecks in the symbolic model checking algorithm are in the ADD operations to construct the matrices, which guides us towards potential future optimizations.
 
 == Furtherwork
-We have only considered a limited subset of the full rPATL logic for CSG properties. In particular, we have not considered situations with more than 2 coalitions, general-sum properties, multi-objective properties and some other variants of reward properties, e.g. $mono(F c)$. Existing strategies for some of these ideas have been explored in @correlatedEquilibriaAndFairnessInCSGs but it remains to be seen how well they can be adapted to work symbolically.
+We have only considered a subset of the full rPATL logic for CSG properties. Specifically, we have not considered properties with more than 2 coalitions, general-sum properties, multi-objective properties and some other variants of reward properties, e.g. $mono(F c)$. Existing strategies for some of these ideas have been explored in @correlatedEquilibriaAndFairnessInCSGs but it remains to be seen how well they can be adapted to work symbolically.
 
-We also have yet to implement strategy synthesis for the computed optimal strategies. These strategies should be fairly easy to represent symbolically but will need to be processed to be output in a human-readable format.
+We have yet to implement strategy synthesis for the computed optimal strategies. These strategies should be fairly easy to represent symbolically but will need to be processed to be output in a human-readable format.
 
-Finally, there is scope for further improving the variations of the model checking algorithms that use (symbolic) regret matching. The field of regret matching is quickly evolving with several new variations such as @scalaInvariantRM coming out in recent years. It would be interesting to see how well these new algorithms can be adapted to work symbolically and how they compare to the current discounted regret matching approach.
+Furthermore, there is scope for further improving the variations of the model checking algorithms that use (symbolic) regret matching. The field of regret matching is quickly evolving with several new variations such as @scalaInvariantRM coming out in recent years. It would be interesting to see how well these new algorithms can be adapted to work symbolically and how they compare to the current discounted regret matching approach.
 
+Lastly, we can consider bringing symbolic model checking to variants of CSGs, such as robust CSGs @robustCSGs, which are a more recent extension of CSGs that can model uncertainty in the transition probabilities.
 
 #pagebreak()
-#bibliography("works.bib")
-
-// == References
-// - https://www.cs.ox.ac.uk/people/david.parker/papers/arcras-pmc.pdf
-// - https://www.ma.imperial.ac.uk/~dturaev/neller-lanctot.pdf
-// - https://www.cs.cmu.edu/~sandholm/cs15-888F21/L03_regret.pdf
+// #bibliography("works.bib", style: "lncs-like-numeric.csl")
+#bibliography("works.bib", style: "springer-lecture-notes-in-computer-science")
