@@ -4,5 +4,33 @@
         "**/target": true
     },
     "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx16G -Xms100m -Xlog:disable",
-    "java.server.launchMode": "Hybrid"
+    "java.server.launchMode": "Hybrid",
+    "cSpell.words": [
+        "alohabackoff",
+        "apre",
+        "bcmax",
+        "bimatrix",
+        "bitsets",
+        "bottlenecked",
+        "CMYK",
+        "CSGs",
+        "CUDD",
+        "einit",
+        "emax",
+        "endmodule",
+        "endplayer",
+        "endrewards",
+        "Howson",
+        "kmax",
+        "Lemke",
+        "MTBDD",
+        "Mult",
+        "PATL",
+        "Pmax",
+        "powmax",
+        "Rmax",
+        "Rmin",
+        "rowspan",
+        "supnorm"
+    ]
 }
