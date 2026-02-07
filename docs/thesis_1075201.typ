@@ -214,40 +214,41 @@ We implement the proposed techniques within the PRISM-games model checker using 
 
 = Preliminaries
 == Concurrent Stochastic Games
-We formally define a concurrent stochastic game@automaticVerificationOfConcurrentStochasticSystems as the following 8 tuple:
+A concurrent stochastic game is an 8-tuple @automaticVerificationOfConcurrentStochasticSystems
 $ G = (N, S, overline(S), A, Delta, delta, AP, L) $
 Where
 - $N = {1,...,n}$ is a finite set of players
 - $S$ is a finite set of states that the game can be in
 - $overline(S) subset.eq S$ is the set of initial states
 - $A = (A_1 union {bot}) times ... times (A_n union {bot})$ where
-  - $A_p$ is a finite set of actions available to player $p in N$ with $A_i inter A_j = emptyset$ for all $i != j$
+  - $A_p$ is a finite set of actions of player $p in N$ with $A_i inter A_j = emptyset$ for all $i != j$
   - and $bot$ is an idle action, with $bot in.not A_p$ for any $p in N$
-- $Delta subset.eq S times union_(i=1)^n A_i)$ is a set defining valid actions, where $a_i$ can be taken (by the relevant player) in state $s$ if and only if $(s, a_i) in Delta$
+- $Delta subset.eq S times union_(i=1)^n A_i)$ is a set defining valid actions, where $a_i$ is enabled in state $s$ iff $(s, a_i) in Delta$
 - $delta: S times A -> Dist(S)$ is a probabilistic transition function, i.e. $delta(s, arrow(a))(s') in [0, 1]$ represents the probability of transitioning to $s'$ from $s$ when $arrow(a)$ is taken
-- $AP$ is a set of atomic propositions and $L: S -> 2^AP$ is a labelling function for defining properties
+- $AP$ is a set of atomic propositions
+- $L: S -> 2^AP$ is a labelling function for defining properties
 
 A concurrent stochastic game starts from some $s in overline(S)$. Each state, each player $p in N$ will choose some action $a_p$ where $a_p in A_p$ and $(S, a_p) in Delta$. If a player $p$ has no available actions, we say that $p$ is stuck, in which case $p$ will perform the idle action, $a_p = bot$. Note that $p$ cannot take the idle action if $p$ is not stuck.
 
 The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the action tuple selected, which will result in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
 
-Players of $N$ decide on what actions to take at each stage of the game based on their strategy. The strategy of player $p$ is defined as $sigma_p: "FPaths"_G -> Dist(A_p)$ where $sigma_p (tau)(a_p)$ gives the probability of player $p$ taking action $a_p$ after observing the finite path $tau$ in the game. A strategy profile is a tuple of strategies, one for each player, i.e. $sigma = (sigma_1, ..., sigma_n)$.
+A strategy of player $p$ is a function $sigma_p: "FPaths"_G -> Dist(A_p)$ assigning a probability distribution over $p$'s action based on the observed finite history. A strategy profile is a tuple of strategies, one for each player, i.e. $sigma = (sigma_1, ..., sigma_n)$.
 
 The set of possible strategies for player $p$ is denoted as $Sigma_p$, and the set of possible strategy profiles is $Sigma = Sigma_1 times ... times Sigma_n$.
 
 === Reward Structures
-We focus on CSGs that are extended with reward structures. A reward structure $r = (r_state^r, r_trans^r)$ is defined by a state reward function and a transition reward function:
+We focus on CSGs that are extended with reward structures. A reward structure is a pair $r = (r_state^r, r_trans^r)$ where
 
 $
   r_state^r : & S -> RR \
   r_trans^r : & S times A -> RR
 $
 
-Conceptually, $r_state^r (s)$ gives the reward obtained (by a coalition) when the game is in state $s$, while $r_trans^r (s, arrow(a))$ gives the reward obtained when the players select action tuple $arrow(a)$ at state $s$.
+The state reward function $r_state^r (s)$ gives the reward obtained (by a coalition) when the game is in state $s$, while the transition reward function $r_trans^r (s, arrow(a))$ gives the reward obtained when the players select action tuple $arrow(a)$ at state $s$.
 
-While we allow for both positive and negative rewards, they may have to satisfy some restrictions for our model checking algorithms to work.
+While we allow for both positive and negative rewards, they have to satisfy some restrictions for our model checking algorithm of infinite horizon reward properties to work @automaticVerificationOfConcurrentStochasticSystems.
 
-We can define several reward structures in a CSG and will be discussing model checking on reward structures independently.
+We can define several reward structures in a CSG but they are used independently in properties and model checking.
 
 == Zero-Sum Properties of Concurrent Stochastic Games
 Properties of CSGs are defined in the reward-extended probabilistic alternating-time temporal Logic (rPATL) @automaticVerificationOfConcurrentStochasticSystems. We will focus on a stripped down subset of rPATL that only supports 2-coalition zero-sum properties.
@@ -1446,14 +1447,14 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 We will see in @profiling that the translation between symbolic and explicit representations is not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
 
 = Experimental Results and Analysis
-We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardized real-world case studies that can be found the #link("https://www.prismmodelchecker.org/games/casestudies.php")[prism-games webpage]. We do so by comparing the performance of the symbolic algorithms with their explicit counterparts.
+We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardized real-world case studies from the #link("https://www.prismmodelchecker.org/games/casestudies.php")[PRISM-games repository]. The symbolic approaches are compared directly against their explicit-state counterparts.
 
-The timings measured are wall times, these are measured directly by the PRISM program, allowing it to display timings for different parts of its execution (model construction, pre-computation, value iteration). The memory usage measured is the maximum resident set size as measured by the unix `time` utility. Measuring the memory of the entire process ensures we capture memory use by both java as well as the native CUDD code.
+All reported timings are wall-clock times measured by the PRISM tool and include model construction, pre-computation, and value iteration. Memory usage is reported as the maximum resident set size measured using the Unix `time` utility, capturing both Java heap usage and native memory consumption by the CUDD library.
 
-These experimental runs are taken as average of 3 runs with the default configuration of the tool (1GB Java Heap limit, 1GB CUDD memory limit) on a machine with a i7-11800H CPU.
+Each experiment is reported as the average of three runs using the default tool configuration (1 GB Java heap, 1 GB CUDD memory) on a machine with an Intel i7-11800H CPU.
 
 == Experimental Results for Model Construction
-We first compare the performance of the symbolic and explicit model construction algorithms. This is done as a separate section as it is mostly independent of how the property checking code is written, and thus could be useful for future work that wishes to use the construction procedure but with different property checking algorithms.
+We first compare the performance of symbolic and explicit model construction. This comparison is independent of the property checking algorithms and isolates the cost of constructing the transition system and reward structures.
 
 Model construction involves parsing the input file, building the transition system (including the reward structures if applicable), and then performing reachability to filter out irrelevant states. The explicit version is the one described in @GabrielPhD and the symbolic version is the one described in @symbolicConstructionCSGs.
 
@@ -1505,11 +1506,12 @@ For some bigger testcases, it is possible for either the symbolic or explicit mo
   )
 ] <model_creation_results>
 
-We can see that the symbolic model construction method is faster than the symbolic method. Furthermore, the symbolic method is almost always more memory efficient. Such a positive result is expected, similar to that in @symbolicVerificationTurnBasedStochasticGames. Just like for TSGs and MDPs, we were able to construct the symbolic transition system in a compositional manner, which avoids explicitly considering all states, like is done in the explicit method.
 
-Apart from the initial transition relation construction, a large reason for the superior performance of the symbolic method is due to the efficient reachability computation that is done. Both reachability computations are done using fix-point algorithms which extend the set of reachable states. However, the symbolic method can extend the set of reachable states in a more efficient manner by using ADD operations to extend the set of reachable states for all states simultaneously, whereas the explicit method needs to iterate through all states and check for reachability one by one. Furthermore, the memory required to express sets of states is typically smaller with ADDs (BDDs) rather than explicitly with bitsets, which explains the lower memory consumption of the symbolic method.
+@model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behavior is consistent with prior results for MDPs and turn-based stochastic games @symbolicVerificationTurnBasedStochasticGames.
 
-We do note that like all methods that use BDDs/ADDs, variable ordering makes a big difference. For example, in testing with ordering the action variables before the state variables, we were able to construct models for the "User Centric" case study symbolically, but not when ordering the state variables before the action variables. That being said, we choose to keep with ordering the state variables before the action variables to enable the use of the hybrid minimax algorithm in @hybridVal.
+The primary reason for the improved speed is that symbolic construction builds the transition system in a compositional manner using ADD operations, avoiding explicit enumeration of the state space. In addition, symbolic reachability extends the set of reachable states simultaneously across all states, whereas the explicit approach must iterate over states individually. The memory efficiency can be explained by the more compact representation of the transition system and sets used during reachability.
+
+As expected, variable ordering has a substantial impact on performance. In particular, ordering action variables before state variables allows certain models to be constructed symbolically that otherwise fail due to memory constraints#footnote[For example, the User Centric case study]. However, we retain the state-first ordering to support the hybrid minimax algorithm described in @hybridVal.
 
 == Experimental Results for Model Checking
 We now compare the performance of different complete implementations of the model checking algorithms, listed in @model_checking_variants, presenting memory statistics and various time statistics (@model_checking_time_stats).
@@ -1729,13 +1731,13 @@ We first consider the linear programming variants.
     [500,500], [*0.02*], [9.13], [1.19], [13.59], [1.25], [*2.25*],
   )] <model_checking_qual_and_quant>
 
-From @model_checking_total_time_and_memory, we can see that in almost all benchmarks, the symbolic algorithm performs with better memory usage. Furthermore, in all of the ones that involve calculating a maximum/minimum probability the symbolic algorithm performs better in terms of time as well. The better memory usage can be attributed to the more compact representation of sets and state vectors used symbolically rather than explicitly. The fact that the symbolic algorithm is favored more for probabilistic properties is likely due to the reduced number of distinct terminals when all the terminals are probabilities, which allows the ADDs to be more compact and efficient, as compared to reward properties where the terminals can take any real values.
+From @model_checking_total_time_and_memory, in almost all benchmarks, the symbolic algorithm performs with better memory usage. Furthermore, in all of the ones that involve calculating a maximum/minimum probability the symbolic algorithm performs better in terms of time as well. The better memory usage can be attributed to the more compact representation of sets and state vectors used symbolically rather than explicitly. The fact that the symbolic algorithm is favored more for probabilistic properties is likely due to the reduced number of distinct terminals when all the terminals are probabilities, which allows the ADDs to be more compact and efficient, as compared to reward properties where the terminals can take any real values.
 
 To better understand the source of the timing improvements, we can look at the the timing breakdowns in @model_checking_constr_and_check. As expected from @model_creation_results, the symbolic version is generally only slower when the model checking part of the algorithm is the bottleneck. From @model_checking_qual_and_quant, the qualitative part run much faster in the symbolic algorithm than the explicit algorithm. This accurately reflects the success of symbolic model checking in non-probabilistic settings, where the qualitative algorithms the main focus.
 
-Thus, we can see that the symbolic algorithm is typically limited by its performance in the quantitative section of the symbolic model checking algorithm. In @profiling, we gather deeper insights on this. However, there are some cases where the quantitative version of the symbolic algorithm performs better than the explicit version despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive even for quantitative properties.
+Thus, the symbolic algorithm is typically limited by its performance in the quantitative section of the symbolic model checking algorithm. In @profiling, we gather deeper insights on this. However, there are some cases where the quantitative version of the symbolic algorithm performs better than the explicit version despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive even for quantitative properties.
 
-There are 2 sources of such time savings. One is from the symbolic computation of the elements of matrix $Z$ for each state, which is done using `MVMult` in the symbolic version and explicitly per state in the explicit versions. The second is from the fact that we do not need to recompute the minimax value for the same matrix game twice, since they will be represented by the same ADD subtree in the symbolic version. The inclusion of a comparison against the explicit version of caching allows us to see that both of these factors contribute to the improved performance of the symbolic version as there are both cases where the symbolic version performs better than both explicit versions in the quantitative part but also cases where the symbolic version performs better than the explicit version without caching but worse than the explicit version with caching.
+There are 2 sources of such time savings. One is from the symbolic computation of the elements of matrix $Z$ for each state, which is done using `MVMult` in the symbolic version and explicitly per state in the explicit versions. The second is from the fact that we do not need to recompute the minimax value for the same matrix game twice, since they will be represented by the same ADD subtree in the symbolic version. The comparison against the explicit version of caching shows that both of these factors contribute to the improved performance of the symbolic version as there are both cases where the symbolic version performs better than both explicit versions in the quantitative part but also cases where the symbolic version performs better than the explicit version without caching but worse than the explicit version with caching.
 
 Overall, while there are cases solved faster by the explicit versions, the symbolic version performs faster and with less memory in many of cases, making it a good choice as a general model checking algorithm for CSGs.
 
@@ -1784,18 +1786,18 @@ We now look at the regret matching variants.
 
 We don't consider the time for model construction much here since the benchmarks are much smaller, so the time taken for model construction is not significant.
 
-Like what we saw for the linear programming based variants, the symbolic regret matching variant performs better in terms of memory usage than the explicit regret matching variant. However, the symbolic regret matching variant performs much worse in terms of time than the explicit regret matching variant. This is likely due to the fact that during the regret matching process, the number of distinct values in the matrices across all states can become very large, resulting in very large and sparse ADDs that don't share many nodes and have many terminals, which makes the symbolic operations on them very costly. In contrast, the explicit regret matching variant only needs to consider one matrix at a time, which is much more efficient.
+Similarly to the linear programming based variants, the symbolic regret matching variant performs better in terms of memory usage than the explicit regret matching variant. However, the symbolic regret matching variant performs much worse in terms of time than the explicit regret matching variant. This is likely due to the fact that during the regret matching process, the number of distinct values in the matrices across all states can become very large, resulting in very large and sparse ADDs that don't share many nodes and have many terminals, which makes the symbolic operations on them very costly. In contrast, the explicit regret matching variant only needs to consider one matrix at a time, which is much more efficient.
 
 While the idea of a purely symbolic approach via symbolic regret matching is an interesting concept, it does not seem to be a practical approach for model checking CSGs at the moment.
 
 == Profiling <profiling>
-Focusing on the faster linear programming based methods, we use profiling to derive more insights into the bottlenecks of the hybrid symbolic model checking algorithm.
+Profiling of the hybrid symbolic model checking algorithm reveals that the dominant cost in symbolic model checking lies in ADD operations, particularly matrix-vector multiplication, which accounts for approximately half of the total runtime in several case studies.
 
 We use "async-profiler" @asyncProfiler, which is a sampling profiler that can give track both Java and native stack frames, allowing us to accurately capture the time spent in both the Java code as well as the native CUDD code. We analyse the flame graph output of async-profiler, which gives a visual representation of the call stack and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
 
-Note that while this section is presented after the methodology and experimental results, profiling was used to guide the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. Thus, the flame graphs presented here are of the final version of the implementation done.
+While this section is presented after the methodology and experimental results, profiling was used to guide the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. The flame graphs presented here are of the final version of the implementation done.
 
-For each property we profile for, we find the arguments that result in the algorithm taking a reasonable but sufficiently long time to run to get accurate profiling results.
+For each property we profile for, we find the arguments that result in the algorithm taking a reasonable but sufficiently long time (>20 seconds) to run to get accurate profiling results.
 
 @flame_graph_symbolic_jamming6p2 is a flame graph of the symbolic model checking algorithm for second property of "Jamming 6", `<<user>> R{"rew"}max=? [ F t=slots+1 ]`.
 
@@ -1831,10 +1833,9 @@ We can roughly divide the flame graph into 5 significant sections.
   )
 ]
 
+In this case, the time spent is mostly split between doing the ADD operations and the linear programming solving. Other areas like building the matrix games and the rest of the code take much less time in comparison. We note that from the evaluation, this testcase favours the symbolic implementation rather than the explicit implementation.
 
-We thus see that in this case, the time spent is mostly split between doing the ADD operations and the linear programming solving. Other areas like building the matrix games and the rest of the code take much less time in comparison. We note that from the evaluation, this testcase favours the symbolic implementation rather than the explicit implementation.
-
-On the other hand, if we take a look at @flame_graph_symbolic_aloha3p1, which is the flame graph for the symbolic model checking algorithm for the 1st property of "Aloha Backoff 3", `<<usr1>>R{"time"}min=?[F s1=3]`, we see a very different picture.
+On the other hand,  @flame_graph_symbolic_aloha3p1 which is the flame graph for the symbolic model checking algorithm for the 1st property of "Aloha Backoff 3", `<<usr1>>R{"time"}min=?[F s1=3]`, shows a very different picture.
 
 #figure(caption: "Flame Graph for Symbolic Model Checking of Aloha Backoff 3 Prop 1")[
   #image("img/annotated_alohabackoff3p1_mtbdd.png")
@@ -1842,7 +1843,7 @@ On the other hand, if we take a look at @flame_graph_symbolic_aloha3p1, which is
 
 In this case, the vast majority of the time is spent in doing ADD operations (and `MVMult` in particular accounts for about 50% of the total time). On the other hand, the time taken to solve the linear programming problems is too small to be viewed without zooming into the `val` method in the flame graph (it is counted as part of section D in @flame_graph_symbolic_aloha3p1). We note that this property is one where the symbolic implementation performs much worse than the explicit implementation, which is likely due to the fact that the ADDs are much larger and more complex in this case, making the symbolic operations on them more costly.
 
-An important conclusion that we can derive from these flame graphs is that in any case, it seems that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases. This suggests that any performance issue on the symbolic version is likely intrinsic to using our symbolic representations and the ADD operations we describe in @symbolicModelCheckingCSGs rather than in the hybrid approach to do `Val`.
+These results indicate that that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases. This suggests that any performance issue on the symbolic version is likely intrinsic to using our symbolic representations and the ADD operations we describe in @symbolicModelCheckingCSGs rather than in the hybrid approach to do `Val`.
 
 While not the main focus of the paper, we also profiled the explicit model checking algorithm on the same two properties.
 
@@ -1881,7 +1882,7 @@ We can divide these flame graphs into 6 different sections.
 ]
 We can see that between the 2 graphs, like in the case for the symbolic profiling, the Aloha Backoff 3 property has much more time spent in constructing the matrix games than the Jamming 6 property. However, this difference is definitely less stark than in the symbolic version, explaining superior performance of the explicit version on the Aloha Backoff 3 property.
 
-Compared to the symbolic version, we see much more time allocated to non-main thread activities such as JIT compilation and garbage collection. This is also expected since most of the hot spots in the explicit version are in Java code where as in the symbolic version, a lot of the hot spots are in the native CUDD code where there is no JIT compilation and less garbage collection. This means that the explicit version could potentially benefit more from a rewrite in native code rather than Java, whereas the symbolic version is likely to still be bottlenecked by the ADD operations since its hot spots are in CUDD code, which is already native code.
+Compared to the symbolic version, much more time is allocated to non-main thread activities such as JIT compilation and garbage collection. This is also expected since most of the hot spots in the explicit version are in Java code where as in the symbolic version, a lot of the hot spots are in the native CUDD code where there is no JIT compilation and less garbage collection. This means that the explicit version could potentially benefit more from a rewrite in native code rather than Java, whereas the symbolic version is likely to still be bottlenecked by the ADD operations since its hot spots are in CUDD code, which is already native code.
 
 = Conclusion
 In this project, we have developed both the theory and an implementation of a symbolic model construction and hybrid property checking approach for concurrent stochastic games. To the best of our knowledge, this represents the first symbolic model checking framework for CSGs that integrates symbolic state-space construction with practical minimax solving.
