@@ -148,6 +148,15 @@ We implement these techniques in the PRISM-games tool and evaluate them on a ran
 #pagebreak()
 
 // Content Page
+#show outline.entry: it => link(
+  it.element.location(),
+  if it.level == 1 {
+    [*#it.indented(it.prefix(), it.inner())*]
+  } else {
+    it.indented(it.prefix(), it.inner())
+  },
+)
+
 #outline(indent: auto)
 
 #pagebreak()
@@ -694,10 +703,10 @@ $ val(M) = (overline(x)_a^t)^top M (overline(x)_b^t) $
 = Symbolic Representation and Construction of CSGs <symbolicConstructionCSGs>
 
 == Goals
-We are aiming to construct an ADD $T$ that represents the transition function $delta$:
+We aim to construct an ADD $T$ that represents the transition function $delta$:
 $ T: S times product_(i=1)^n Act_i times S' -> [0, 1] $
 
-Where $Act_i$ is the set of BDD variables representing actions for player $i$, with the addition of the idle action $bot$. With the presence of idle actions, we should always be able to find a valid action tuple for any state, even if some players have no available actions.
+Where $Act_i$ is the set of BDD variables that encode actions for player $i$, with the addition of the idle action $bot$. If some action tuple $arrow(a)$ is not valid in state $s$, then we want $T(s, arrow(a), s') = 0$ for all $s'$. With idle actions, there is always a valid action tuple for any state.
 
 For each reward structure, we also want to construct ADDs $R^r_i$ that represent the reward functions for each player $i$:
 $
@@ -705,10 +714,10 @@ $
   R^r_trans: & S times product_(i=1)^n Act_i times S' -> RR
 $
 
-We note that the type of $R^r_trans$ is more general than strictly necessary as it allows the transition reward to depend on the next state. However, this is the default representation used in PRISM-games and we will keep it for consistency.
+The type of $R^r_trans$ is more general than strictly necessary as it allows the transition reward to depend on the next state. However, this is the default representation used in PRISM-games for other models and we will keep it for consistency.
 
 == ADD Variables
-For our ADD representing the transition of the model, we need to declare the following groups of ADD variables.
+To construct the ADDs, need to declare the following groups of ADD variables.
 
 #align(horizon)[
   #figure(caption: "Groups of ADD Variables")[
@@ -736,7 +745,7 @@ Variable ordering is important for ADDs to be efficient. The variable ordering f
 For action variables, we can decide whether to order them before, interleaved with, or after the state variables. However, to make the hybrid solver in @hybridVal work, we will need to order all action variables after all state variables.
 
 == Construction of Transition Relation
-To construct the transition ADD, we translate each command in each module separately, compose them together to form ADDs for each module, then finally compose the module ADDs together to form the transition ADD.
+To construct the transition ADD, $T$, we translate each command in each module separately, compose them together to form ADDs for each module, then finally compose the module ADDs together to form $T$.
 
 We first focus on translating a single CSG command. In general, the command $i$th command of module $M$ can be represented as
 $
@@ -745,22 +754,34 @@ $
 
 We drop the $M$ superscript when only talking about a single module.
 
-Here, $mu_(i, j)$ corresponds to an `update_element` in the grammar. We observe that $mu_(i, j)$ is a relation over the old and new state variables. We construct an regular BDD $Mu_(i,j)$ such that $Mu_(i,j) (s_old, s_new) = 1$ iff $Mu_i (s_old, s_new)$ holds.
+Here, $mu_(i, j)$ corresponds to an `update` in the grammar while $lambda_(i, j)$ is an update probability. We observe that $mu_(i, j)$ is a relation over the old and new state variables. We construct an regular BDD $Mu_(i,j)$ such that $Mu_(i,j) (s_old, s_new) = 1$ iff $Mu_i (s_old, s_new)$ holds.
 
-To do so, we construct ADDs $L_(i, j): S times S' -> ZZ$ and $R_(i, j): S times S' -> ZZ$ that represent the left-hand side and right-hand side of the update respectively. These are constructed recursively over their relatively expressions, with the recursive cases being identical to that used in symbolic model checking of other models in PRISM @DaveThesis. The elegant trick that permits us to use primed variables in the updates is that we allow for base cases where the variable is primed, and just return a BDD $f$ where $f(s, s')$ is the value of the primed variable in state $s'$. We can then set $Mu_(i,j) = Apply(=, L_(i, j), R_(i, j))$.
+Each $mu_(i, j)$ has the form:
+
+$ mu_(i, j) = xi_(i, j, 1) and ... and xi_(i, j, q) $
+
+Where $xi_(i, j, k) = (x_(i, j, k) = e_(i, j, k))$ corresponds to a single `update_element`, with $x_(i, j, k)$ being a primed variable, and $e_(i, j, k)$ being an expression over primed and unprimed variables. We will translate each of these `update_elements` in to BDDs over $S$ and $S'$ individually.
+
+To do so, we construct ADDs $L_(i, j, k): S times S' -> ZZ$ and $R_(i, j, k): S times S' -> ZZ$ that represent the left-hand side and right-hand side of each update element respectively. These are constructed recursively over their relatively expressions, with the recursive cases being identical to that used in symbolic model checking of other models in PRISM @DaveThesis. The elegant trick that permits us to use primed variables in the updates is that we allow for base cases where the variable is primed, and just return a BDD $f$ where $f(s, s')$ is the value of the primed variable in state $s'$. We can then set $U E_(i,j, k) = Apply(=, L_(i, j, k), R_(i, j, k))$.
 
 From this, we can also see that it would be easy to further generalize the grammar of the CSG modelling language later on to allow for more complex expressions in the updates, such as $L < R$ where both $L$ and $R$ can range over both primed and non-primed variables.
 
-We also potentially need to modify $mu_(i,j)$ from what is seen in the CSG model's description to include constant updates of the form $v' = v$ for all variables $v$ that are owned by the module but not changed by the command.Otherwise there will be additional degrees of freedom that allow unintended transitions in the overall transition ADD. We can handle these unchanged variables on each command since in each module, only 1 command will be the active command for any state and action tuple, and furthermore, variables can only be modified by the module that owns them.
+These are joined together to form an ADD representing the entire update.
+
+$ Mu_(i, j) = Xi_(i, j, 1) and ... and Xi_(i, j, q) $
+
+We also potentially need to modify $mu_(i,j)$ from what is seen in the CSG model's description to include constant update elements of the form $v' = v$ for all variables $v$ that are owned by the module but not changed by the command. Otherwise there will be additional degrees of freedom that allow unintended transitions in the overall transition ADD. We can handle these unchanged variables while only considering each command separately since in each module, only 1 command will be the active command for any state and action tuple, and furthermore, variables can only be modified by the module that owns them.
 
 We then construct a BDD $Alpha$ to encode the action list, such that
 $ Alpha_i (a_1, ..., a_n) = cases(1 "if" a_j = alpha_j forall j " " in [1..n], 0 " otherwise") $
 
-We do so by creating BDDs $a_j : Act_j -> BB$ that represent whether action $a_i$ is selected for player $i$. We then set $Alpha_i = and.big_(j in [1..n]) a_j$. This means that action variables for players with non of their actions mentioned in the action list doesn't affect the validity of the command, which is the intended semantics.
+We do so by creating BDDs $Alpha_(i,j) : Act_j -> BB$ that represent whether action $alpha_j$ is selected for player $j$. In our implementation actions of player $j$ are binary encoded by $Act_j$, thus we order all the actions of each player and $Alpha_(i, j)$ is constructed based on the binary representation of $alpha_j$'s index.
+
+We then set $Alpha_i = and.big_(j in [1..n]) a_j$. This means that action variables for players with none of their actions mentioned in the action list don't affect the validity of the command, which is the intended semantics.
 
 We construct BDD $Gamma_i$ to encode the guard, such that $Gamma_i (s_old) = 1$ iff $gamma_i (s_old)$ holds. This is done by recursing over the structure of the guard, and is the same as what is done in symbolic model checking of MDPs and TSGs.
 
-We then combine these together for the whole command as
+We combine these together for the whole command as
 $ Kappa_i = (Alpha_i and Gamma_i) times (lambda_(i, 1) times Mu_(i,1) + ... + lambda_(i,m) times Mu_(i,m)) $
 
 where $lambda(i, m) times Mu_(i,m)$ refers to $Apply(times, Constant(lambda_(i, m), Mu_(i, m)))$.
@@ -776,10 +797,12 @@ where $Mu^M_id$ is the identity relation over the state variables of module $M$ 
 We can then combine all the ADDs for non-player modules together by multiplying them together, adding the idle transition, since they happen synchronously.
 $ T_"non-player" = product_(forall P, M in.not Modules_p) (Theta^M + Kappa_id^M) $
 
-For player modules, we cannot merely add an transition that happens if no command is active in the module. We need to add an idle transition for the idle action. However, the condition for the idle action being available is the disjunction of each module having no available actions. Since we will be multiplying the modules' ADDs together, we have no means of constructing this idle transition indirectly from the combination of the ADDs.
+For player modules, we cannot construct an idle action only based on the guards of commands within the module. The condition for the idle action being available is the disjunction of each module having no available actions. We thus need to consider all modules of a specific player before being able to construct the idle transitions for the player's modules.
 
 #extra([
-  Suppose that we did try to introduce module level idle transitions. Suppose we have module $M_1$ with available action $A$ and module $M_2$ with available action $B$. We will have an overall idle transition with guard$(not A) and (not B)$ which is not the same as $(not A) or (not B)$.
+  Since we will be multiplying the modules' ADDs together, we have no means of constructing this idle transition indirectly from the combination of the ADDs.
+
+  Suppose that we did try to introduce module level idle transitions. Suppose we have module $M_1$ with available actions when $A$ holds and module $M_2$ with available actions when $B$ holds. Setting the guard of the idle action on the module level will result in an overall guard of $(not A) and (not B)$ which is not the same as $(not A) or (not B)$.
 ])
 
 This means that for each player $p$ and action $a$ of $p$, we should export from each module $M$, a BDD $"Available"_(p, a)^M$ that represents whether action $a$ is available in module $M$. An action $a$ is available in module $M$ if there exists at least 1 command $i$ such that $alpha^M_(i, 1) and gamma^M_i$ is satisfied by the current state. Furthermore, we also need to export the identity transition $Mu^M_id$ for each module $M$ controlled by player $p$.
@@ -798,7 +821,7 @@ $ T = T_"non-player" times product_p T_p $
 == Proof of Correctness
 The algorithm above is correct by construction.
 
-$Alpha_i^M$ is a BDD that returns true if and only if the action tuple $overline(a)$ is compatible with the action list of command $kappa_i^M$. $Gamma_i^M$ is a BDD that returns true if and only if the guard of command $kappa_i^M$ is satisfied by state $s$. $Mu_(i, j)^M$ is a BDD that returns true if and only if the update element $mu_(i, j)^M$ holds between states $s$ and $s'$.
+$Alpha_i^M$ is a BDD that returns true if and only if the action tuple $overline(a)$ is compatible with the action list of command $kappa_i^M$. $Gamma_i^M$ is a BDD that returns true if and only if the guard of command $kappa_i^M$ is satisfied by state $s$. $Mu_(i, j)^M$ is a BDD that returns true if and only if the update $mu_(i, j)^M$ holds between states $s$ and $s'$.
 
 Thus, $Kappa_i^M$ is an ADD such that $Kappa_i^M (s, overline(a), s')$ gives the probability that we transition $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that $M$ only contains the single command $kappa_i^M$ and that all variables from other modules can take arbitrary values. If $s$ doesn't satisfy the guard, or $overline(a)$ doesn't satisfy the action list, then this probability will correctly be 0 for every $s'$. On the other hand, if $s$ satisfies the guard and $overline(a)$ satisfies the action list, then for every $s'$ that respects some update(s) of $kappa_i^M$, the probability will be the sum of the relevant $lambda_(i, j)^M$ of the update(s) that results in $s'$ for the variables of module $M$.
 
@@ -852,7 +875,7 @@ Reachability is used to restrict the set of states we are interested in when onl
 The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
 $ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
 
-Similarly to @construct_rewards, we use $T > 0$ to get a non-probabilistic transition relation that is 1 for every possible transition in the system. We then abstract overall action variables using $max$ to get a deterministic transition relation where $T_det (s, s') = 1$ if and only if there is some action tuple $overline(a)$ such that $T(s, overline(a), s')$ is non-zero, i.e. it is possible to directly go from $s$ to $s'$ somehow.
+Similarly to @construct_rewards, we use $T > 0$ to get a non-probabilistic transition relation that is 1 for every possible transition in the system. We then abstract over all action variables using $max$ to get a deterministic transition relation where $T_det (s, s') = 1$ iff there is some action tuple $overline(a)$ such that $T(s, overline(a), s')$ is non-zero, i.e. it is possible to directly transition from $s$ to $s'$.
 
 We then use the standard iteration to do reachability in non-probabilistic symbolic model checking:
 $
