@@ -228,7 +228,7 @@ Where
 - $AP$ is a set of atomic propositions
 - $L: S -> 2^AP$ is a labelling function for defining properties
 
-A concurrent stochastic game starts from some $s in overline(S)$. Each state, each player $p in N$ will choose some action $a_p$ where $a_p in A_p$ and $(S, a_p) in Delta$. If a player $p$ has no available actions, we say that $p$ is stuck, in which case $p$ will perform the idle action, $a_p = bot$. Note that $p$ cannot take the idle action if $p$ is not stuck.
+$G$ starts in some $s in overline(S)$. At each state, each player $p in N$ will choose some action $a_p$ where $a_p in A_p$ and $(S, a_p) in Delta$. If a player $p$ has no available actions, we say that $p$ is stuck, in which case $p$ will perform the idle action, $a_p = bot$. Note that $p$ cannot take the idle action if $p$ is not stuck.
 
 The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the action tuple selected, which will result in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
 
@@ -244,14 +244,14 @@ $
   r_trans^r : & S times A -> RR
 $
 
-The state reward function $r_state^r (s)$ gives the reward obtained (by a coalition) when the game is in state $s$, while the transition reward function $r_trans^r (s, arrow(a))$ gives the reward obtained when the players select action tuple $arrow(a)$ at state $s$.
+The state reward function $r_state^r (s)$ gives the reward obtained when the game is in state $s$, while the transition reward function $r_trans^r (s, arrow(a))$ gives the reward obtained when the players select action tuple $arrow(a)$ at state $s$.
 
 While we allow for both positive and negative rewards, they have to satisfy some restrictions for our model checking algorithm of infinite horizon reward properties to work @automaticVerificationOfConcurrentStochasticSystems.
 
 We can define several reward structures in a CSG but they are used independently in properties and model checking.
 
 == Zero-Sum Properties of Concurrent Stochastic Games
-Properties of CSGs are defined in the reward-extended probabilistic alternating-time temporal Logic (rPATL) @automaticVerificationOfConcurrentStochasticSystems. We will focus on a stripped down subset of rPATL that only supports 2-coalition zero-sum properties.
+Properties of CSGs are defined in the reward-extended probabilistic alternating-time temporal logic (rPATL) @automaticVerificationOfConcurrentStochasticSystems. We will focus on a subset of rPATL that only supports 2-coalition zero-sum properties.
 
 === Syntax
 The syntax of rPATL is given by the following grammar:
@@ -286,7 +286,7 @@ A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ 
 
 These can be formalized by first defining the coalition game $G^C$ with respect to a fixed coalition $C$. We have that $G^C = ({C, N\\C}, S, overline(S), (A_C, A_(N\\C)), Delta^C, delta, AP)$. We have
 - $A_D = product_(p in D) (A_i union {bot})$ for $D in {C, N\\C}$
-- $(s, a_d) in Delta^C$ if and only if each $a_i$ in $a_d$ is a valid action by $a_i$ at state $s$, i.e. $(a_i != bot and (s, a_i) in Delta)$ or $(a_i = bot and forall_(a' in A_i) (s, a') in.not Delta)$ for each $a_i in a_d$
+- $(s, a_d) in Delta^C$ iff each $a_i$ in $a_d$ is a valid action by $a_i$ at state $s$, i.e. $(a_i != bot and (s, a_i) in Delta)$ or $(a_i = bot and forall_(a' in A_i) (s, a') in.not Delta)$ for each $a_i in a_d$
 
 We thus have
 $
@@ -320,9 +320,9 @@ $
 $
 
 === Quantitative Queries <quantitativeQueries>
-In addition to the above properties that have a boolean satisfaction relation, we can also consider quantitative queries that ask for the largest/smallest probability/average reward that a coalition can achieve.
+In addition to the above properties that have a boolean satisfaction relation, we also have quantitative queries that ask for the largest/smallest probability/average reward that a coalition can achieve.
 
-We will see in @symbolicModelCheckingCSGs that this can be computed as part of the model checking procedure for the above properties.
+We will see in @modelCheckingCSGs that this can be computed as part of the model checking procedure for the above properties.
 
 $
   cl C cr P_(max=?) [psi](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^psi) \
@@ -336,24 +336,26 @@ $
 $
 
 == Model Checking CSG Properties <modelCheckingCSGs>
-Here, we present algorithms for model checking the various zero-sum properties described above. Specifically, for some property $phi$, we are interested in finding the function $V_(G, C)(phi) : S -> BB$. This function maps each state $s in S$ to 1 if $s ent phi$ and 0 otherwise. We drop the subscript $G, C$ when the game and coalition are clear from context.
+Here, we present algorithms for model checking the zero-sum properties described above. For some property $phi$, we are interested in finding the function $V_(G, C)(phi) : S -> BB$. This function maps each state $s in S$ to 1 if $s ent phi$ and 0 otherwise. We drop the subscript $G, C$ when the game and coalition are clear from context.
 
-These algorithms typically rely on the process of solving matrix games, which is typically done in an explicit manner using linear programming. We thus define $val(Z)$ to be the minimax value of the matrix game defined by the payoff matrix $Z in QQ^(n times m)$ (see @matrixGames).
+These algorithms typically rely on the process of solving matrix games (see @matrixGames). We define $val(Z)$ to be the minimax value of the matrix game defined by the payoff matrix $Z in QQ^(n times m)$. In the existing explicit implementation, $val(Z)$ is done with linear programming.
 
-As is typical in formal methods, we check properties recursively over the structure of the formula. The base cases $tru, a$ are straightforward, and the propositional logic operators $not, and$ are handled in the usual way.
+As is typical in formal methods, we check properties recursively over the structure of the property's formula. The base cases $tru, a$ are straightforward, and the propositional logic operators $not, and$ are handled in the usual way.
 
-Derivation and proof of these algorithms is not the focus of the paper, but rather the mechanical actions of the algorithms. For more information about the theory behind these algorithms can be found in @GabrielPhD.
+Derivation and proof of these algorithms is not the focus of the paper, but rather the mechanical actions of the algorithms. More information about the theory behind these algorithms can be found in @GabrielPhD.
 
 We consider the model checking of probabilistic properties, followed by reward properties.
 
 === Probabilistic Properties
-To find states that satisfy $V(cl C cr mono(P)_(~q)[psi])$, we first find $V(cl C cr mono(P)_(max=?) [psi]) : S -> [0, 1]$ or $V(cl C cr mono(P)_(min=?) [psi]) : S -> [0, 1]$ for all states, then compare the resulting probabilities with $q$ using $~$. We thus explain how to find $V(cl C cr mono(P)_(max=?) [psi])$.
+To find states that satisfy $V(cl C cr mono(P)_(~q)[psi])$, we first find $V(cl C cr mono(P)_(max=?) [psi]) : S -> [0, 1]$ or $V(cl C cr mono(P)_(min=?) [psi]) : S -> [0, 1]$ for all states, then compare the resulting probabilities with $q$ using $~$.
+
+We focus on computing $V(cl C cr mono(P)_(max=?) [psi])$, with $V(cl C cr mono(P)_(min=?) [psi])$ reducing to $V(cl N\\C cr mono(P)_(max=?) [psi])$ due to the duality mentioned above.
 
 For path formulae $psi$, we consider each case separately.
 
 *Next*
 
-This can be done with a single solve of a matrix game:
+This can be done with a solve of a single matrix game:
 
 $ V(cl C cr P_(max=?)[X phi])(s) = val(Z) $
 
@@ -362,7 +364,7 @@ with $Z_(i, j) = sum_(s' in Sat(phi)) delta^C (s, (a_i, b_j) (s'))$ where $a_i$ 
 
 *Bounded Until*
 
-We need to use value iteration to recursively solve a series of matrix games for each step of the bounded until.
+We use value iteration to recursively solve a series of matrix games for each step of the bounded until.
 
 $
   V(cl C cr P_(max=?)[phi_1 until(k) phi_2])(s) = cases(1 & "if " s in Sat(phi_2), 0 & "else if " s in.not Sat(phi_1), 0 &"else if" k = 0, val(Z) &"otherwise") \
@@ -375,7 +377,7 @@ where $a_i$ and $b_j$ range over all possible actions for coalition $C$ and $N\\
 
 An unbounded until can be simulated by a bounded until with a sufficiently large bound. We can thus do the value iteration for bounded until until the values converge within some small epsilon $epsilon > 0$.
 
-Furthermore, we can also use qualitative reachability and safety pre-computations to speed up convergence, some of which can be seen in @concurrentOmegaRegularGames. These can be used to find the states such that $V(cl C cr P_(max=?) [phi_1 until() phi_2](s)) = 1$ or $0$ directly, allowing us to only perform value iteration on the remaining states.
+Furthermore, we can also use qualitative reachability and safety pre-computations @concurrentOmegaRegularGames to speed up convergence. These can be used to find the states such that $V(cl C cr P_(max=?) [phi_1 until() phi_2](s)) = 1$ or $0$ directly, allowing us to only perform value iteration on the remaining states.
 
 These are incorporated into the value iteration as follows:
 
@@ -386,7 +388,7 @@ $
 $
 
 === Reward Properties
-Similarly to probabilistic properties, to find states that satisfy $cl C cr mono(R)^r_(~x)[rho]$, we first find $cl C cr mono(R)^(r)_(max=?) [rho]$ for all states, then compare the resulting expected rewards with $x$ using $~$. We thus explain how to find $cl C cr mono(R)^(r)_(max=?) [rho]$.
+Similarly to probabilistic properties, to find states that satisfy $cl C cr mono(R)^r_(~x)[rho]$, we first find $cl C cr mono(R)^(r)_(max=?) [rho]$ or $cl C cr mono(R)^(r)_(min=?) [rho]$ for all states, then compare the resulting expected rewards with $x$ using $~$. We explain how to compute $cl C cr mono(R)^(r)_(max=?) [rho]$.
 
 For reward formulae $rho$, we consider each case separately.
 
@@ -410,7 +412,7 @@ $
 
 *Expected Reachability*
 
-We need to use value iteration twice to deal with this. We first start by finding the set of states for which the reward is infinite $S^rho_infinity$. This exactly the the set of states where $cl C cr P_(<1) [F phi]$ as at these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl N\\C cr P_(max=1) [F phi]$ which we can use the pre-computation algorithm for unbounded until in probabilistic properties to find.
+We need to use value iteration twice to compute $V(cl C cr R^(r)_(max=?)[F phi])$. We first start by finding the set of states for which the reward is infinite $S^rho_infinity$. This exactly the the set of states where $cl C cr P_(<1) [F phi]$ as at these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl N\\C cr P_(max=1) [F phi]$ which we can use the pre-computation algorithm for unbounded until in probabilistic properties to find.
 
 We then select a $gamma > 0$ and construct $r_gamma = (r_state^gamma, r_trans^gamma)$ with
 
@@ -432,7 +434,7 @@ $
   Z_(i,j) = r^(gamma)_trans (s, (a, b)) + r^(gamma)_state (s) + sum_(s' in S) delta^C (s, (a_i, b_j))(s') times v^(s')_(n-1)
 $
 
-And then we do another value iteration with the original reward structure $r$ but with initial values from the previous iteration to get the final values of $V(cl C cr R^(r)_(max=?)[F phi])$.
+then we do another value iteration with the original reward structure $r$ but with initial values from the previous value iteration to get the final values of $V(cl C cr R^(r)_(max=?)[F phi])$.
 
 $
   V(cl C cr R^(r)_(max=?)[F phi])(s) = lim_(n->infinity) u^s_n\
@@ -447,9 +449,9 @@ $
 
 == Algebraic Decision Diagrams
 
-Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams are a generalization of (reduced ordered) Binary Decision Diagrams (BDDs) @bddSurvey where terminal nodes can take values from any algebraic set rather than being restricted to {0, 1}. In our case, we will mostly be using ADDs where the terminal nodes take values from $RR$. Thus, they will represent functions of the form $f: {0, 1}^n -> RR$.
+Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams are a generalization of (reduced ordered) Binary Decision Diagrams (BDDs) @bddSurvey where terminal nodes can take values from any algebraic set rather than being restricted to {0, 1}. In our case, we will be using ADDs where the terminal nodes take values from $RR$, represent functions of the form $f: {0, 1}^n -> RR$.
 
-BDDs were popularized by the success of symbolic model checking, where they can be used to compactly represent vectors and matrices. Many common operations such as matrix-vector multiplication or predecessor computations can be performed efficiently using BDDs without having to explicitly enumerate the states of the system. As we are dealing with probabilistic systems, we will be using ADDs instead of BDDs as they can store real values, which are necessary for representing probabilities and rewards.
+BDDs were popularized by the success of symbolic model checking, where they can be used to compactly represent sets and 0-1 matrices. Many common operations such as set union/intersection and predecessor computations can be performed efficiently using BDDs without having to explicitly enumerate the states of the system. As we are dealing with probabilistic systems, we use ADDs instead of BDDs, with the terminal values representing probabilities or rewards.
 
 Many standard operations on BDDs have been generalized to ADDs. We summarize the main operations that we will be using below:
 
@@ -470,7 +472,7 @@ We also define the following operator for convenience: $MVMult(T, B, overline(x)
 == PRISM-Games
 PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, and thus the target of our symbolic construction procedure. It currently implements an explicit CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking.
 
-Since there is existing code to lex and parse prism-games CSG models, when constructing a symbolic model, we will can take as input the abstract syntax tree (AST) of the model.
+Since there is existing code to lex and parse PRISM-games CSG models, when constructing a symbolic model, we can directly take as input the abstract syntax tree of the model.
 
 === PRISM Language for CSGs
 We target CSG models that can be represented with the following grammar:
@@ -500,10 +502,9 @@ We target CSG models that can be represented with the following grammar:
   trans_reward    := "[" action_list "]" guard ":" expr ";"
   ```]
 
-The prism-games CSG model also allows additional syntactic sugar for renaming of variables to easily generate similar modules, type inference of constants, etc. We will not discuss these here as such programs can be rewritten in the above grammar in a straightforward manner. We also do not deal with global variables since it is possible to rewrite models with global variables into one that puts them into a module that is not player controlled.
+The PRISM-games CSG model also allows additional syntactic sugar for renaming of variables to easily generate similar modules, type inference of constants, etc. We will not discuss these here as such programs can be rewritten in the above grammar in a straightforward manner. We also do not deal with global variables since it is possible to rewrite models with global variables into one that puts them into a module that is not player controlled.
 
 For example, the following is a CSG model of 2 processes trying to transmit over a shared channel from @mediaAccessControlExamplePaper.
-
 
 #figure(caption: "PRISM CSG Example: Medium Access Control")[```
 csg
@@ -542,9 +543,10 @@ rewards "r2"
 	s2=1 : 1;
 endrewards
 ```]
-In CSG models, modules are either player controlled or non-player controlled. At each time-step, each player chooses an action that is executable in all of their controlled modules. Non-player controlled modules are not controlled and serve to react to player actions. All modules then execute simultaneously, resulting in a probabilistic transition to the next state. Variables are either primed or non-primed, where primed variables represent the next state of the variable after a command is executed.
 
-We say a command is valid with respect to a state if its guard is satisfied by that state. We say a command is active with respect to a state and action tuple (tuple of actions selected by the strategy profile of the players) if it is valid with respect to that state and its action(s) are a subset of the action tuple.
+In CSG models, modules are either player controlled or non-player controlled. At each time-step, each player chooses an action that is executable in all of their controlled modules. Non-player controlled modules serve to react to player actions, with their command selected based on the action tuple selected. All modules then execute simultaneously, resulting in a probabilistic transition to the next state. Variables are either primed or non-primed, where primed variables represent the next state of the variable after a command is executed.
+
+We say a command is valid with respect to a state if its guard is satisfied by that state. We say a command is active with respect to a state and action tuple if it is valid with respect to that state and its action(s) are a subset of the action tuple.
 
 For player controlled modules, each command's `action_list` must have at least 1 action, the first action must be an action controlled by this player. For any state, consider all the available commands (i.e. those whose guards are satisfied). If there are any commands that have action $a$ as the first action in the action list, then these commands must form a complete partition over the other actions that can be taken by the other players. This ensures that at any state, if action $a$ is available for the player, then it is defined what happens regardless of the actions taken by other players.
 
@@ -552,11 +554,11 @@ For non-player controlled modules, each command's action list can contain,multip
 
 Within a single command, the probabilities of all outcomes must sum to 1. This ensures that the probability distribution over next states is well-defined. The `boolean_expr` must only consist of non-primed variables and can be over any variables, including those from other modules. The `expr` can consist of both non-prime and prime variables and can be over variables from any modules. `update_element`s within an `update` must update different variables, are all primed, and belong to the module that the command is defined in.
 
-Allowing primed variables as part of the `expr` allows commands to have updates that depend on the next state of other variables, which is useful for defining certain types of transitions. In the above example, it ensures both `p1` and `p2` can update their `s` variables in coordination with whether `c` is updated to true or false in the `channel` module. Of course, for the next state to be properly defined, there must not be any cyclic dependencies between primed variables across commands in different modules. This is a powerful feature unique to CSG models in prism-games, as other similar modelling languages such as the PRISM language for MDPs or TSGs do not allow primed variables in updates.
+Allowing primed variables as part of the `expr` allows commands to have updates that depend on the next state of other variables, which is useful for defining certain types of transitions. In the above example, it ensures both `p1` and `p2` can update their `s` variables in coordination with whether `c` is updated to true or false in the `channel` module. Of course, for the next state to be properly defined, there must not be any cyclic dependencies between primed variables across commands in different modules. This is a powerful feature unique to CSG models in PRISM-games, as other similar modelling languages such as the PRISM language for MDPs or TSGs do not allow primed variables in updates.
 
 These restrictions ensure that the CSG model is well-defined. For each state, only considering valid commands across all modules, with the action tuple selected by all players, it should be unambiguous which command is active in each module and all the the probability distributions over next states from each module should be well-defined.
 
-== 2 Player Zero Sum Games in Normal Form <matrixGames>
+== 2-Player Zero-Sum Games in Normal Form <matrixGames>
 A 2-player zero-sum game in normal form can be represented by a payoff matrix $M in RR^(n times m)$ where player A has $n$ actions and player B has $m$ actions. The entry $M(i, j)$ represents the utility that player A receives when player A plays action $i$ and player B plays action $j$. Since this is a zero-sum game, player B receives utility $-M(i, j)$.
 
 Solving a 2-player zero-sum game involves finding a Nash equilibrium, which is a pair of mixed strategies $(x_A in RR^n, x_B in RR^m)$ for players A and B respectively such that neither player can improve their expected utility by unilaterally changing their strategy.
@@ -568,16 +570,14 @@ Where $x_A$ and $x_B$ are probability distributions over the action sets of play
 
 The strategies $x_A$ and $x_B$ can be found using various algorithms, including linear programming, the Lemke-Howson algorithm @LemkeHowson1964, and iterative methods like fictitious play and regret matching @regretMatching.
 
-The existing explicit form of the model checking algorithm for CSG relies on linear programming to solve matrix games. In @symbolicRegretMatching, we aim to symbolically solve matrix games. As linear programming is difficult to translate into a symbolic form, we instead choose to focus on regret matching, described below.
-
-
+The existing explicit model checking algorithm for CSGs relies on linear programming to solve matrix games, which we will leverage in our hybrid implementation in @hybridVal. Since linear programming is difficult to translate into a symbolic form, we instead focus on regret matching for our fully symbolic approach.
 
 == (Discounted) Regret Matching <regretMatchingPrelim>
-Regret matching @regretMatching and its variants are a class of algorithms that can be used to compute correlated equilibria in normal form games. Since in 2-player zero-sum games, all correlated equilibria are equivalent to the Nash equilibrium, we can use regret matching to compute Nash equilibria in these games.
+Regret matching @regretMatching and its variants are a class of algorithms that can be used to compute correlated equilibria @originalCorrelatedEquilibrium in normal form games. For 2-player zero-sum games, all correlated equilibria are equivalent to the Nash equilibrium, thus we can use regret matching to compute Nash equilibria in these games.
 
-There are various forms of regret matching, including regret matching, regret matching+ @regretMatchingPlus, and discounted regret matching @discountedRegretMatching, along with several more advanced variants. We choose to focus on discounted regret matching as it has been shown to have similar if not better convergence properties compared to other variants in practice.
+There are many variations of regret matching, including the original regret matching, regret matching+ @regretMatchingPlus, and discounted regret matching @discountedRegretMatching, along with several more recent advanced variants. We choose to focus on discounted regret matching as it has been shown to have similar if not better convergence properties compared to other classic variants in practice.
 
-All regret matching algorithm algorithms work iteratively to produce a series of strategies for each player, based on playing actions that have high regret (of not being played) in the past. The (weighted) average of these strategies over time converges to a Nash equilibrium.
+All regret matching algorithm algorithms work iteratively to produce a series of strategies for each player, based on playing actions that have high regret (of not being played) in the past. The (weighted) average of these strategies over time converges to a correlated equilibrium.
 
 Here, we describe the discounted regret matching algorithm in a form that is suitable for use on 2-player matrix games and can be translated into a symbolic version.
 
@@ -705,7 +705,7 @@ $
   R^r_trans: & S times product_(i=1)^n Act_i times S' -> RR
 $
 
-We note that the type of $R^r_trans$ is more general than strictly necessary as it allows the transition reward to depend on the next state. However, this is the default representation used in prism-games and we will keep it for consistency.
+We note that the type of $R^r_trans$ is more general than strictly necessary as it allows the transition reward to depend on the next state. However, this is the default representation used in PRISM-games and we will keep it for consistency.
 
 == ADD Variables
 For our ADD representing the transition of the model, we need to declare the following groups of ADD variables.
