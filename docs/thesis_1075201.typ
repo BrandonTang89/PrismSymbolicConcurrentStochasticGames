@@ -1320,7 +1320,13 @@ $
 
 In this section, we describe an efficient hybrid implementation of $Val(Z, T, Act_C, Act_(N\\C))$ that can be used by the model checking algorithms in @symbolicModelCheckingCSGs.
 
-This algorithm relies on the fact that the ADD variables for actions are ordered after that of the next state and current variables. The core idea is that that sub-ADDs with a root variable that is an action variable, and have no action variable ancestors represent single matrix games. We can then enumerate through the subtree to extract the matrix game explicitly, which can then be solved via linear programming. We then substitute the subtree with a constant representing the value of the matrix game.
+This algorithm relies on the fact that the ADD variables for actions are ordered after that of the next state and current variables. The core idea is that sub-ADDs with a root variable that is an action variable, represent single matrix games. The relevant sub-ADD roots that form matrices to solve are the cofactors of nodes of actions (the coloured nodes in @hybridValImg). We can then enumerate through the sub-ADD to extract the matrix game explicitly, which can then be solved via linear programming. We then substitute the subtree with a constant representing the value of the matrix game (the square coloured nodes in @hybridValImg).
+
+#figure(
+  caption: "Illustration of relevant sub-ADDs and substitution",
+)[
+  #image("img/hybridVal.png")
+] <hybridValImg>
 
 Like in symbolic regret matching, a particular area we need to be concerned about is that not all actions are available to all players at all states. Merely given a sub-ADD only over action variables, we do not actually know what actions are available to states that have this sub-ADD as a subtree. In fact, it is possible for two different matrix games to be represented by the same sub-ADD such as if an action is not available in one state but is available in another but all the payoffs for this action are 0. Thus, we need to add an additional pre-processing step to $Z$ to ensure that all valid payoff values are non-zero (and invalid ones are zero).
 
