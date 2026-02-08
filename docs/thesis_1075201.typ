@@ -949,22 +949,22 @@ $
        & times ADDVars times ADDVars -> (S -> RR)
 $
 
-such that, $Val (Z, T, Act_C, Act_(N\\C))(s)$ is the minimax value of the matrix game defined by $Z(s)$. We need to include the transition $T$ as it is required is required to differentiate between payoff values of zero and impossible pairs of actions. We include $Act_C$ and $Act_(N\\C)$ to specify which variables are part of the maximizing and minimizing players respectively.
+such that, $Val(Z, T, Act_C, Act_(N\\C))(s)$ is the minimax value of the matrix game between $C$ and $N\\C$ defined by $Z(s)$. We include the transition $T$ to enable us to differentiate between payoff values of zero and impossible pairs of actions. We include $Act_C$ and $Act_(N\\C)$ to specify which variables are part of the maximizing and minimizing players respectively.
 
-Note that this generalize the $val$ operation used in @modelCheckingCSGs to solve multiple matrix games each indexed by states, all at once. We describe a purely symbolic algorithm to compute $Val$ in @symbolicRegretMatching and an efficient hybrid algorithm in @hybridVal.
+This generalizes the $val$ operation used in @modelCheckingCSGs to solve multiple matrix games each indexed by states, all at once. We describe a purely symbolic algorithm to compute $Val$ in @symbolicRegretMatching and an efficient hybrid algorithm in @hybridVal.
 
 == Maximum/Minimum Probabilistic Reachability <symbolicMaximumProbabilisticReachability>
 As $V(cl C cr P_(min=?) (psi)) = V(cl N \\ C cr P_(max=?) (psi))$, we only need to describe how to compute $V(cl C cr P_(max=?) (psi))$.
 
-Like in the explicit version, to compute $V(cl C cr P_max (psi))$, we consider the structure of $psi$.
+Like in the explicit version, to compute $V(cl C cr P_(max=?) (psi))$, we consider the structure of $psi$.
 
 === Next
 If $psi = next phi$, we compute
 
-$ V(cl C cr P_max (next phi)) = Val(MVMult(T, Rename(S |-> S', V(phi)), S'), T, Act_C, Act_(N \\ C)) $
+$ V(cl C cr P_(max=?) (next phi)) = Val(MVMult(T, Rename(S |-> S', V(phi)), S'), T, Act_C, Act_(N \\ C)) $
 
 === Bounded Until
-If $psi = phi_1 until(k) phi_2$, we compute $V_n = V(cl C cr P_max (phi_1 until(n) phi_2))$ for all $n in [0..k]$ via:
+If $psi = phi_1 until(k) phi_2$, we compute $V_n = V(cl C cr P_(max=?) (phi_1 until(n) phi_2))$ for all $n in [0..k]$ via:
 
 $
         V_0 = & V(phi_2) \
@@ -983,8 +983,8 @@ The set of states that have probability 1 of satisfying $phi_1 until() phi_2$, $
 $ v(cl C cr P_(max=1)(phi_1 until() phi_2)) = nu y . mu x . ((apre_C (y, x) and v(phi_1)) or v(phi_2)) $
 
 Where
-- $apre_C: 2^S times 2^S -> 2^S$ is the predecessor operator for computing almost surely reachability. It represents the states where the players in coalition $C$ can ensure that the next state is in $Y$ with probability 1, and also ensure that there is a non-zero probability of reaching a state in $X$.
-- $nu$ and $mu$ are the greatest and least fixed point operators respectively
+- $apre_C: 2^S times 2^S -> 2^S$ is the predecessor operator for computing almost surely reachability. $apre_C (y, x)$ represents the states where the players in coalition $C$ can ensure that the next state is in $y$ with probability 1, and also ensure that there is a non-zero probability of reaching a state in $x$.
+- $nu$ and $mu$ are the greatest and least fixed point operators respectively.
 - $v(phi_1) subset.eq S$ and $v(phi_2) subset.eq S$ are the sets of states satisfying $phi_1$ and $phi_2$ respectively.
 
 $apre_C (y, x)$ can be computed as follows:
