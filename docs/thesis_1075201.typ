@@ -478,7 +478,9 @@ We also define the following operator for convenience: $MVMult(T, B, overline(x)
 // - Note that $cal(D)$ doesn't have to be the algebraic set that the ADDs are defined over. Crucially $cal(D)$ can be a set of ADDs/functions, e.g. $cal(D) = S -> RR$ will be used later on.
 
 == PRISM-Games
-PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, and thus the target of our symbolic construction procedure. It currently implements an explicit CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking.
+PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, and thus the target of our symbolic construction procedure.
+
+It currently implements an explicit CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking. As we realise that there can be some savings from caching previously solved matrix games, we will also implement a version of the explicit model checker that uses caching to provide a more competitive point of comparison for benchmarking in @experimentalEvaluation.
 
 Since there is existing code to lex and parse PRISM-games CSG models, when constructing a symbolic model, we can directly take as input the abstract syntax tree of the model.
 
@@ -1474,7 +1476,7 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 
 We will see in @profiling that the translation between symbolic and explicit representations is not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
 
-= Experimental Results and Analysis
+= Experimental Results and Analysis <experimentalEvaluation>
 We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardized real-world case studies from the #link("https://www.prismmodelchecker.org/games/casestudies.php")[PRISM-games repository], described in @caseStudiesTable.
 
 All reported timings are wall-clock times measured by the PRISM tool split across model construction, pre-computation, and value iteration. Memory usage is reported as the maximum resident set size measured using the Unix `time` utility, capturing both Java heap usage and native memory consumption by the CUDD library.
@@ -1543,7 +1545,7 @@ We first compare the performance of symbolic and explicit model construction. Th
 
 Model construction involves parsing the input file, building the transition system and  reward structures, and then performing reachability to filter out irrelevant states. The explicit version is the one described in @GabrielPhD and the symbolic version is the one described in @symbolicConstructionCSGs.
 
-For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `memout` values in @model_creation_results.
+For larger instances, either implementation may run out of memory (denoted as memout).
 
 #figure(caption: "Model Construction Results")[
   #show table.cell: set text(size: 10pt)
@@ -1613,27 +1615,30 @@ We now compare the performance of different complete implementations of the mode
   #set table(
     stroke: (x, y) => {
       if y == 0 { (bottom: 0.7pt + black) }
-      if x == 0 { (right: 0.7pt + black) }
+      if x < 2 { (right: 0.7pt + black) }
     },
   )
   #table(
-    columns: (20%, auto),
+    columns: (auto, 23%, auto),
     inset: 10pt,
-    align: (left, left),
-    // per-column alignment: col1 center, col2 left
-
-    table.header(table.cell(align: center)[*Variant*], table.cell(align: center)[*Description*]),
+    align: (left, left, left),
+    table.header(
+      table.cell(align: center)[*Type*],
+      table.cell(align: center)[*Variant*],
+      table.cell(align: center)[*Description*],
+    ),
+    table.cell(rowspan: 3)[LP-based],
     [Explicit], [The existing implementation, described in @GabrielPhD.],
-    [Explicit With Cache],
-    [The explicit version but modified to use a hash table to store previously solved matrix games, which is used to avoid solving the same matrix game multiple times. This was implemented to determine how much of the performance gained by the symbolic algorithm is due to the reuse of previously solved matrix games rather than the symbolic representation of the transition system.],
+    [Explicit with \ Cache],
+    [The explicit version but modified to use a hash table to store previously solved matrix games, which is used to avoid solving the same matrix game multiple times.],
 
     [Symbolic],
     [The symbolic model checking algorithm as described in @symbolicModelCheckingCSGs, which uses an ADD representation of the transition system and the hybrid minimax algorithm in @hybridVal to solve the matrix games.],
-
-    [Explicit with Regret Matching],
+    table.cell(rowspan: 2)[Regret-based],
+    [Explicit with \ Regret \ Matching],
     [The same explicit representation as the explicit version but with the symbolic regret matching algorithm in @regretMatchingPrelim to solve the matrix games.],
 
-    [Symbolic with Regret Matching],
+    [Symbolic with \ Regret \ Matching],
     [The same symbolic representation as the symbolic version but with the symbolic regret matching algorithm in @symbolicRegretMatching to solve the matrix games.],
   )
 ]<model_checking_variants>
@@ -1673,7 +1678,7 @@ For each case study and property, we try to select parameters such that the larg
 We first consider the linear programming variants.
 
 #figure(
-  caption: "Comparison of Total Time and Memory Usage for Linear Programming Model Checking Algorithms",
+  caption: "Comparison of Total Time and Memory Usage for LP-Based Model Checking Algorithms",
 )[
   #show table.cell: set text(size: 10pt)
   #table(
@@ -1720,7 +1725,7 @@ We first consider the linear programming variants.
 
 
 #figure(
-  caption: "Comparison of Construction and Checking Times for Linear Programming Model Checking Algorithms",
+  caption: "Comparison of Construction and Checking Times for LP-Based Model Checking Algorithms",
 )[
   #show table.cell: set text(size: 10pt)
   #table(
@@ -1766,7 +1771,7 @@ We first consider the linear programming variants.
   )] <model_checking_constr_and_check>
 
 #figure(
-  caption: "Comparison of Qualitative and Quantitative Times for Linear Programming Model Checking Algorithms",
+  caption: "Comparison of Qualitative and Quantitative Times for LP-Based Model Checking Algorithms",
 )[
   #show table.cell: set text(size: 10pt)
   #table(
@@ -1819,11 +1824,11 @@ Thus, the symbolic algorithm is typically limited by its performance in the quan
 
 There are 2 sources of such time savings. One is from the symbolic computation of the elements of matrix $Z$ for each state, which is done using `MVMult` in the symbolic version and explicitly per state in the explicit versions. The second is from the fact that we do not need to recompute the minimax value for the same matrix game twice, since they will be represented by the same ADD subtree in the symbolic version. The comparison against the explicit version of caching shows that both of these factors contribute to the improved performance of the symbolic version as there are both cases where the symbolic version performs better than both explicit versions in the quantitative part but also cases where the symbolic version performs better than the explicit version without caching but worse than the explicit version with caching.
 
-Overall, while there are cases solved faster by the explicit versions, the symbolic version performs faster and with less memory in many of cases, making it a good choice as a general model checking algorithm for CSGs.
+Overall, while there are cases solved faster by the explicit versions, the symbolic version performs faster and with less memory in many of cases, particularly on structure-heavy models with many repeated matrix games. Symbolic model checking is thus a good choice as a general model checking algorithm for CSGs.
 
 We now look at the regret matching variants.
 #figure(
-  caption: "Comparison of Regret Matching Model Checking Algorithms",
+  caption: "Comparison of Regret-Based Model Checking Algorithms",
 )[
   #show table.cell: set text(size: 10pt)
   #table(
@@ -1833,7 +1838,7 @@ We now look at the regret matching variants.
     align: horizon,
 
     table.header(
-      table.cell(rowspan: 2)[*Case Study: \ Prop ID \ Prop Type \ [Params]*],
+      table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
       table.cell(rowspan: 2)[*Args*],
       table.cell(colspan: 4)[*Symbolic \ w Reg Matching*],
       table.cell(colspan: 4)[*Explicit \ w Reg Matching*],
@@ -1867,12 +1872,12 @@ We now look at the regret matching variants.
 
 We don't consider the time for model construction much here since the benchmarks are much smaller, so the time taken for model construction is not significant.
 
-Similarly to the linear programming based variants, the symbolic regret matching variant performs better in terms of memory usage than the explicit regret matching variant. However, the symbolic regret matching variant performs much worse in terms of time than the explicit regret matching variant. This is likely due to the fact that during the regret matching process, the number of distinct values in the matrices across all states can become very large, resulting in very large and sparse ADDs that don't share many nodes and have many terminals, which makes the symbolic operations on them very costly. In contrast, the explicit regret matching variant only needs to consider one matrix at a time, which is much more efficient.
+Similarly to the linear programming based variants, the symbolic regret matching variant performs better in terms of memory usage than the explicit regret matching variant. However, the symbolic regret matching variant performs much worse in terms of time than the explicit regret matching variant. This is likely because iterative regret updates produce many distinct payoff values across states, preventing effective ADD sharing and resulting in large, sparse decision diagrams, which makes the symbolic operations on them very costly. In contrast, the explicit regret matching variant only needs to consider one matrix at a time, which is much more efficient.
 
 While the idea of a purely symbolic approach via symbolic regret matching is an interesting concept, it does not seem to be a practical approach for model checking CSGs at the moment.
 
 == Profiling <profiling>
-Profiling of the hybrid symbolic model checking algorithm reveals that the dominant cost in symbolic model checking lies in ADD operations, particularly matrix-vector multiplication, which accounts for approximately half of the total runtime in several case studies.
+Profiling of the hybrid symbolic model checking algorithm reveals that the dominant cost in symbolic model checking lies in ADD operations, particularly *matrix-vector multiplication*, which accounts for approximately half of the total runtime in several case studies.
 
 We use "async-profiler" @asyncProfiler, which is a sampling profiler that can give track both Java and native stack frames, allowing us to accurately capture the time spent in both the Java code as well as the native CUDD code. We analyse the flame graph output of async-profiler, which gives a visual representation of the call stack and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
 
