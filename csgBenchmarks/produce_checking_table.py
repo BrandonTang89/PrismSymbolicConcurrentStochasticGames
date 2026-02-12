@@ -5,8 +5,19 @@ from collections import defaultdict
 from dataclasses import dataclass
 from enum import Enum
 
-csv_file = "csgBenchmarks/results/model_check_benchmarks.csv"
-# csv_file = "csgBenchmarks/results/model_check_benchmarks_regret.csv"
+# csv_file = "csgBenchmarks/results/model_check_benchmarks.csv"
+csv_file = "csgBenchmarks/results/model_check_benchmarks_regret.csv"
+
+name_abbrev = {
+    "Jamming 4": "Jam4",
+    "Jamming 6": "Jam6",
+    "Aloha Backoff 3": "Aloha",
+    "Power Control 2": "Pow",
+    "IDS Simple": "IDS",
+    "Public Good": "PubGood",
+    "User Centric": "UserCent",
+    "Robot Coordination 2": "Robot",
+}
 
 
 class Modes(Enum):
@@ -53,27 +64,27 @@ Column = CommonColumns | tuple[Modes, ModeColumns]
 #     (Modes.ExplicitCache, ModeColumns.CHECK_TIME),
 # ]
 
-order: list[Column] = [
-    CommonColumns.ARGS,
-    (Modes.Symbolic, ModeColumns.QUAL_TIME),
-    (Modes.Symbolic, ModeColumns.QUANT_TIME),
-    (Modes.Explicit, ModeColumns.QUAL_TIME),
-    (Modes.Explicit, ModeColumns.QUANT_TIME),
-    (Modes.ExplicitCache, ModeColumns.QUAL_TIME),
-    (Modes.ExplicitCache, ModeColumns.QUANT_TIME),
-]
-
 # order: list[Column] = [
 #     CommonColumns.ARGS,
-#     (Modes.SymbolicReg, ModeColumns.QUAL_TIME),
-#     (Modes.SymbolicReg, ModeColumns.QUANT_TIME),
-#     (Modes.SymbolicReg, ModeColumns.TOTAL_TIME),
-#     (Modes.SymbolicReg, ModeColumns.MEM),
-#     (Modes.ExplicitReg, ModeColumns.QUAL_TIME),
-#     (Modes.ExplicitReg, ModeColumns.QUANT_TIME),
-#     (Modes.ExplicitReg, ModeColumns.TOTAL_TIME),
-#     (Modes.ExplicitReg, ModeColumns.MEM),
+#     (Modes.Symbolic, ModeColumns.QUAL_TIME),
+#     (Modes.Symbolic, ModeColumns.QUANT_TIME),
+#     (Modes.Explicit, ModeColumns.QUAL_TIME),
+#     (Modes.Explicit, ModeColumns.QUANT_TIME),
+#     (Modes.ExplicitCache, ModeColumns.QUAL_TIME),
+#     (Modes.ExplicitCache, ModeColumns.QUANT_TIME),
 # ]
+
+order: list[Column] = [
+    CommonColumns.ARGS,
+    (Modes.SymbolicReg, ModeColumns.QUAL_TIME),
+    (Modes.SymbolicReg, ModeColumns.QUANT_TIME),
+    (Modes.SymbolicReg, ModeColumns.TOTAL_TIME),
+    (Modes.SymbolicReg, ModeColumns.MEM),
+    (Modes.ExplicitReg, ModeColumns.QUAL_TIME),
+    (Modes.ExplicitReg, ModeColumns.QUANT_TIME),
+    (Modes.ExplicitReg, ModeColumns.TOTAL_TIME),
+    (Modes.ExplicitReg, ModeColumns.MEM),
+]
 
 
 class PropTypes(Enum):
@@ -296,8 +307,10 @@ def get_typst_rows(results: list[TestSet]) -> str:
     output = ""
     for result in results:
         # First column: case study name with property info
+        # Use abbreviated name if available
+        display_name = name_abbrev.get(result.name, result.name)
         prop_type_str = result.prop_type.value
-        output += f"table.cell(rowspan: {len(result.runs)})[{result.name}: \\ Prop {result.prop_index} \\ `{prop_type_str}` \\ [{', '.join(result.param_names)}]],\n"
+        output += f"table.cell(rowspan: {len(result.runs)})[{display_name} Pr {result.prop_index} \\ `{prop_type_str}`],\n"
 
         for run in result.runs:
             # Collect all stat values for each ModeColumns type to determine best

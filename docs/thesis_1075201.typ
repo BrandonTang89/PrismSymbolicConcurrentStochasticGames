@@ -1475,28 +1475,82 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 We will see in @profiling that the translation between symbolic and explicit representations is not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
 
 = Experimental Results and Analysis
-We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardized real-world case studies from the #link("https://www.prismmodelchecker.org/games/casestudies.php")[PRISM-games repository].
+We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardized real-world case studies from the #link("https://www.prismmodelchecker.org/games/casestudies.php")[PRISM-games repository], described in @caseStudiesTable.
 
 All reported timings are wall-clock times measured by the PRISM tool split across model construction, pre-computation, and value iteration. Memory usage is reported as the maximum resident set size measured using the Unix `time` utility, capturing both Java heap usage and native memory consumption by the CUDD library.
 
 Each experiment is reported as the average of three runs using the default PRISM-games configuration (1 GB Java heap, 1 GB CUDD memory) on a machine with an Intel i7-11800H CPU.
+
+#set table(
+  inset: 10pt,
+  align: horizon,
+)
+#show figure: set block(breakable: true)
+
+#figure(caption: "CSG Case Studies")[
+  #set table(
+    stroke: (x, y) => {
+      if y == 0 { (bottom: 0.7pt + black) }
+      if x < 3 { (right: 0.7pt + black) }
+    },
+  )
+  #table(
+    columns: (20%, auto, auto, 45%),
+    align: (left, left, left, left),
+    table.header(
+      table.cell(align: center)[*Name*],
+      table.cell(align: center)[*Abbrev*],
+      table.cell(align: center)[*Params*],
+      table.cell(align: center)[*Description*],
+    ),
+
+    [Jamming 4/6],
+    [Jam4/6],
+    [`slots`],
+    [A network with 4 or 6 channels where a jammer interferes with a user's transmissions @KNPS18 @jammingExamplePaper.],
+
+    [Aloha \ Backoff 3],
+    [Aloha],
+    [`D, bcmax, q`],
+    [A wireless network with 3 users sending packets via the slotted ALOHA protocol @equilibriaBasedPMCForCSGs.],
+
+    [Power \ Control 2],
+    [`Pow`],
+    [`emax, fail, powmax`],
+    [A model of phones controlling their signal power in a cellular network @powerControlPaper @equilibriaBasedPMCForCSGs.],
+
+    [IDS Simple],
+    [IDS],
+    [`K, rounds`],
+    [Models the interaction between an intrusion detection policy and an attacker @IDSPaper @KNPS18.],
+
+    [Robot \ Coordination 2],
+    [Robot],
+    [`l, q`],
+    [Models 2 robots concurrently moving in a grid @equilibriaBasedPMCForCSGs.],
+
+    [Public Good],
+    [PubGood],
+    [`einit, emax, f, kmax`],
+    [A repeated public good game which is a well studied model in economics @prismGames.],
+
+    [User \ Centric], [UserCent], [`K, td`], [A model of users coorperating in a network @KNPS18.],
+  )
+] <caseStudiesTable>
 
 == Experimental Results for Model Construction
 We first compare the performance of symbolic and explicit model construction. This comparison is independent of the property checking algorithms and isolates the cost of constructing the transition system and reward structures.
 
 Model construction involves parsing the input file, building the transition system and  reward structures, and then performing reachability to filter out irrelevant states. The explicit version is the one described in @GabrielPhD and the symbolic version is the one described in @symbolicConstructionCSGs.
 
-For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `N/A` values in @model_creation_results.
+For some bigger testcases, it is possible for either the symbolic or explicit model building algorithms to run out of memory. These cases are represented by `memout` values in @model_creation_results.
 
-#show figure: set block(breakable: true)
 #figure(caption: "Model Construction Results")[
-
+  #show table.cell: set text(size: 10pt)
   #table(
-    columns: (15%, 15%, auto, auto, auto, auto, auto, auto),
-    inset: 10pt,
-    align: horizon,
+    columns: (13%, 15%, auto, auto, auto, auto, auto, auto),
     table.header(
-      table.cell(rowspan: 2)[*Case Study \ [Params]*],
+      table.cell(rowspan: 2)[*Case\ Study*],
       table.cell(rowspan: 2)[*Args.*],
       table.cell(rowspan: 2)[*States*],
       table.cell(colspan: 3)[*Symbolic*],
@@ -1506,34 +1560,45 @@ For some bigger testcases, it is possible for either the symbolic or explicit mo
       [*Cons. \ Time(s)*], [*Mem (Mb)*],
     ),
 
-    table.cell(rowspan: 3)[Jamming 4 \ [slots]],
+    table.cell(rowspan: 3)[Jam4],
     [10], [1195], [3697], [*0.03*], [*139.2*], [0.78], [316.0],
     [25], [5965], [8559], [*0.05*], [*139.3*], [2.56], [526.9],
     [50], [21915], [17031], [*0.05*], [*139.3*], [7.47], [886.1],
-    table.cell(rowspan: 3)[Aloha Backoff 3 \ [D, bcmax, q]],
+    table.cell(rowspan: 3)[Aloha],
     [5,3,0.8], [51200], [27970], [*0.20*], [*151.9*], [0.88], [344.4],
     [5,4,0.8], [227243], [41968], [*0.29*], [*153.9*], [3.09], [630.6],
-    [5,6,0.8], [3725898], [63500], [*0.47*], [*169.3*], [N/A], [N/A],
-    table.cell(rowspan: 3)[Power Control 2 \ [emax, fail, powmax]],
+    [5,6,0.8],
+    [3725898],
+    [63500],
+    [*0.47*],
+    [*169.3*],
+    [#text(hyphenate: false)[memout]],
+    [#text(hyphenate: false)[memout]],
+    table.cell(rowspan: 3)[Pow],
     [25,0.1,25], [8047], [3950], [*0.06*], [*141.6*], [0.38], [253.8],
     [50,0.1,50], [69386], [12642], [*0.16*], [*145.1*], [1.46], [543.6],
     [75,0.1,75], [245979], [25417], [*0.38*], [*155.3*], [4.25], [1051.0],
-    table.cell(rowspan: 3)[IDS Simple \ [K, rounds]],
+    table.cell(rowspan: 3)[IDS],
     [2500,2500], [5001], [119], [0.33], [*140.7*], [*0.31*], [214.6],
     [5000,5000], [10001], [128], [1.08], [*142.9*], [*0.44*], [296.0],
     [10000,10000], [20001], [137], [3.22], [*150.3*], [*0.60*], [342.9],
-    table.cell(rowspan: 2)[Robot Coordination 2 \ [l, q]],
+    table.cell(rowspan: 2)[Robot],
     [10,0.1], [9802], [2149], [*0.04*], [*139.9*], [0.80], [335.5],
-    [20,0.1], [159202], [2728], [*0.07*], [*143.4*], [N/A], [N/A],
-    table.cell(rowspan: 2)[Public Good \ [einit, emax, f, kmax]],
+    [20,0.1],
+    [159202],
+    [2728],
+    [*0.07*],
+    [*143.4*],
+    [#text(hyphenate: false)[memout]],
+    [#text(hyphenate: false)[memout]],
+    table.cell(rowspan: 2)[PubGood],
     [5,5,1,5], [1005], [13297], [*0.06*], [*140.9*], [0.58], [265.5],
     [10,10,1,10], [11457], [106657], [*0.24*], [*155.2*], [2.26], [507.5],
-    table.cell(rowspan: 2)[User Centric \ [K, td]],
-    [1,1], [1409], [0], [N/A], [N/A], [*0.22*], [*206.3*],
-    [2,2], [7825], [0], [N/A], [N/A], [*0.51*], [*286.2*],
+    table.cell(rowspan: 2)[UserCent],
+    [1,1], [1409], [0], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.22*], [*206.3*],
+    [2,2], [7825], [0], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.51*], [*286.2*],
   )
 ] <model_creation_results>
-
 
 @model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behavior is consistent with prior results for MDPs and turn-based stochastic games @symbolicVerificationTurnBasedStochasticGames.
 
@@ -1551,14 +1616,13 @@ We now compare the performance of different complete implementations of the mode
       if x == 0 { (right: 0.7pt + black) }
     },
   )
-
   #table(
     columns: (20%, auto),
     inset: 10pt,
-    align: (center, left),
+    align: (left, left),
     // per-column alignment: col1 center, col2 left
 
-    table.header([*Variant*], table.cell(align: center)[*Description*]),
+    table.header(table.cell(align: center)[*Variant*], table.cell(align: center)[*Description*]),
     [Explicit], [The existing implementation, described in @GabrielPhD.],
     [Explicit With Cache],
     [The explicit version but modified to use a hash table to store previously solved matrix games, which is used to avoid solving the same matrix game multiple times. This was implemented to determine how much of the performance gained by the symbolic algorithm is due to the reuse of previously solved matrix games rather than the symbolic representation of the transition system.],
@@ -1584,11 +1648,8 @@ We now compare the performance of different complete implementations of the mode
 
   #table(
     columns: (30%, auto),
-    inset: 10pt,
-    align: (center, left),
-    // per-column alignment: col1 center, col2 left
-
-    table.header([*Timing*], table.cell(align: center)[*Description*]),
+    align: (left, left),
+    table.header(table.cell(align: center)[*Timing*], table.cell(align: center)[*Description*]),
     [Qualitative Time],
     [The time taken for qualitative checks, i.e. the pre-computation time for infinite horizon properties],
 
@@ -1614,14 +1675,11 @@ We first consider the linear programming variants.
 #figure(
   caption: "Comparison of Total Time and Memory Usage for Linear Programming Model Checking Algorithms",
 )[
+  #show table.cell: set text(size: 10pt)
   #table(
     columns: (20%, 11%, auto, auto, auto, auto, auto, auto),
-
-    inset: 10pt,
-    align: horizon,
-
     table.header(
-      table.cell(rowspan: 2)[*Case Study: \ Prop ID \ Prop Type \ [Params]*],
+      table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
       table.cell(rowspan: 2)[*Args*],
       table.cell(colspan: 2)[*Symbolic*],
       table.cell(colspan: 2)[*Explicit*],
@@ -1631,31 +1689,31 @@ We first consider the linear programming variants.
       [*Total \ Time\ (s)*], [*Mem\ (MB)*],
     ),
 
-    table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
     [10], [*0.26*], [*158.6*], [1.55], [334.6], [1.77], [350.0],
     [23], [*1.48*], [*205.9*], [10.01], [537.9], [9.62], [544.4],
-    table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
     [10], [*0.35*], [*157.9*], [6.04], [569.8], [5.98], [547.4],
     [23], [*2.79*], [*246.8*], [48.64], [1246.0], [46.07], [1236.4],
-    table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
     [10], [*1.20*], [*197.2*], [7.34], [550.5], [6.60], [531.8],
     [23], [*11.59*], [*451.8*], [43.63], [1252.6], [39.62], [1254.6],
-    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
+    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
     [4,4,0.8], [*0.63*], [*185.4*], [6.75], [713.9], [7.97], [700.4],
     [5,4,0.8], [*1.01*], [*209.1*], [9.78], [850.4], [11.12], [816.5],
-    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 1 \ `Rmin=? [F..]` \ [D, bcmax, q]],
+    table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
     [2,2,0.8], [3.69], [*295.9*], [*1.35*], [338.0], [1.44], [362.8],
     [2,3,0.8], [25.99], [*417.5*], [*3.42*], [462.5], [5.03], [593.3],
-    table.cell(rowspan: 2)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
+    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
     [10,0.1], [*4.12*], [*311.4*], [6.82], [540.1], [6.75], [534.7],
     [13,0.1], [*14.92*], [*599.7*], [28.68], [752.1], [28.26], [795.9],
-    table.cell(rowspan: 2)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
+    table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
     [8,0.1], [7.59], [397.8], [*2.91*], [*397.3*], [3.15], [412.8],
     [10,0.1], [24.48], [623.4], [6.74], [537.1], [*6.09*], [*525.4*],
-    table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
+    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
     [250,250], [7.69], [*282.7*], [4.42], [317.9], [*2.26*], [341.5],
     [500,500], [28.06], [*294.8*], [16.93], [374.3], [*6.98*], [396.9],
-    table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
+    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
     [250,250], [2.54], [*225.9*], [4.04], [315.2], [*1.51*], [334.5],
     [500,500], [9.20], [*276.5*], [14.92], [391.6], [*3.66*], [380.3],
   )] <model_checking_total_time_and_memory>
@@ -1664,14 +1722,11 @@ We first consider the linear programming variants.
 #figure(
   caption: "Comparison of Construction and Checking Times for Linear Programming Model Checking Algorithms",
 )[
+  #show table.cell: set text(size: 10pt)
   #table(
     columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
-
-    inset: 10pt,
-    align: horizon,
-
     table.header(
-      table.cell(rowspan: 2)[*Case Study: \ Prop ID \ Prop Type \ [Params]*],
+      table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
       table.cell(rowspan: 2)[*Args*],
       table.cell(colspan: 2)[*Symbolic*],
       table.cell(colspan: 2)[*Explicit*],
@@ -1681,31 +1736,31 @@ We first consider the linear programming variants.
       [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
     ),
 
-    table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
     [10], [*0.04*], [*0.22*], [0.75], [0.80], [0.81], [0.97],
     [23], [*0.03*], [*1.45*], [2.23], [7.78], [2.41], [7.21],
-    table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
     [10], [*0.04*], [*0.31*], [3.27], [2.78], [3.47], [2.51],
     [23], [*0.05*], [*2.74*], [16.55], [32.10], [16.66], [29.41],
-    table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
     [10], [*0.04*], [*1.15*], [3.63], [3.71], [3.55], [3.04],
     [23], [*0.05*], [*11.54*], [15.64], [27.98], [16.26], [23.36],
-    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
+    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
     [4,4,0.8], [*0.26*], [*0.37*], [2.24], [4.51], [2.50], [5.46],
     [5,4,0.8], [*0.25*], [*0.76*], [2.70], [7.07], [3.05], [8.06],
-    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 1 \ `Rmin=? [F..]` \ [D, bcmax, q]],
+    table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
     [2,2,0.8], [*0.15*], [3.53], [0.26], [*1.09*], [0.27], [1.17],
     [2,3,0.8], [*0.16*], [25.83], [0.54], [*2.88*], [0.57], [4.46],
-    table.cell(rowspan: 2)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
+    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
     [10,0.1], [*0.03*], [*4.09*], [0.73], [6.09], [0.74], [6.00],
     [13,0.1], [*0.04*], [*14.88*], [1.66], [27.02], [1.76], [26.49],
-    table.cell(rowspan: 2)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
+    table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
     [8,0.1], [*0.03*], [7.56], [0.46], [2.44], [0.79], [*2.36*],
     [10,0.1], [*0.04*], [24.43], [0.81], [5.92], [0.77], [*5.32*],
-    table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
+    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
     [250,250], [*0.03*], [7.66], [0.12], [4.30], [0.12], [*2.13*],
     [500,500], [*0.06*], [28.00], [0.16], [16.77], [0.16], [*6.82*],
-    table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
+    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
     [250,250], [*0.03*], [2.51], [0.11], [3.93], [0.12], [*1.39*],
     [500,500], [*0.05*], [9.15], [0.14], [14.78], [0.16], [*3.50*],
   )] <model_checking_constr_and_check>
@@ -1713,14 +1768,11 @@ We first consider the linear programming variants.
 #figure(
   caption: "Comparison of Qualitative and Quantitative Times for Linear Programming Model Checking Algorithms",
 )[
+  #show table.cell: set text(size: 10pt)
   #table(
     columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
-
-    inset: 10pt,
-    align: horizon,
-
     table.header(
-      table.cell(rowspan: 2)[*Case Study: \ Prop ID \ Prop Type \ [Params]*],
+      table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
       table.cell(rowspan: 2)[*Args*],
       table.cell(colspan: 2)[*Symbolic*],
       table.cell(colspan: 2)[*Explicit*],
@@ -1730,31 +1782,31 @@ We first consider the linear programming variants.
       [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
     ),
 
-    table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
     [10], [*0.02*], [*0.20*], [0.57], [0.23], [0.75], [0.21],
     [23], [*0.05*], [1.40], [6.18], [1.61], [6.16], [*1.06*],
-    table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
     [10], [*0.01*], [*0.30*], [1.89], [0.89], [1.81], [0.71],
     [23], [*0.06*], [*2.68*], [27.07], [5.03], [25.78], [3.63],
-    table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
     [10], [*0.01*], [*1.15*], [0.79], [2.92], [0.78], [2.26],
     [23], [*0.01*], [*11.52*], [6.50], [21.48], [6.70], [16.66],
-    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
+    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
     [4,4,0.8], [*0.13*], [*0.23*], [4.12], [0.39], [5.02], [0.45],
     [5,4,0.8], [*0.23*], [*0.54*], [6.35], [0.73], [7.18], [0.89],
-    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 1 \ `Rmin=? [F..]` \ [D, bcmax, q]],
+    table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
     [2,2,0.8], [*0.03*], [3.50], [0.21], [*0.88*], [0.22], [0.95],
     [2,3,0.8], [*0.05*], [25.78], [0.64], [*2.25*], [0.64], [3.82],
-    table.cell(rowspan: 2)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
+    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
     [10,0.1], [*0.20*], [3.89], [5.03], [1.06], [5.12], [*0.88*],
     [13,0.1], [*0.56*], [14.33], [24.16], [2.86], [24.28], [*2.22*],
-    table.cell(rowspan: 2)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
+    table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
     [8,0.1], [*0.00*], [7.55], [0.39], [2.06], [0.37], [*1.99*],
     [10,0.1], [*0.01*], [24.43], [0.78], [5.15], [0.78], [*4.54*],
-    table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
+    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
     [250,250], [*0.01*], [7.65], [0.46], [3.84], [0.47], [*1.67*],
     [500,500], [*0.02*], [27.98], [1.38], [15.39], [1.25], [*5.57*],
-    table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
+    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
     [250,250], [*0.01*], [2.50], [0.45], [3.48], [0.50], [*0.89*],
     [500,500], [*0.02*], [9.13], [1.19], [13.59], [1.25], [*2.25*],
   )] <model_checking_qual_and_quant>
@@ -1773,6 +1825,7 @@ We now look at the regret matching variants.
 #figure(
   caption: "Comparison of Regret Matching Model Checking Algorithms",
 )[
+  #show table.cell: set text(size: 10pt)
   #table(
     columns: (22%, 10%, auto, auto, auto, auto, auto, auto, auto, auto),
 
@@ -1787,27 +1840,27 @@ We now look at the regret matching variants.
       [*Qual \ Time\ (s)*], [*Quant Time\ (s)*], [#text(hyphenate: false)[*Total\ Time\ (s)*]], [*Mem\ (MB)*],
       [*Qual \ Time\ (s)*], [*Quant Time\ (s)*], [#text(hyphenate: false)[*Total\ Time\ (s)*]], [*Mem\ (MB)*],
     ),
-    table.cell(rowspan: 2)[Jamming 4: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
     [2], [*0.00*], [*0.19*], [*0.22*], [*139.3*], [0.04], [0.31], [0.54], [300.2],
     [3], [*0.01*], [6.49], [6.54], [*211.7*], [0.07], [*0.75*], [*1.09*], [407.8],
-    table.cell(rowspan: 2)[Jamming 6: \ Prop 1 \ `Pmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
     [4], [*0.01*], [13.07], [13.11], [*257.0*], [0.25], [*4.78*], [*6.06*], [500.2],
     [5], [*0.01*], [27.15], [27.20], [*296.2*], [0.34], [*11.44*], [*13.00*], [540.9],
-    table.cell(rowspan: 2)[Jamming 6: \ Prop 2 \ `Rmax=? [F..]` \ [slots]],
+    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
     [1], [*0.00*], [*0.01*], [*0.05*], [*140.0*], [0.04], [0.16], [0.32], [164.0],
     [2], [*0.00*], [94.38], [94.41], [*287.6*], [0.06], [*4.90*], [*5.36*], [539.0],
-    table.cell(rowspan: 2)[Aloha Backoff 3: \ Prop 3 \ `Pmax=? [F..]` \ [D, bcmax, q]],
+    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
     [2,2,0.8], [*0.03*], [2.06], [2.26], [*156.5*], [0.40], [*0.35*], [*1.07*], [325.2],
     [3,2,0.8], [*0.08*], [68.71], [68.97], [*296.8*], [0.44], [*1.04*], [*1.84*], [466.4],
-    table.cell(rowspan: 2)[Robot Coordination: \ Prop 1 \ `Pmax=? [..U..]` \ [l, q]],
+    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
     [3,0.1], [*0.01*], [3.50], [3.54], [*160.2*], [0.03], [*1.57*], [*1.68*], [456.3],
     [4,0.1], [*0.01*], [14.76], [14.81], [*165.9*], [0.08], [*3.06*], [*3.28*], [473.5],
-    table.cell(rowspan: 1)[Robot Coordination: \ Prop 3 \ `Rmin=? [F..]` \ [l, q]],
+    table.cell(rowspan: 1)[Robot Pr 3 \ `Rmin=? [F..]`],
     [2,0.1], [*0.00*], [30.32], [30.34], [278.8], [0.02], [*0.15*], [*0.22*], [*170.1*],
-    table.cell(rowspan: 2)[IDS Simple: \ Prop 1 \ `Rmin=? [F..]` \ [K, rounds]],
+    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
     [3,3], [*0.00*], [55.57], [55.59], [*281.0*], [0.02], [*2.64*], [*2.70*], [477.8],
     [4,4], [*0.00*], [114.85], [114.88], [*289.6*], [0.02], [*6.22*], [*6.28*], [410.9],
-    table.cell(rowspan: 2)[IDS Simple: \ Prop 2 \ `Rmin=? [F..]` \ [K, rounds]],
+    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
     [3,3], [*0.00*], [42.97], [42.99], [*286.0*], [0.02], [*1.31*], [*1.37*], [397.3],
     [4,4], [*0.00*], [60.41], [60.44], [*284.9*], [0.02], [*1.61*], [*1.69*], [398.4],
   )] <model_checking_total_time_and_memory_regret_matching>

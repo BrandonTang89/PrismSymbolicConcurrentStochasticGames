@@ -7,6 +7,17 @@ from enum import Enum
 
 csv_file = "csgBenchmarks/results/model_creation_benchmarks.csv"
 
+name_abbrev = {
+    "Jamming 4": "Jam4",
+    "Jamming 6": "Jam6",
+    "Aloha Backoff 3": "Aloha",
+    "Power Control 2": "Pow",
+    "IDS Simple": "IDS",
+    "Public Good": "PubGood",
+    "User Centric": "UserCent",
+    "Robot Coordination 2": "Robot",
+}
+
 
 class Column(Enum):
     ARGS = "args"
@@ -170,7 +181,9 @@ def parse_csv_to_testsets(path: str) -> list[TestSet]:
 def get_typst_rows(results: list[TestSet]) -> str:
     output = ""
     for result in results:
-        output += f"table.cell(rowspan: {len(result.runs)})[{result.name} \\ [{', '.join(result.param_names)}]],\n"
+        # Use abbreviated name if available
+        display_name = name_abbrev.get(result.name, result.name)
+        output += f"table.cell(rowspan: {len(result.runs)})[{display_name}],\n"
 
         for run in result.runs:
             # prepare numeric times
@@ -250,6 +263,9 @@ def get_typst_rows(results: list[TestSet]) -> str:
 
             # Output columns in the specified order
             row_cells = [column_data[col] for col in order]
+
+            # replace N/A with memout
+            row_cells = [cell.replace("N/A", "#text(hyphenate: false)[memout]") for cell in row_cells]
             output += f"{', '.join(row_cells)},\n "
     return output
 
