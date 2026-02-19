@@ -224,23 +224,23 @@ We implement the proposed techniques within the PRISM-games model checker using 
 == Concurrent Stochastic Games
 A concurrent stochastic game is an 8-tuple @automaticVerificationOfConcurrentStochasticSystems
 $ G = (N, S, overline(S), A, Delta, delta, AP, L) $
-Where
+where:
 - $N = {1,...,n}$ is a finite set of players
 - $S$ is a finite set of states that the game can be in
 - $overline(S) subset.eq S$ is the set of initial states
 - $A = (A_1 union {bot}) times ... times (A_n union {bot})$ where
   - $A_p$ is a finite set of actions of player $p in N$ with $A_i inter A_j = emptyset$ for all $i != j$
   - and $bot$ is an idle action, with $bot in.not A_p$ for any $p in N$
-- $Delta subset.eq S times union_(i=1)^n A_i)$ is a set defining valid actions, where $a_i$ is enabled in state $s$ iff $(s, a_i) in Delta$
+- $Delta subset.eq S times union_(i=1)^n A_i$ is a set defining valid actions, where $a_i$ is enabled in state $s$ iff $(s, a_i) in Delta$
 - $delta: S times A -> Dist(S)$ is a probabilistic transition function, i.e. $delta(s, arrow(a))(s') in [0, 1]$ represents the probability of transitioning to $s'$ from $s$ when $arrow(a)$ is taken
 - $AP$ is a set of atomic propositions
 - $L: S -> 2^AP$ is a labelling function for defining properties
 
-$G$ starts in some $s in overline(S)$. At each state, each player $p in N$ will choose some action $a_p$ where $a_p in A_p$ and $(S, a_p) in Delta$. If a player $p$ has no available actions, we say that $p$ is stuck, in which case $p$ will perform the idle action, $a_p = bot$. Note that $p$ cannot take the idle action if $p$ is not stuck.
+$G$ starts in some $s in overline(S)$. At each state, each player $p in N$ will choose some action $a_p$ where $a_p in A_p$ and $(S, a_p) in Delta$. If player $p$ has no enabled actions in state $s$, we say that $p$is stuck and must perform the idle action $bot$. The idle action is available only when no other action is enabled.
 
 The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the action tuple selected, which results in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
 
-A strategy of player $p$ is a function $sigma_p: "FPaths"_G -> Dist(A_p)$ assigning a probability distribution over $p$'s action based on the observed finite history. A strategy profile is a tuple of strategies, one for each player, i.e. $sigma = (sigma_1, ..., sigma_n)$.
+A strategy of player $p$ is a function $sigma_p: "FPaths"_G -> Dist(A_p)$ assigning a probability distribution over $p$'s action based on the observed finite history of states and other players' actions. A strategy profile is a tuple of strategies, one for each player, i.e. $sigma = (sigma_1, ..., sigma_n)$.
 
 The set of possible strategies for player $p$ is denoted as $Sigma_p$, and the set of possible strategy profiles is $Sigma = Sigma_1 times ... times Sigma_n$.
 
@@ -254,7 +254,7 @@ $
 
 The state reward function $r_state^r (s)$ gives the reward obtained when the game is in state $s$, while the transition reward function $r_trans^r (s, arrow(a))$ gives the reward obtained when the players select action tuple $arrow(a)$ at state $s$.
 
-While we allow for both positive and negative rewards, they have to satisfy some restrictions for our model checking algorithm of infinite horizon reward properties to work @automaticVerificationOfConcurrentStochasticSystems.
+We allow both positive and negative rewards, subject to standard conditions ensuring the convergence of our infinite horizon model checking algorithms @automaticVerificationOfConcurrentStochasticSystems.
 
 We can define several reward structures in a CSG but they are used independently in properties and model checking.
 
@@ -282,7 +282,8 @@ $
 $
 
 === Semantics
-The syntax of rPATL distinguishes between state formulae ($phi$), path formulae ($psi$) and reward formulae ($rho$). State formulae are evaluated over states $S$ in the game, while path and reward formulae are evaluated over infinite traces in the game. An infinite trace $tau$ comprises of an infinite alternating sequence of states and action tuples, i.e. $t := s_0, arrow(a)_0, s_1, arrow(a)_1, ...$ which corresponds to the game starting in state $s_0$, then action tuple $arrow(a)_0$ is taken, resulting in a transition to state $s_1$, and so on.
+==== State Formulae
+The syntax of rPATL distinguishes between state formulae ($phi$), path formulae ($psi$) and reward formulae ($rho$). State formulae are evaluated over states $S$ in the game, while path and reward formulae are evaluated over infinite traces in the game. An infinite trace $tau$ is an infinite alternating sequence of states and action tuples, i.e. $t := s_0, arrow(a)_0, s_1, arrow(a)_1, ...$ which corresponds to the game starting in state $s_0$, then action tuple $arrow(a)_0$ is taken, resulting in a transition to state $s_1$, and so on.
 
 The satisfaction relation $ent$ of states over state formulae $phi$ is defined inductively over the structure of $phi$. The propositional logic fragments $(tru, a, not, and)$ are defined in their usual way.
 
@@ -292,11 +293,14 @@ regardless of the actions of the other players ($N \\ C$) in the game.
 
 A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ can ensure that the expected value of the reward formula $rho$ for reward structure $r$ is $~x$, whatever the other players do.
 
-These can be formalized by first defining the coalition game $G^C$ with respect to a fixed coalition $C$. We have that $G^C = ({C, N\\C}, S, overline(S), (A_C, A_(N\\C)), Delta^C, delta, AP)$. We have
+==== Path and Reward Formulae
+We formalise the satisfaction of path and reward formulae via the coalition game $G^C$ with respect to a fixed coalition $C$.
+$ G^C = ({C, N\\C}, S, overline(S), (A_C, A_(N\\C)), Delta^C, delta, AP) $
+where:
 - $A_D = product_(p in D) (A_i union {bot})$ for $D in {C, N\\C}$
 - $(s, a_d) in Delta^C$ iff each $a_i$ in $a_d$ is a valid action by $a_i$ at state $s$, i.e. $(a_i != bot and (s, a_i) in Delta)$ or $(a_i = bot and forall_(a' in A_i) (s, a') in.not Delta)$ for each $a_i in a_d$
 
-We thus have
+We then have
 $
   s ent cl C cr mono(P)_(~q)[psi] <=> exists sigma_C in Sigma_C forall sigma_(N\\C) in Sigma_(N\\C) . EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^psi) ~ q \
   s ent cl C cr mono(R)^r_(~x)[rho] <=> exists sigma_C in Sigma_C forall sigma_(N\\C) in Sigma_(N\\C) . EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^rho) ~ x
@@ -308,7 +312,7 @@ $
   X^rho & = rew(r, tau)(rho) \
 $
 
-The satisfaction of path formulae $pi ent psi$ and the random variable $rew(r, rho)(tau)$ for a random trace $tau$ are defined inductively on the structure of $psi$ and $rho$ respectively.
+The satisfaction of path formulae $pi ent psi$ and the random variable $rew(r, rho)(tau)$ for a random trace $tau = s_0, arrow(a)_1, s_1, arrow(a)_2, ...$ are defined inductively on the structure of $psi$ and $rho$ respectively.
 
 A path formulae $phi$ can include the next operator $next phi$, the bounded until operator $phi_1 until(k) phi_2$ and the unbounded until operator $phi_1 until() phi_2$. These have the usual semantics as in Probabilistic Computation Tree Logic (PCTL) @PCTL and thus are satisfied in the typical way.
 
@@ -319,7 +323,7 @@ $
    tau ent (phi_1 until() phi_2) & <=> exists_i>=0(s_i ent phi_2 and (forall_(0<=j<i) space s_j ent phi_1)) \
 $
 
-A reward formulae $rho$ can include the instantaneous reward operator $mono(I)^(=k)$, the cumulative reward operator $mono(C)^(<= k)$ and the final reward operator $mono(F) phi$. These are measured on a trace $tau = s_0, arrow(a)_1, s_1, arrow(a)_2, ...$ as follows:
+A reward formulae $rho$ can include the instantaneous reward operator $mono(I)^(=k)$, the cumulative reward operator $mono(C)^(<= k)$ and the final reward operator $mono(F) phi$. These are defined as follows:
 
 $
   rew(r, tau)(mono(I)^(=k)) & := r^r_state (s_k) \
@@ -344,7 +348,7 @@ $
 $
 
 == Model Checking CSG Properties <modelCheckingCSGs>
-Here, we present algorithms for model checking the zero-sum properties described above. For some property $phi$, we are interested in finding the function $V_(G, C)(phi) : S -> BB$. This function maps each state $s in S$ to 1 if $s ent phi$ and 0 otherwise. We drop the subscript $G, C$ when the game and coalition are clear from context.
+Here, we give detailed presentations of algorithms for model checking the zero-sum properties described above, allowing comparison with their symbolic versions in @symbolicModelCheckingCSGs. For some property $phi$, we are interested in finding the function $V_(G, C)(phi) : S -> BB$. This function maps each state $s in S$ to 1 if $s ent phi$ and 0 otherwise. We drop the subscript $G, C$ when the game and coalition are clear from context.
 
 These algorithms typically rely on the process of solving matrix games (see @matrixGames). We define $val(Z)$ to be the minimax value of the matrix game defined by the payoff matrix $Z in QQ^(n times m)$. In the existing explicit implementation, $val(Z)$ is done with linear programming.
 
@@ -383,7 +387,7 @@ where $a_i$ and $b_j$ range over all possible actions for coalition $C$ and $N\\
 
 *Unbounded Until*
 
-An unbounded until can be simulated by a bounded until with a sufficiently large bound. We can thus do the value iteration for bounded until until the values converge within some small epsilon $epsilon > 0$.
+Unbounded until properties are computed via value iteration to convergence. We do the same value iteration for bounded until, but stop when the values converge within some small epsilon $epsilon > 0$.
 
 Furthermore, we can also use qualitative reachability and safety pre-computations @concurrentOmegaRegularGames to speed up convergence. These can be used to find the states such that $V(cl C cr P_(max=?) [phi_1 until() phi_2](s)) = 1$ or $0$ directly, allowing us to only perform value iteration on the remaining states.
 
@@ -457,9 +461,11 @@ $
 
 == Algebraic Decision Diagrams
 
-Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams are a generalization of (reduced ordered) Binary Decision Diagrams (BDDs) @bddSurvey where terminal nodes can take values from any algebraic set rather than being restricted to {0, 1}. In our case, we will be using ADDs where the terminal nodes take values from $RR$, represent functions of the form $f: {0, 1}^n -> RR$.
+Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams are a generalization of (reduced ordered) Binary Decision Diagrams (BDDs) @bddSurvey where terminal nodes can take values from any algebraic set rather than being restricted to {0, 1}. 
 
-BDDs were popularized by the success of symbolic model checking, where they can be used to compactly represent sets and 0-1 matrices. Many common operations such as set union/intersection and predecessor computations can be performed efficiently using BDDs without having to explicitly enumerate the states of the system. As we are dealing with probabilistic systems, we use ADDs instead of BDDs, with the terminal values representing probabilities or rewards.
+BDDs were popularized by the success of symbolic model checking, where they can be used to compactly represent sets and 0-1 matrices. Many common operations such as set union/intersection and predecessor computations can be performed efficiently using BDDs without having to explicitly enumerate the states of the system. As we are dealing with probabilistic systems, we use ADDs instead of BDDs, with the terminals having values from $RR$, represent functions of the form $f: {0, 1}^n -> RR$.
+
+
 
 Many standard operations on BDDs have been generalized to ADDs. We summarize the main operations that we will be using below:
 
@@ -566,7 +572,7 @@ Within a single command, the probabilities of all outcomes must sum to 1. This e
 
 Allowing primed variables as part of the `expr` allows commands to have updates that depend on the next state of other variables, which is useful for defining certain types of transitions. In the above example, it ensures both `p1` and `p2` can update their `s` variables in coordination with whether `c` is updated to true or false in the `channel` module. Of course, for the next state to be properly defined, there must not be any cyclic dependencies between primed variables across commands in different modules. This is a powerful feature unique to CSG models in PRISM-games, as other similar modelling languages such as the PRISM language for MDPs or TSGs do not allow primed variables in updates.
 
-These restrictions ensure that the CSG model is well-defined. For each state, only considering valid commands across all modules, with the action tuple selected by all players, it should be unambiguous which command is active in each module and all the the probability distributions over next states from each module should be well-defined.
+These restrictions ensure that for every state and action tuple, at most one command per module is active and that resulting probability distributions are well-defined.
 
 == 2-Player Zero-Sum Games in Normal Form <matrixGames>
 A 2-player zero-sum game in normal form can be represented by a payoff matrix $M in RR^(n times m)$ where player A has $n$ actions and player B has $m$ actions. The entry $M(i, j)$ represents the utility that player A receives when player A plays action $i$ and player B plays action $j$. Since this is a zero-sum game, player B receives utility $-M(i, j)$.
@@ -589,7 +595,7 @@ There are many variations of regret matching, including the original regret matc
 
 All regret matching algorithm algorithms work iteratively to produce a series of strategies for each player, based on playing actions that have high regret (of not being played) in the past. The (weighted) average of these strategies over time converges to a correlated equilibrium.
 
-Here, we describe the discounted regret matching algorithm in a form that is suitable for use on 2-player matrix games and can be translated into a symbolic version.
+Here, we describe the discounted regret matching algorithm in a detailed form that is suitable for use on 2-player matrix games and can be translated into a symbolic version (see @symbolicRegretMatching).
 
 Suppose we are solving a single 2-player zero-sum game $ max_(x_A) min_(x_B) x_A^top M x_B $ with $M in RR^(n times m)$, $x_A in RR^n$, $x_B in RR^m$, the algorithm works as follows:
 
@@ -703,13 +709,13 @@ $ val(M) = (overline(x)_a^t)^top M (overline(x)_b^t) $
 
 = Symbolic Representation and Construction of CSGs <symbolicConstructionCSGs>
 
-== Goals
+== Symbolic Model Representation
 We aim to construct an ADD $T$ that represents the transition function $delta$:
 $ T: S times product_(i=1)^n Act_i times S' -> [0, 1] $
 
 Where $Act_i$ is the set of BDD variables that encode actions for player $i$, with the addition of the idle action $bot$. If some action tuple $arrow(a)$ is not valid in state $s$, then we want $T(s, arrow(a), s') = 0$ for all $s'$. With idle actions, there is always a valid action tuple for any state.
 
-For each reward structure, we also want to construct ADDs $R^r_i$ that represent the reward functions for each player $i$:
+For each reward structure, we want to construct ADDs $R^r_t$ that represent the 2 reward functions:
 $
   R^r_state: & S -> RR \
   R^r_trans: & S times product_(i=1)^n Act_i times S' -> RR
@@ -748,14 +754,14 @@ For action variables, we can decide whether to order them before, interleaved wi
 == Construction of Transition Relation
 To construct the transition ADD, $T$, we translate each command in each module separately, compose them together to form ADDs for each module, then finally compose the module ADDs together to form $T$.
 
-We first focus on translating a single CSG command. In general, the command $i$th command of module $M$ can be represented as
+We first focus on translating a single CSG command. In general, the $i$th command of module $M$ can be represented as
 $
   kappa_i^M := [alpha^M_(i,1), alpha^M_(i,2), ..., alpha^M_(i,n)]" " gamma^M_i -> lambda^M_(i,1): mu^M_(i,1) + ... + lambda^M_(i,m): mu^M_(i,m)
 $
 
 We drop the $M$ superscript when only talking about a single module.
 
-Here, $mu_(i, j)$ corresponds to an `update` in the grammar while $lambda_(i, j)$ is an update probability. We observe that $mu_(i, j)$ is a relation over the old and new state variables. We construct an regular BDD $Mu_(i,j)$ such that $Mu_(i,j) (s_old, s_new) = 1$ iff $Mu_i (s_old, s_new)$ holds.
+Here, $mu_(i, j)$ corresponds to an `update` in the grammar while $lambda_(i, j)$ is an update probability. We observe that $mu_(i, j)$ is a relation over the old and new state variables. We construct an regular BDD $Mu_(i,j)$ such that $Mu_(i,j) (s_old, s_new) = 1$ iff $mu_(i,j) (s_old, s_new)$ holds.
 
 Each $mu_(i, j)$ has the form:
 
@@ -763,7 +769,7 @@ $ mu_(i, j) = xi_(i, j, 1) and ... and xi_(i, j, q) $
 
 Where $xi_(i, j, k) = (x_(i, j, k) = e_(i, j, k))$ corresponds to a single `update_element`, with $x_(i, j, k)$ being a primed variable, and $e_(i, j, k)$ being an expression over primed and unprimed variables. We will translate each of these `update_elements` in to BDDs over $S$ and $S'$ individually.
 
-To do so, we construct ADDs $L_(i, j, k): S times S' -> ZZ$ and $R_(i, j, k): S times S' -> ZZ$ that represent the left-hand side and right-hand side of each update element respectively. These are constructed recursively over their relatively expressions, with the recursive cases being identical to that used in symbolic model checking of other models in PRISM @DaveThesis. The elegant trick that permits us to use primed variables in the updates is that we allow for base cases where the variable is primed, and just return a BDD $f$ where $f(s, s')$ is the value of the primed variable in state $s'$. We can then set $U E_(i,j, k) = Apply(=, L_(i, j, k), R_(i, j, k))$.
+To do so, we construct ADDs $L_(i, j, k): S times S' -> ZZ$ and $R_(i, j, k): S times S' -> ZZ$ that represent the left-hand side and right-hand side of each update element respectively. These are constructed recursively over their relatively expressions, with the recursive cases being identical to that used in symbolic model checking of other models in PRISM @DaveThesis. The elegant trick that permits us to use primed variables in the updates is that we allow for base cases where the variable is primed, and just return a BDD $f$ where $f(s, s')$ is the value of the primed variable in state $s'$. We can then set $Xi_(i,j, k) = Apply(=, L_(i, j, k), R_(i, j, k))$.
 
 From this, we can also see that it would be easy to further generalize the grammar of the CSG modelling language later on to allow for more complex expressions in the updates, such as $L < R$ where both $L$ and $R$ can range over both primed and non-primed variables.
 
@@ -771,27 +777,29 @@ These are joined together to form an ADD representing the entire update.
 
 $ Mu_(i, j) = Xi_(i, j, 1) and ... and Xi_(i, j, q) $
 
-We also potentially need to modify $mu_(i,j)$ from what is seen in the CSG model's description to include constant update elements of the form $v' = v$ for all variables $v$ that are owned by the module but not changed by the command. Otherwise there will be additional degrees of freedom that allow unintended transitions in the overall transition ADD. We can handle these unchanged variables while only considering each command separately since in each module, only 1 command will be the active command for any state and action tuple, and furthermore, variables can only be modified by the module that owns them.
+We also potentially need to modify $mu_(i,j)$ from what is seen in the CSG model's description to include constant update elements of the form $v' = v$ for all variables $v$ that are owned by the module but not changed by the command. Otherwise there will be additional degrees of freedom that allow unintended transitions in the overall transition ADD. We can handle these unchanged variables while only considering each command separately, since in each module only 1 command will be the active command for any state and action tuple, and furthermore, variables can only be modified by the module that owns them.
 
 We then construct a BDD $Alpha$ to encode the action list, such that
-$ Alpha_i (a_1, ..., a_n) = cases(1 "if" a_j = alpha_j forall j " " in [1..n], 0 " otherwise") $
+$ Alpha_i (a_1, ..., a_n) = cases(1 "if" a_alpha_j = alpha_j forall j " " in [1..n], 0 " otherwise") $
 
-We do so by creating BDDs $Alpha_(i,j) : Act_j -> BB$ that represent whether action $alpha_j$ is selected for player $j$. In our implementation actions of player $j$ are binary encoded by $Act_j$, thus we order all the actions of each player and $Alpha_(i, j)$ is constructed based on the binary representation of $alpha_j$'s index.
+where $a_alpha_j$ is the action selected by its player $p_(alpha_j)$.
 
-We then set $Alpha_i = and.big_(j in [1..n]) a_j$. This means that action variables for players with none of their actions mentioned in the action list don't affect the validity of the command, which is the intended semantics.
+We do so by creating BDDs $Alpha_(i,j) : Act_j -> BB$ that represent whether action $alpha_j$ is selected by $p_(alpha_j)$. In our implementation actions of player $p$ are binary encoded by $Act_p$, thus we order all the actions of each player and $Alpha_(i, j)$ is constructed based on the binary representation of $alpha_j$'s index amongst the actions of $p_(alpha_j)$.
+
+We then set $Alpha_i = and.big_(j in [1..n]) a_j$. The action variables for players with none of their actions mentioned in the action list don't affect the validity of the command, which is the intended semantics.
 
 We construct BDD $Gamma_i$ to encode the guard, such that $Gamma_i (s_old) = 1$ iff $gamma_i (s_old)$ holds. This is done by recursing over the structure of the guard, and is the same as what is done in symbolic model checking of MDPs and TSGs.
 
 We combine these together for the whole command as
 $ Kappa_i = (Alpha_i and Gamma_i) times (lambda_(i, 1) times Mu_(i,1) + ... + lambda_(i,m) times Mu_(i,m)) $
 
-where $lambda(i, m) times Mu_(i,m)$ refers to $Apply(times, Constant(lambda_(i, m), Mu_(i, m)))$.
+where $lambda_(i, j) times Mu_(i,j)$ refers to $Apply(times, Constant(lambda_(i, j), Mu_(i, j)))$.
 
-To translate whole modules, we combine the effects of ADDs within the same module on the module's state by adding them together, $Theta^M = Kappa^M_1 + ... + Kappa^M_1$. This is valid as all $Alpha_i and Gamma_i$ are disjoint and so only 1 command can be active for any state and action tuple.
+To translate whole modules, we combine the effects of ADDs within the same module on the module's state by adding them together, $Theta^M = Kappa^M_1 + ... + Kappa^M_c$. This is valid as all $Alpha_i and Gamma_i$ are disjoint and so only 1 command can be active for any state and action tuple.
 
 For non-player modules $M$, we need to additionally create an ADD representing the identity transition for the case where no command is active, this will be
 $
-  Kappa^M_id = not ((Alpha^M_1 and Gamma^M_1) or ... or (Alpha^M_k and Gamma^M_k)) times Mu^M_id = not Zeta_"active"^M times Mu^M_id
+  Kappa^M_id = not ((Alpha^M_1 and Gamma^M_1) or ... or (Alpha^M_c and Gamma^M_c)) times Mu^M_id = not Zeta_"active"^M times Mu^M_id
 $
 where $Mu^M_id$ is the identity relation over the state variables of module $M$ and $Zeta_"active"^M$ is the BDD representing whether any command in module $M$ is active with respect to the current state and action tuple.
 
@@ -871,7 +879,7 @@ $
 
 == Reachability <reachability>
 
-Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. This reduces the size of the ADDs manipulated, increasing efficiency. For PRISM, we are concerned with 1 initial state, given by the `init` values for the variables.
+Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. This reduces the size of the ADDs manipulated, increasing efficiency. For CSGs in PRISM, we are concerned with one initial state, given by the `init` values for the variables.
 
 The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
 $ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
@@ -881,17 +889,17 @@ Similarly to @construct_rewards, we use $T > 0$ to get a non-probabilistic trans
 We then use the standard iteration to do reachability in non-probabilistic symbolic model checking:
 $
   U_reachable^0 = & S_"initial" \
-  U_reachable^k = & U_reachable^(k-1) or ("ReplaceVars"(Abstract(max, U_"reachable"^(k-1) times T_det, S), S', S)
+  U_reachable^k = & U_reachable^(k-1) or "ReplaceVars"(Abstract(max, U_"reachable"^(k-1) times T_det, S), S', S)
 $
 
-We can then restrict $T$ to only containing transitions from reachable states via:
+We can then restrict $T$ to only contain transitions from reachable states via:
 $ T_"restricted" = & T times U_reachable $
 
-And this $T_"restricted"$ can then be used for model checking.
+and this $T_"restricted"$ can then be used for model checking.
 
 We thus assign $T := T_"restricted"$.
 
-We can also filter the reward ADDs similarly by restricting them to only reachable states.
+We can also filter the reward ADDs similarly by restricting them to only reachable states:
 $
   R'_state & = R_state times U_reachable \
   R'_trans & = R_trans times U_reachable times "ReplaceVars"(U_reachable, S, S')
@@ -907,9 +915,9 @@ We adapt the model checking algorithms in @modelCheckingCSGs to work symbolicall
 
 We will represent the solution to a property check $V_(G, C)(phi) : S -> BB$ from @modelCheckingCSGs as an BDD of the same form $V_(G, C)(phi): S -> BB$.
 
-To compute $V(phi)$, we recursively build up the solution recursively over the structure of $phi$.
+To compute $V(phi)$, we build up the solution recursively over the structure of $phi$.
 
-We let $V_uni: S -> {0, 1}$ be the BDD that represents the set of all relevant reachable states from the initial states, computed in @reachability.
+We let $V_uni: S -> {0, 1}$ be the BDD that represents the set of all reachable states from the initial states, computed in @reachability.
 
 The simple cases are:
 $
@@ -946,7 +954,7 @@ We can then define the operation
 
 $
   Val: & (S -> Act_C -> Act_(N\\C) -> RR) \
-       & times (S times Act_C times Act_(N\\C) times S' -> {0, 1}) \
+       & times (S times Act_C times Act_(N\\C) times S' -> [0, 1]) \
        & times ADDVars times ADDVars -> (S -> RR)
 $
 
@@ -1104,7 +1112,7 @@ $
           Z_n = & MVMult(T_?, Rename(S |-> S', V_(n-1)), S')
 $
 
-We test for convergence
+We test for convergence via
 
 $ supnorm(V_n, V_(n-1)) < epsilon $
 where
@@ -1180,7 +1188,7 @@ $
   "where" Z_n = & Abstract(max, R_(trans?), S') + MVMult(T_?, Rename(S |-> S', V_(n-1)), S')
 $
 
-And we use the same convergence criteria like before, concluding returning $V(cl C cr R_(max=?) [F phi]) = V_N$ upon convergence.
+And we use the same convergence criteria like before, returning $V(cl C cr R_(max=?) [F phi]) = V_N$ upon convergence.
 
 = Symbolic Minimax via Symbolic Discounted Regret Matching <symbolicRegretMatching>
 
