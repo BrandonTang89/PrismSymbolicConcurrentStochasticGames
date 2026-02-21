@@ -147,6 +147,18 @@ We implement these techniques in the PRISM-games tool and evaluate them on a ran
 
 #pagebreak()
 
+// Declaration
+= Declaration
+In creating this work, I have used AI tools for the following tasks:
+
+*Coding*: I used GithubCopilot while writing Python scripts for testing for correctness of my implementation and to do benchmarks. 
+
+*Plotting and formatting*: I used GithubCopilot while writing Python scripts to format the results of my benchmarks into table form for @experimentalEvaluation.
+
+*Spelling and grammar*: I used ChatGPT to help address issuees with grammar or clarity within parts of the thesis which felt verbose or awkward.
+
+#pagebreak()
+
 // Content Page
 #show outline.entry: it => link(
   it.element.location(),
@@ -191,6 +203,8 @@ We implement these techniques in the PRISM-games tool and evaluate them on a ran
     it.body
   }
 }
+
+
 
 // Start of Report
 = Introduction
