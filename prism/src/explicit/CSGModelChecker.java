@@ -2038,36 +2038,52 @@ public class CSGModelChecker extends ProbModelChecker
 			boolean min) throws PrismException
 	{
 		if (genStrat) {
+			// note that the min variable is only used for strategy generation, not for value computation
 			throw new PrismException("Strategy generation not supported for regret minimisation");
 		}
 
-		if (min) {
-			int nrows = mgame.size(); // Number of rows
-			int ncols = mgame.get(0).size(); // Number of columns
-			SimpleMatrix mgame_max = new SimpleMatrix(ncols, nrows);
+		int nrows = mgame.size(); // Number of rows
+		int ncols = mgame.get(0).size(); // Number of columns
+
+		// Handle special cases (same as val_lp)
+		if (allEqual) {
+			return minEntry;
+		} else if (nrows == 1) {
+			double res = Double.POSITIVE_INFINITY;
 			for (int col = 0; col < ncols; col++) {
-				for (int row = 0; row < nrows; row++) {
-					if (mgame.get(row).get(col) == 0) {
-						mgame_max.set(row, col, 1e-10);
-					} else {
-						mgame_max.set(row, col, (double) mgame.get(row).get(col));
-					}
+				if (res > mgame.get(0).get(col)) {
+					res = mgame.get(0).get(col);
 				}
 			}
-			return val_regret(mgame_max);
-		} else {
-			SimpleMatrix mgame_max = new SimpleMatrix(mgame.size(), mgame.get(0).size());
-			for (int row = 0; row < mgame.size(); row++) {
-				for (int col = 0; col < mgame.get(0).size(); col++) {
-					if (mgame.get(row).get(col) == 0) { // for consistency with symbolic regret matching
-						mgame_max.set(row, col, 1e-10);
-					} else {
-						mgame_max.set(row, col, (double) mgame.get(row).get(col));
-					}
+			return res;
+		} else if (ncols == 1) {
+			double res = Double.NEGATIVE_INFINITY;
+			for (int row = 0; row < nrows; row++) {
+				if (res < mgame.get(row).get(0)) {
+					res = mgame.get(row).get(0);
 				}
 			}
-			return val_regret(mgame_max);
+			return res;
 		}
+
+		// Handle infinity cases
+		int infty = valInfinity(mgame);
+		if (infty != -1) {
+			return Double.POSITIVE_INFINITY;
+		}
+
+		// Recalculate dimensions after valInfinity may have removed columns
+		nrows = mgame.size();
+		ncols = mgame.get(0).size();
+
+		SimpleMatrix mgame_max = new SimpleMatrix(nrows, ncols);
+		for (int row = 0; row < nrows; row++) {
+			for (int col = 0; col < ncols; col++) {
+				mgame_max.set(row, col, mgame.get(row).get(col));
+				// row player always max, col always min
+			}
+		}
+		return val_regret(mgame_max);
 	}
 
 	public double val_regret(SimpleMatrix mgame)
@@ -2078,6 +2094,8 @@ public class CSGModelChecker extends ProbModelChecker
 		double alpha = 1.5; // same parameters as symbolic regret matching
 		double beta = 0.0;
 		double gamma = 2.0;
+
+
 
 		SimpleMatrix maxi_strat = SimpleMatrix.ones(nrows, 1).scale(1.0 / nrows);
 		SimpleMatrix mini_strat = SimpleMatrix.ones(ncols, 1).scale(1.0 / ncols);
@@ -2189,8 +2207,13 @@ public class CSGModelChecker extends ProbModelChecker
 			}
 		}
 
+		// Always normalize from the latest averages before computing final value
+		maxi_avg_strat = maxi_avg.scale(1.0 / maxi_avg.elementSum());
+		mini_avg_strat = mini_avg.scale(1.0 / mini_avg.elementSum());
+
+		double result = maxi_avg_strat.transpose().mult(mgame).mult(mini_avg_strat).get(0);
 		// mainLog.println("");
-		return maxi_avg_strat.transpose().mult(mgame).mult(mini_avg_strat).get(0);
+		return result;
 	}
 
 	/**
