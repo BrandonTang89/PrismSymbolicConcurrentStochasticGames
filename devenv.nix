@@ -22,6 +22,7 @@
       venv.enable = true;
       venv.requirements = ''
         networkx
+        networkx-stubs
         pygraphviz
       '';
     };

@@ -35,7 +35,7 @@ def result_pattern(count: int) -> str:
 test_folder = "csgTests"
 example_folder = "prism-examples/csgs"
 prism = "prism/bin/prism"
-mode = "-mtbdd"
+mode = "-mtbdd --regret"
 tests = {
     "InstanteousRewardPropertyChecks": [
         Test(
@@ -71,6 +71,7 @@ tests = {
                     matching_groups=[4.554330916955639, 5.0576551101248395],
                 )
             ],
+            level = 3,
         ),
         Test(
             name="IDS Simple Reach Reward Infinity",
