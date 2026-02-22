@@ -4,16 +4,14 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+import os
 
 import networkx as nx
 from networkx.algorithms import isomorphism
 
-from csgTests.tests_def import (
-    FileComparisonCheck,
-    RegexCheck,
-    Test,
-    tests,
-)
+from csgTests.test_classes import Test, RegexCheck, FileComparisonCheck
+import csgTests.tests_def
+import csgTests.tests_regret_def
 
 # also requires pygraphviz for DOT file reading
 
@@ -294,6 +292,11 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Show full warning messages (default: only show count)",
     )
+    parser.add_argument(
+        "--regret",
+        action="store_true",
+        help="Run the regret tests instead of the default ones",
+    )
     return parser.parse_args()
 
 
@@ -317,6 +320,7 @@ def filter_tests_by_level(tests_in_group: list[Test], max_level: int) -> list[Te
 def collect_tests(
     selected_groups: list[str],
     max_level: int,
+    tests_dict: dict[str, list[Test]],
 ) -> list[tuple[str, Test]]:
     collected: list[tuple[str, Test]] = []
     groups_to_run: list[str]
@@ -324,10 +328,10 @@ def collect_tests(
     if selected_groups:
         groups_to_run = selected_groups
     else:
-        groups_to_run = list(tests.keys())
+        groups_to_run = list(tests_dict.keys())
 
     for group_name in groups_to_run:
-        group_tests = tests.get(group_name)
+        group_tests = tests_dict.get(group_name)
         if group_tests is None:
             print(f"⚠️  WARNING: Unknown test group '{group_name}', skipping")
             continue
@@ -352,8 +356,13 @@ def main():
         )
         input("Press Enter to continue...")
 
+    if args.regret:
+        tests_dict = csgTests.tests_regret_def.tests
+    else:
+        tests_dict = csgTests.tests_def.tests
+
     selected_groups = flatten_groups(args.groups)
-    tests_to_run = collect_tests(selected_groups, args.level)
+    tests_to_run = collect_tests(selected_groups, args.level, tests_dict)
 
     if not tests_to_run:
         print("No tests to run. Check group names or level filter.")

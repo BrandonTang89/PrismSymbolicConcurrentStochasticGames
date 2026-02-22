@@ -1312,7 +1312,7 @@ We can then accumulate the finished results in an ADD $ "Result"^((t)) : S -> RR
 
 Note that `Finished` will contain irrelevant states, but this does not affect $Val(Z)^((t))$ since $"Result"^((t))$ will be $0$ for these states anyway.
 
-9. To return the final minimax values, we simply return $Val(Z)^((T))$
+9. To return the final minimax values, we simply return $Val(Z)^((T))$.
 
 == Dealing with Coalitions
 To deal with 2 (non-empty) coalitions of players $C$ and $N \\ C$, we observe that the algorithm described doesn't actually concern itself with how the individual actions of each player are encoded as ADD variables, but only that there are 2 sets of disjoint actions, one for the maximizing player and one for the minimizing player.
