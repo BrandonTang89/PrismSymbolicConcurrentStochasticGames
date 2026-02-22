@@ -12,6 +12,7 @@
         "bimatrix",
         "bitsets",
         "bottlenecked",
+        "Checkingof",
         "CMYK",
         "cofactors",
         "CSGs",
@@ -23,7 +24,9 @@
         "endrewards",
         "Howson",
         "kmax",
+        "KNPS",
         "Lemke",
+        "memout",
         "MTBDD",
         "Mult",
         "PATL",
@@ -32,6 +35,7 @@
         "Rmax",
         "Rmin",
         "rowspan",
-        "supnorm"
+        "supnorm",
+        "Tavail"
     ]
 }

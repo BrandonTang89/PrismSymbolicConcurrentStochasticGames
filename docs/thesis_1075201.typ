@@ -155,7 +155,7 @@ In creating this work, I have used AI tools for the following tasks:
 
 *Plotting and formatting*: I used GithubCopilot while writing Python scripts to format the results of my benchmarks into table form for @experimentalEvaluation.
 
-*Spelling and grammar*: I used ChatGPT to help address issuees with grammar or clarity within parts of the thesis which felt verbose or awkward.
+*Spelling and grammar*: I used ChatGPT to help address issues with grammar or clarity within parts of the thesis which felt verbose or awkward.
 
 #pagebreak()
 
@@ -207,11 +207,11 @@ In creating this work, I have used AI tools for the following tasks:
 
 // Start of Report
 = Introduction
-Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @stochasticGames (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
+Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analyzing systems that exhibit stochastic behavior. Concurrent stochastic games @stochasticGames (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
 
-Verification of CSGs enables one to rigorously establish that a system satisfies quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with probability at least 0.99, regardless of the actions of other processes. Probabilistic model checkers can not only verify such properties but may also synthesise strategies that guarantee them.
+Verification of CSGs enables one to rigorously establish that a system satisfies quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with probability at least 0.99, regardless of the actions of other processes. Probabilistic model checkers can not only verify such properties but may also synthesize strategies that guarantee them.
 
-Substantial theoretical work has been carried out on probabilistic model checking for CSGs, including both zero-sum @strategyImprovementForCSGs @quantitativeSolutionOmegaRegularGames and general-sum properties @equilibriaBasedPMCForCSGs @correlatedEquilibriaAndFairnessInCSGs. Tool support has also been available for several years through PRISM-games @prismGames. However, scalability remains a major challenge. Existing implementations rely primarily on explicit-state techniques, representing sets of states using bitmaps and matrices and vectors as (possibly sparse) arrays, which limits the size of systems that can be analysed.
+Substantial theoretical work has been carried out on probabilistic model checking for CSGs, including both zero-sum @strategyImprovementForCSGs @quantitativeSolutionOmegaRegularGames and general-sum properties @equilibriaBasedPMCForCSGs @correlatedEquilibriaAndFairnessInCSGs. Tool support has also been available for several years through PRISM-games @prismGames. However, scalability remains a major challenge. Existing implementations rely primarily on explicit-state techniques, representing sets of states using bitmaps and matrices and vectors as (possibly sparse) arrays, which limits the size of systems that can be analyzed.
 
 Symbolic model checking has achieved considerable success in formal verification, both for non-probabilistic models @originalSymbolicModelChecking and for probabilistic models such as Markov decision processes (MDPs) @DaveThesis and turn-based stochastic games (TSGs) @symbolicVerificationTurnBasedStochasticGames. These approaches represent sets of states and transition relations compactly using decision diagrams, such as Binary Decision Diagrams (BDDs) @bddSurvey and Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams.
 
@@ -220,7 +220,7 @@ Although existing symbolic techniques are not directly applicable to CSG model c
 == Challenges
 The problem can be decomposed into two largely independent components: the symbolic construction of CSGs and the symbolic model checking of CSG properties.
 
-While much of the existing theory and algorithms used in PRISM-games for other probabilistic models could, in principle, be reused, the modelling language for CSGs differs substantially from that of MDPs and TSGs. In particular, action labels define concurrent player actions rather than module synchronisation, and transitions may reference primed variables to enable coordinated updates across modules. These features necessitate the development of new algorithms for symbolic construction.
+While much of the existing theory and algorithms used in PRISM-games for other probabilistic models could, in principle, be reused, the modelling language for CSGs differs substantially from that of MDPs and TSGs. In particular, action labels define concurrent player actions rather than module synchronization, and transitions may reference primed variables to enable coordinated updates across modules. These features necessitate the development of new algorithms for symbolic construction.
 
 Standard CSG model checking algorithms rely on value iteration combined with the construction and solution of a matrix game at each state. In explicit implementations, these matrix games are typically solved using linear programming. However, classical linear programming methods such as the Simplex algorithm, along with subroutines such as LU decomposition and Gaussian elimination, are known to not work well with ADDs @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses. This motivates the development of new symbolic minimax algorithms, or alternatively hybrid approaches that combine symbolic model construction with explicit linear programming.
 
@@ -307,7 +307,7 @@ regardless of the actions of the other players ($N \\ C$) in the game.
 A state satisfies a formula $cl C cr mono(R)^r_(~x)[rho]$ if the players in $C$ can ensure that the expected value of the reward formula $rho$ for reward structure $r$ is $~x$, whatever the other players do.
 
 ==== Path and Reward Formulae
-We formalise the satisfaction of path and reward formulae via the coalition game $G^C$ with respect to a fixed coalition $C$.
+We formalize the satisfaction of path and reward formulae via the coalition game $G^C$ with respect to a fixed coalition $C$.
 $ G^C = ({C, N\\C}, S, overline(S), (A_C, A_(N\\C)), Delta^C, delta, AP) $
 where:
 - $A_D = product_(p in D) (A_i union {bot})$ for $D in {C, N\\C}$
@@ -385,7 +385,6 @@ This can be done with a solve of a single matrix game:
 $ V(cl C cr P_(max=?)[X phi])(s) = val(Z) $
 
 with $Z_(i, j) = sum_(s' in Sat(phi)) delta^C (s, (a_i, b_j) (s'))$ where $a_i$ and $b_j$ range over all possible actions for coalition $C$ and $N\\C$ in state $s$ respectively.
-
 
 *Bounded Until*
 
@@ -478,13 +477,11 @@ Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal 
 
 BDDs were popularized by the success of symbolic model checking, where they can be used to compactly represent sets and 0-1 matrices. Many common operations such as set union/intersection and predecessor computations can be performed efficiently using BDDs without having to explicitly enumerate the states of the system. As we are dealing with probabilistic systems, we use ADDs instead of BDDs, with the terminals having values from $RR$, represent functions of the form $f: {0, 1}^n -> RR$.
 
-
-
 Many standard operations on BDDs have been generalized to ADDs. We summarize the main operations that we will be using below:
 
-$Apply(op, B_1, B_2)$ returns a ADD that represents the function $f(s) = B_1(s) op B_2(s)$. Here, $op$ is a binary operator over the terminal values of the ADDs. Note that $x op y$ doesn't have the be in the same domain as $x$ or $y$. This is particularly used where $op in {<, <=, =, !=, >=, >}$. We often write $Apply(op, B_1, B_2)$ with infix notation: $B_1 op B_2$.
+$Apply(op, B_1, B_2)$ returns a ADD representing the function $f(s) = B_1(s) op B_2(s)$. Here, $op$ is a binary operator over the terminal values of the ADDs. Note that $x op y$ doesn't have the be in the same domain as $x$ or $y$. This is particularly used where $op in {<, <=, =, !=, >=, >}$. We often write $Apply(op, B_1, B_2)$ with infix notation: $B_1 op B_2$.
 
-$Abstract(op, B, overline(x))$ returns a ADD that represent the function $f(s) = bigOP_overline(x) B(s)$. E.g. if $op$ is $max$, then $f(s) = max_(overline(x)) B(s)$. Here, $overline(x) subset.eq vars(B)$ and $op$ is a commutative and associative binary operator over the terminal values of the ADD.
+$Abstract(op, B, overline(x))$ returns a ADD that represents the function $f(s) = bigOP_overline(x) B(s)$. E.g. if $op$ is $max$, then $f(s) = max_(overline(x)) B(s)$. Here, $overline(x) subset.eq vars(B)$ and $op$ is a commutative and associative binary operator over the terminal values of the ADD.
 
 $Rename(overline(x) |-> overline(y), B)$ replaces variables in $overline(x)$ with the corresponding variables in $overline(y)$ in ADD $B$ and returns the resulting ADD. Here, $overline(x)$ and $overline(y)$ are of the same length.
 
@@ -494,12 +491,10 @@ $IfThenElse(B_"cond", B_"true", B_"false")$ takes a BDD $B_"cond"$ and 2 ADDs $B
 
 We also define the following operator for convenience: $MVMult(T, B, overline(x)) = Abstract(+, T times B, overline(x))$. Here, $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$, $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$. $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$.
 
-// - Note that $cal(D)$ doesn't have to be the algebraic set that the ADDs are defined over. Crucially $cal(D)$ can be a set of ADDs/functions, e.g. $cal(D) = S -> RR$ will be used later on.
-
 == PRISM-Games
-PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, and thus the target of our symbolic construction procedure.
+PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, with our implementations extending it with symbolic CSG verification.
 
-It currently implements an explicit CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking. As we realise that there can be some savings from caching previously solved matrix games, we will also implement a version of the explicit model checker that uses caching to provide a more competitive point of comparison for benchmarking in @experimentalEvaluation.
+It currently implements an explicit CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking. As we realize that there can be some savings from caching previously solved matrix games, we will also implement a version of the explicit model checker that uses caching to provide a more competitive point of comparison for benchmarking in @experimentalEvaluation.
 
 Since there is existing code to lex and parse PRISM-games CSG models, when constructing a symbolic model, we can directly take as input the abstract syntax tree of the model.
 
@@ -1235,7 +1230,7 @@ $ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not 
 
 $Abstract(+, T, S')$ is BDD of type $S -> Act_a times Act_b -> {0, 1}$ that represents whether the action tuple $(a_A, a_B)$ is valid to be played at state $s$. For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a valid action tuple, then we need $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max. We use $> 0.5$ to avoid floating point errors, ensuring the terminals are exactly 0 and 1.
 
-We do the uniform initialization of current and zero initialization of cummulative regrets and average strategies as follows:
+We do the uniform initialization of current and zero initialization of cumulative regrets and average strategies as follows:
 $
   X_p^((0)): Act_p -> S -> [0, 1] = & Avail_p div Abstract(+, Avail_p, Act_p) \
       R_p^((0)): Act_p -> S -> RR = & Constant(0) \
@@ -1333,14 +1328,10 @@ $ T: product_(i=1)^N Act_i times S times S' -> [0, 1] = Act_C times Act_(N \\ C)
 
 Thus, all the above regarding 2 player games, can be generalized to 2 coalition games with no modification.
 
-However, the case of an total coalition is not handled correctly by this method but such coalitions reduce the mini-max problem to a simple max or min problem which can be solved directly. We still need to take note to only consider available actions and return zero for irrelevant states.
+However, the case of an total or empty coalition is not handled correctly by this method but such coalitions reduce the mini-max problem to a simple max or min problem which can be solved directly. We still need to take note to only consider available actions and return zero for irrelevant states.
 
-This is implemented in @valTrivialAlgorithm.
 
-// $
-//        Val(Z, T, Act_C, emptyset) & = Abstract(max, Z - m times (1 - Avail_C), Act_C) \
-//   Val(Z, T, emptyset, Act_(N\\C)) & = Abstract(min, Z + m times (1 - Avail_(N\\C)), Act_(N\\C))
-// $
+
 #algorithm-figure(
   "Total/Empty Coalition Val",
   line-numbers: false,
@@ -1353,11 +1344,11 @@ This is implemented in @valTrivialAlgorithm.
           `            `maxiVars: List[ADDVar], miniVars: List[ADDVar])
           + m $<-$ max(abs(Z.maxTerminal), abs(Z.minTerminal))
           + *if* miniVars.isEmpty() *then*
-            + availMax $<-$ Abstract(max, Abstract(+, T, S'), maxiVars) > $0.5$
+            + availMax $<-$ Abstract(+, T, S') > $0.5$
             + relevantStates $<-$ ThereExists(maxiVars, availMax)
             + *return* Abstract(max, Z $-$ m $times$ ($1 -$ availMax)) $times$ relevantStates
           + *else if* maxiVars.isEmpty() *then*
-            + availMin $<-$ Abstract(max, Abstract(+, T, S'), miniVars) > $0.5$
+            + availMin $<-$ Abstract(+, T, S') > $0.5$
             + relevantStates $<-$ ThereExists(miniVars, availMin)
             + *return* Abstract(min, Z $+$ m $times$ ($1 -$ availMin)) $times$ relevantStates
           + *else*
@@ -1369,7 +1360,7 @@ This is implemented in @valTrivialAlgorithm.
   },
 ) <valTrivialAlgorithm>
 
-
+This is implemented in @valTrivialAlgorithm: `availMax` and `availMin` are the BDDs that indicate which actions are available to the maximizing/minimizing total coalitions, and we use this to ensure that invalid transitions do not affect the result. We ensure to restrict the output to the set of relevant states after to avoid returning non-zero values for irrelevant states.
 
 // == Strategy Synthesis
 // In addition to getting the value of the game, we may also want to get the strategy for each player. Since this has already been calculated during the algorithm, we can just return the final strategies $x_A^((T))$ and $x_B^((T))$.
@@ -1379,7 +1370,7 @@ This is implemented in @valTrivialAlgorithm.
 
 In this section, we describe an efficient hybrid implementation of $Val(Z, T, Act_C, Act_(N\\C))$ that can be used by the model checking algorithms in @symbolicModelCheckingCSGs.
 
-This algorithm relies on the fact that the ADD variables for actions are ordered after that of the next state and current variables. The core idea is that sub-ADDs with a root variable that is an action variable, represent single matrix games. The relevant sub-ADD roots to solve are the cofactors of nodes with current/next state variables (the coloured nodes in @hybridValImg). For each such sub-ADD, we enumerate through the sub-ADD to extract the matrix game explicitly, which is then solved via linear programming. We construct the ADD output by substituting the subtree with a constant representing the value of the matrix game (the square coloured nodes in @hybridValImg).
+This algorithm relies on the fact that the ADD variables for actions are ordered after that of the next state and current variables. The core idea is that sub-ADDs with a root variable that is an action variable, represent single matrix games. The relevant sub-ADD roots to solve are those of these which are also cofactors of nodes with current/next state variables (the coloured nodes in @hybridValImg). For each such sub-ADD, we enumerate through the sub-ADD to extract the matrix game explicitly, which is then solved via linear programming. We construct the ADD output by substituting the subtree with a constant representing the value of the matrix game (the square coloured nodes in @hybridValImg).
 
 #figure(
   caption: "Illustration of relevant sub-ADDs and substitution",
@@ -1409,7 +1400,7 @@ The first step is finding the roots of the relevant matrix sub-ADDs. We do so wi
       #pseudocode-list[
         + *procedure* FindMatrixGames(\
           `            `u: ADDNode, roots: Set[ADDNode], \
-          `            `visited: Set[ADDNode], actV: Set[Var])
+          `            `visited: Set[ADDNode], actV: Set[ADDVar])
           + *if* u is terminal *or* u $in$ visited *then*
             + *return*
           + *end if*
@@ -1444,6 +1435,8 @@ For each identified matrix game root node, we use @buildMatrixGameAlgorithm to b
             + allMaxActions.add($p$.restrictTo(maxiVars))
             + allMinActions.add($p$.restrictTo(miniVars))
           + *end for*
+          + allMaxActions $<-$ allMaxActions.sorted().unique() \
+          + allMinActions $<-$ allMinActions.sorted().unique() \
           + matrixGame $<-$ Matrix.OfSize(\
             `            `allMaxActions.size(), allMinActions.size())
 
@@ -1509,8 +1502,8 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
             + *return* valTrivial(Z, T, maxiVars, miniVars)
           + *end if*
 
-          + T_avail $<-$ Abstract("sum", T, S') > 0
-          + Z $<-$ IfThenElse(T_avail and (Z = zero), $10^(-10)$, Z)
+          + Tavail $<-$ Abstract("sum", T, S') > 0
+          + Z $<-$ IfThenElse(Tavail & (Z = zero), $10^(-10)$, Z)
           + roots $<-$ Set[]
           + visited $<-$ Set[]
           + FindMatrixGames(Z, roots, visited, maxiVars $union$ miniVars)
@@ -1592,7 +1585,7 @@ Each experiment is reported as the average of three runs using the default PRISM
     [`einit, emax, f, kmax`],
     [A repeated public good game which is a well studied model in economics @prismGames.],
 
-    [User \ Centric], [UserCent], [`K, td`], [A model of users coorperating in a network @KNPS18.],
+    [User \ Centric], [UserCent], [`K, td`], [A model of users cooperating in a network @KNPS18.],
   )
 ] <caseStudiesTable>
 
@@ -1658,7 +1651,7 @@ For larger instances, either implementation may run out of memory (denoted as me
   )
 ] <model_creation_results>
 
-@model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behavior is consistent with prior results for MDPs and turn-based stochastic games @symbolicVerificationTurnBasedStochasticGames.
+@model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behavior is consistent with prior results for MDPs and TSGs @symbolicVerificationTurnBasedStochasticGames.
 
 The primary reason for the improved speed is that symbolic construction builds the transition system in a compositional manner using ADD operations, avoiding explicit enumeration of the state space. In addition, symbolic reachability extends the set of reachable states simultaneously across all states, whereas the explicit approach must iterate over states individually. The memory efficiency can be explained by the more compact representation of the transition system and sets used during reachability.
 
@@ -1725,9 +1718,9 @@ We now compare the performance of different complete implementations of the mode
 ] <model_checking_time_stats>
 
 
-The model checking algorithms are run against smaller test cases than in @model_creation_results since the model checking process is more computationally intensive, and we want to be able to compare the different variants of the model checking algorithm.
+The model checking algorithms are run against smaller test cases than in @model_creation_results since the model checking process is more computationally intensive.
 
-In fact, from preliminary testing, we determined that the regret matching variants perform much slower than the linear programming approaches, thus we use 2 separate sets of benchmarks of different scales for the linear programming and regret matching approaches.
+From preliminary testing, we determined that the regret matching variants perform much slower than the linear programming approaches, thus we use 2 separate sets of benchmarks of different scales for the linear programming and regret matching approaches.
 
 For each case study and property, we try to select parameters such that the largest time for all models being compared is at least 10 seconds. The exception is Jamming properties, where past 23 slots, the linear programming solver fails to solve the matrix games with a numerical error.
 
@@ -1874,9 +1867,9 @@ We first consider the linear programming variants.
 
 From @model_checking_total_time_and_memory, in almost all benchmarks, the symbolic algorithm performs with better memory usage. Furthermore, in all of the ones that involve calculating a maximum/minimum probability the symbolic algorithm performs better in terms of time as well. The better memory usage can be attributed to the more compact representation of sets and state vectors used symbolically rather than explicitly. The fact that the symbolic algorithm is favored more for probabilistic properties is likely due to the reduced number of distinct terminals when all the terminals are probabilities, which allows the ADDs to be more compact and efficient, as compared to reward properties where the terminals can take any real values.
 
-To better understand the source of the timing improvements, we can look at the the timing breakdowns in @model_checking_constr_and_check. As expected from @model_creation_results, the symbolic version is generally only slower when the model checking part of the algorithm is the bottleneck. From @model_checking_qual_and_quant, the qualitative part run much faster in the symbolic algorithm than the explicit algorithm. This accurately reflects the success of symbolic model checking in non-probabilistic settings, where the qualitative algorithms the main focus.
+To better understand the source of the timing improvements, we can look at the the timing breakdowns in @model_checking_constr_and_check. As expected from @model_creation_results, the symbolic version is generally only slower when the model checking part of the algorithm is the bottleneck. From @model_checking_qual_and_quant, the qualitative part runs much faster in the symbolic algorithm than the explicit algorithm. This accurately reflects the success of symbolic model checking in non-probabilistic settings, where qualitative algorithms are the main focus.
 
-Thus, the symbolic algorithm is typically limited by its performance in the quantitative section of the symbolic model checking algorithm. In @profiling, we gather deeper insights on this. However, there are some cases where the quantitative version of the symbolic algorithm performs better than the explicit version despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive even for quantitative properties.
+Thus, the symbolic algorithm is typically limited by its performance in the quantitative section of the symbolic model checking algorithm. In @profiling, we gather deeper insights on this. However, there are some cases where the quantitative part of the symbolic algorithm performs better than the explicit version despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive even for quantitative properties.
 
 There are 2 sources of such time savings. One is from the symbolic computation of the elements of matrix $Z$ for each state, which is done using `MVMult` in the symbolic version and explicitly per state in the explicit versions. The second is from the fact that we do not need to recompute the minimax value for the same matrix game twice, since they will be represented by the same ADD subtree in the symbolic version. The comparison against the explicit version of caching shows that both of these factors contribute to the improved performance of the symbolic version as there are both cases where the symbolic version performs better than both explicit versions in the quantitative part but also cases where the symbolic version performs better than the explicit version without caching but worse than the explicit version with caching.
 
