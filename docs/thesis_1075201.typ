@@ -151,7 +151,7 @@ We implement these techniques in the PRISM-games tool and evaluate them on a ran
 = Declaration
 In creating this work, I have used AI tools for the following tasks:
 
-*Coding*: I used GithubCopilot while writing Python scripts for testing for correctness of my implementation and to do benchmarks. 
+*Coding*: I used GithubCopilot while writing Python scripts for testing for correctness of my implementation and to do benchmarks.
 
 *Plotting and formatting*: I used GithubCopilot while writing Python scripts to format the results of my benchmarks into table form for @experimentalEvaluation.
 
@@ -203,7 +203,6 @@ In creating this work, I have used AI tools for the following tasks:
     it.body
   }
 }
-
 
 
 // Start of Report
@@ -475,7 +474,7 @@ $
 
 == Algebraic Decision Diagrams
 
-Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams are a generalization of (reduced ordered) Binary Decision Diagrams (BDDs) @bddSurvey where terminal nodes can take values from any algebraic set rather than being restricted to {0, 1}. 
+Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams are a generalization of (reduced ordered) Binary Decision Diagrams (BDDs) @bddSurvey where terminal nodes can take values from any algebraic set rather than being restricted to {0, 1}.
 
 BDDs were popularized by the success of symbolic model checking, where they can be used to compactly represent sets and 0-1 matrices. Many common operations such as set union/intersection and predecessor computations can be performed efficiently using BDDs without having to explicitly enumerate the states of the system. As we are dealing with probabilistic systems, we use ADDs instead of BDDs, with the terminals having values from $RR$, represent functions of the form $f: {0, 1}^n -> RR$.
 
@@ -1206,7 +1205,7 @@ And we use the same convergence criteria like before, returning $V(cl C cr R_(ma
 
 = Symbolic Minimax via Symbolic Discounted Regret Matching <symbolicRegretMatching>
 
-In this section, we describe a fully symbolic implementation of $Val(Z, T, Act_C, Act_(N\\C))$ that can be used by the model checking algorithms in @symbolicModelCheckingCSGs.
+In this section, we describe a fully symbolic implementation of $Val(Z, T, Act_C, Act_(N\\C))$ that can be used by the symbolic model checking algorithms in @symbolicModelCheckingCSGs.
 
 Rather than adapting from linear programming, we focus on regret matching, which has control flow independent of the entries of the payoff matrix, allowing a natural symbolic adaptation.
 
@@ -1218,14 +1217,16 @@ $ Z : Act_A times Act_B -> S -> RR $
 
 Here, $Z(s) : Act_A times Act_B -> RR$ represents the payoff matrix for the 2-player zero-sum game at state $s$. Specifically, $Z(s)(a_A, a_B)$ gives the utility that player A receives when player A plays action $a_A$ and player B plays action $a_B$ at state $s$.
 
-Our aim is then to find a state-index ADD of minimax values:  $Val(Z, Act_A, Act_B): S -> RR$ where $Val(Z, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$.
+Our aim is then to find a state-indexed ADD of minimax values:  $Val(Z, Act_A, Act_B): S -> RR$ where
+- $Val(Z, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$ for each relevant state $s$. A relevant state is one which has a transition from it in $T$, i.e. $exists act_a exists act_b exists s'$ such that $T(s, act_a, act_b, s') > 0$.
+- $Val(Z, Act_A, Act_B)(s) = 0$ for irrelevant states. 
 
 We modify the above discounted regret matching algorithm from @regretMatchingPrelim to solve all games represented in $Z$ simultaneously using ADD operations. A crucial fact to handle carefully is that not all actions are available to all players at all states. We note that $Z(s)(a, b) = 0$ if $a$ or $b$ are not available to their respective players at state $s$.
 
-The goal is to generate (mixed) strategies for each player at each state:
+The goal is to generate (mixed) strategies for each player at each relevant state:
 $ X_A: Act_A -> S -> [0, 1]\ X_B: Act_B -> S -> [0, 1] $
 - We ensure that $X_p (a, s) = 0$ if action $a$ is not available in state $s$ for player $p$
-- We ensure that $sum_(a in Act_p) X_p (a, s) = 1$ for every $s in S$, so the strategy is always a valid probability distribution. This is always possible because the idle actions ensure no states are trap states.
+- We ensure that $sum_(a in Act_p) X_p (a, s) = 1$ for each relevant state
 
 *Initialization*:
 
@@ -1234,10 +1235,10 @@ $ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not 
 
 $Abstract(+, T, S')$ is BDD of type $S -> Act_a times Act_b -> {0, 1}$ that represents whether the action tuple $(a_A, a_B)$ is valid to be played at state $s$. For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a valid action tuple, then we need $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max. We use $> 0.5$ to avoid floating point errors, ensuring the terminals are exactly 0 and 1.
 
-We do the uniform initialization of current/accumulated strategies and zero initialization of regrets as follows:
+We do the uniform initialization of current and zero initialization of cummulative regrets and average strategies as follows:
 $
   X_p^((0)): Act_p -> S -> [0, 1] = & Avail_p div Abstract(+, Avail_p, Act_p) \
-      X_p^((0)): Act_p -> S -> RR = & Constant(0) \
+      R_p^((0)): Act_p -> S -> RR = & Constant(0) \
   sigma_p^((0)): Act_p -> S -> RR = & Constant(0) \
 $
 
@@ -1250,7 +1251,7 @@ $
   U^((t))_B: Act_B -> S -> RR = & - MVMult(Z, X_A^((t-1)), Act_A)
 $
 
-Where a player is not able to play an action, the utility for that action is 0. This ensures that the regret for that action is always 0 later on.
+Where a player is not able to play an action, the utility for that action is 0.
 
 2. We compute the payoff value for each player with the current strategies.
 
@@ -1265,7 +1266,7 @@ We then compute the instantaneous regret.
 
 $ I_p^((t)): Act_p -> S -> RR = U^((t))_p - C_p^((t)) $
 
-Which is also 0 for actions that are not available.
+Since the utility and payoff value are 0 for actions that are not available, the instantaneous regret is also 0, this is important to ensure that unavailable actions do not contribute to the cumulative regret and thus the strategy updates.
 
 4. We discount and accumulate the regret for each action for each player.
 
@@ -1294,17 +1295,22 @@ $ overline(X)_p^((t)): Act_p -> S -> [0, 1] = sigma_p^((t)) div Abstract(+, sigm
 8. We can check for convergence via:
 
 $
-  "UpperBound"^((t)): S -> RR = & Abstract(max, MVMult(Z, overline(X)_B^((t)), Act_B) - m times (1 - Avail_A), Act_A) \
-  "LowerBound"^((t)): S -> RR = & Abstract(min, MVMult(overline(X)_A^((t)), Z, Act_A) + m times (1 - Avail_B), Act_B)
+  "UpperBound"^((t)) & : S -> RR = \
+                     & Abstract(max, MVMult(Z, overline(X)_B^((t)), Act_B) - m times (1 - Avail_A), Act_A) \
+  "LowerBound"^((t)) & : S -> RR = \
+                     & Abstract(min, MVMult(overline(X)_A^((t)), Z, Act_A) + m times (1 - Avail_B), Act_B)
 $
 
 Where $m in RR^+$ is a sufficiently large positive constant to ensure that unavailable actions for player A do not affect maximization and unavailable actions for player B do not affect minimization. Generally $m = Abstract(max, "Abs"(Z), Act_A union Act_B union S)$ will work, but if we are only using $Z$ to represent probabilities, then $m = 1$ will always work since probabilities are always in $[0, 1]$.
 
-From here, we can compute the difference as $"UpperBound" - "LowerBound"$. We can then prune away states that have converged, which can be represented by the ADD $ "Finished"^((t)) : S -> {0, 1} = "UpperBound" - "LowerBound" < epsilon $
+From here, we can compute the difference as $"UpperBound" - "LowerBound"$. We can then prune away states that have converged, which can be represented by the ADD $ "Finished"^((t)) : S 
+-> {0, 1} = "UpperBound" - "LowerBound" < epsilon $
 
 We can then accumulate the finished results in an ADD $ "Result"^((t)) : S -> RR = & MVMult(overline(X)_A^((T)), MVMult(Z, overline(X)_B^((T)), Act_B), Act_A) \
    Val(Z)^((0)): S -> RR = & Constant(0) \
    Val(Z)^((t)): S -> RR = & Val(Z)^((t-1)) + "Result"^((t)) times "Finished"^((t)) \ $
+
+Note that `Finished` will contain irrelevant states, but this does not affect $Val(Z)^((t))$ since $"Result"^((t))$ will be $0$ for these states anyway.
 
 9. To return the final minimax values, we simply return $Val(Z)^((T))$
 
@@ -1327,17 +1333,47 @@ $ T: product_(i=1)^N Act_i times S times S' -> [0, 1] = Act_C times Act_(N \\ C)
 
 Thus, all the above regarding 2 player games, can be generalized to 2 coalition games with no modification.
 
-However, the case of an total coalition is not handled correctly by this method but such coalitions reduce the mini-max problem to a simple max or min problem which can be solved directly.
+However, the case of an total coalition is not handled correctly by this method but such coalitions reduce the mini-max problem to a simple max or min problem which can be solved directly. We still need to take note to only consider available actions and return zero for irrelevant states.
 
-$
-       Val(Z, Act_C, emptyset) & = Abstract(max, Z, Act_C) \
-  Val(Z, emptyset, Act_(N\\C)) & = Abstract(min, Z, Act_(N\\C))
-$
+This is implemented in @valTrivialAlgorithm.
 
-// == Getting Optimal Strategy
+// $
+//        Val(Z, T, Act_C, emptyset) & = Abstract(max, Z - m times (1 - Avail_C), Act_C) \
+//   Val(Z, T, emptyset, Act_(N\\C)) & = Abstract(min, Z + m times (1 - Avail_(N\\C)), Act_(N\\C))
+// $
+#algorithm-figure(
+  "Total/Empty Coalition Val",
+  line-numbers: false,
+  inset: -0.3em,
+  {
+    [
+      #pseudocode-list[
+        + *procedure* valTrivial(\
+          `            `Z: ADDNode, T: ADDNode,\
+          `            `maxiVars: List[ADDVar], miniVars: List[ADDVar])
+          + m $<-$ max(abs(Z.maxTerminal), abs(Z.minTerminal))
+          + *if* miniVars.isEmpty() *then*
+            + availMax $<-$ Abstract(max, Abstract(+, T, S'), maxiVars) > $0.5$
+            + relevantStates $<-$ ThereExists(maxiVars, availMax)
+            + *return* Abstract(max, Z $-$ m $times$ ($1 -$ availMax)) $times$ relevantStates
+          + *else if* maxiVars.isEmpty() *then*
+            + availMin $<-$ Abstract(max, Abstract(+, T, S'), miniVars) > $0.5$
+            + relevantStates $<-$ ThereExists(miniVars, availMin)
+            + *return* Abstract(min, Z $+$ m $times$ ($1 -$ availMin)) $times$ relevantStates
+          + *else*
+            + *assert* false
+          + *end if*
+        + *end procedure*
+      ]
+    ]
+  },
+) <valTrivialAlgorithm>
+
+
+
+// == Strategy Synthesis
 // In addition to getting the value of the game, we may also want to get the strategy for each player. Since this has already been calculated during the algorithm, we can just return the final strategies $x_A^((T))$ and $x_B^((T))$.
-
-// _This strategy should also be the strategies of the players in the relevant property that is being checked._
+// This strategy should also be the strategies of the players in the relevant property that is being checked
 
 = Hybrid Minimax via Linear Programming <hybridVal>
 
@@ -1457,7 +1493,7 @@ For each matrix game, we use the same linear program formulation to find its min
   },
 ) <substituteTreesAlgorithm>
 
-All these steps are put together to do `Val` in  @hybridAlgorithm, taking into account the edge case of a total/empty coalition.
+All these steps are put together to do `Val` in  @hybridAlgorithm, taking into account the edge case of a total/empty coalition which uses @valTrivialAlgorithm instead.
 
 #algorithm-figure(
   "Hybrid Val Algorithm",
@@ -1467,12 +1503,10 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
     [
       #pseudocode-list[
         + *procedure* hybridVal(\
-          `            `zero: ADDNode, T: ADDNode,\
+          `            `Z: ADDNode, T: ADDNode,\
           `            `maxiVars: List[ADDVar], miniVars: List[ADDVar])
-          + *if* maxiVars.isEmpty() *then*
-            + *return* Abstract(min, Z, miniVars)
-          + *else if* miniVars.isEmpty() *then*
-            + *return* Abstract(max, Z, maxiVars)
+          + *if* maxiVars.isEmpty() || miniVars.isEmpty() *then*
+            + *return* valTrivial(Z, T, maxiVars, miniVars)
           + *end if*
 
           + T_avail $<-$ Abstract("sum", T, S') > 0
@@ -1482,7 +1516,7 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
           + FindMatrixGames(Z, roots, visited, maxiVars $union$ miniVars)
 
           + actTrees $<-$ Map[]
-          + *for each* root $r$ $in$ roots:
+          + *for each* root r $in$ roots:
             + matrixGame $<-$ BuildMatrixGame(r, maxiVars, miniVars)
             + value $<-$ SolveMinimaxLP(matrixGame)
             + actTrees[r] $<-$ value

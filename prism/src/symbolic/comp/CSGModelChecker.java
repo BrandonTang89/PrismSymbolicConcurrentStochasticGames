@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.lang.foreign.Linker.Option;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
@@ -1234,6 +1235,28 @@ public class CSGModelChecker extends NonProbModelChecker
         }
     }
 
+    JDDNode valTrivial(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+    {
+        double m = Math.max(Math.abs(JDD.FindMax(Z)), Math.abs(JDD.FindMin(Z)));
+        if (miniVars.getNumVars() == 0) {
+            JDDNode avail_max = JDD.GreaterThan(JDD.SumAbstract(tr.copy(), allDDColVars), 0.5);
+            JDDNode relevantStates = JDD.ThereExists(avail_max.copy(), maxiVars);
+            JDDNode result = JDD.MaxAbstract(JDD.Plus(Z.copy(), JDD.Times(JDD.Not(avail_max), JDD.Constant(-m))), maxiVars);
+            result = JDD.Times(result, relevantStates);
+            JDD.Deref(Z);
+            return result;
+        } else if (maxiVars.getNumVars() == 0) {
+            JDDNode avail_mini = JDD.GreaterThan(JDD.SumAbstract(tr.copy(), allDDColVars), 0.5);
+            JDDNode relevantStates = JDD.ThereExists(avail_mini.copy(), miniVars);
+            JDDNode result = JDD.MinAbstract(JDD.Plus(Z.copy(), JDD.Times(JDD.Not(avail_mini), JDD.Constant(m))), miniVars);
+            result = JDD.Times(result, relevantStates);
+            JDD.Deref(Z);
+            return result;
+        } else {
+            throw new PrismException("Trivial case only applies when one player has no actions");
+        }
+    }
+
     /** 
      * Minmax via Symbolic Discounted Regret Matching
      * 
@@ -1244,17 +1267,8 @@ public class CSGModelChecker extends NonProbModelChecker
     {
         // Function to symbolically solve for the minimax value of
         // Z: Act_maxi X Act_mini -> (S -> [0,1])
-
-        if (miniVars.getNumVars() == 0) {
-            // no minimiser, just return max over maximiser
-            JDDNode result = JDD.MaxAbstract(Z.copy(), maxiVars);
-            JDD.Deref(Z);
-            return result;
-        } else if (maxiVars.getNumVars() == 0) {
-            // no maximiser, just return min over minimiser
-            JDDNode result = JDD.MinAbstract(Z.copy(), miniVars);
-            JDD.Deref(Z);
-            return result;
+        if (maxiVars.getNumVars() == 0 || miniVars.getNumVars() == 0) {
+            return valTrivial(Z, tr, maxiVars, miniVars);
         }
 
         // Uses Discounted Regret Matching Algorithm
@@ -1429,17 +1443,8 @@ public class CSGModelChecker extends NonProbModelChecker
     {
         // Function to symbolically solve for the minimax value of
         // Z: Act_maxi X Act_mini -> (S -> [0,1])
-
-        if (miniVars.getNumVars() == 0) {
-            // no minimiser, just return max over maximiser
-            JDDNode result = JDD.MaxAbstract(Z.copy(), maxiVars);
-            JDD.Deref(Z);
-            return result;
-        } else if (maxiVars.getNumVars() == 0) {
-            // no maximiser, just return min over minimiser
-            JDDNode result = JDD.MinAbstract(Z.copy(), miniVars);
-            JDD.Deref(Z);
-            return result;
+        if (maxiVars.getNumVars() == 0 || miniVars.getNumVars() == 0) {
+            return valTrivial(Z, tr, maxiVars, miniVars);
         }
 
         // Uses Discounted Regret Matching Algorithm
@@ -1577,14 +1582,8 @@ public class CSGModelChecker extends NonProbModelChecker
      */
     JDDNode valMinMaxHybrid(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
-        if (miniVars.getNumVars() == 0) {
-            JDDNode result = JDD.MaxAbstract(Z.copy(), maxiVars);
-            JDD.Deref(Z);
-            return result;
-        } else if (maxiVars.getNumVars() == 0) {
-            JDDNode result = JDD.MinAbstract(Z.copy(), miniVars);
-            JDD.Deref(Z);
-            return result;
+        if (maxiVars.getNumVars() == 0 || miniVars.getNumVars() == 0) {
+            return valTrivial(Z, tr, maxiVars, miniVars);
         }
 
         // Ensure that Z has no zero valid payoffs 
