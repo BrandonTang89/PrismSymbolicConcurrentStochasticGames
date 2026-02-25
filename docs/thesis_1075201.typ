@@ -148,16 +148,25 @@ We implement these techniques in the PRISM-games tool and evaluate them on sever
 #pagebreak()
 
 // Declaration
-= Declaration
-In creating this work, I have used AI tools for the following tasks:
+#[
+  #show heading.where(level: 1): set block(below: 1em)
+  = Declaration
+  In creating this work, I have used AI tools for the following tasks:
 
-*Coding*: I used GithubCopilot while writing Python scripts to test the correctness of my implementation and to run benchmarks.
+  *Coding*: I used GithubCopilot while writing Python scripts to test the correctness of my implementation and to run benchmarks.
 
-*Plotting and formatting*: I used GithubCopilot while writing Python scripts format the results of my benchmarks into tables @experimentalEvaluation.
+  *Plotting and formatting*: I used GithubCopilot while writing Python scripts format the results of my benchmarks into tables @experimentalEvaluation.
 
-*Spelling and grammar*: I used ChatGPT to help address issues with grammar or clarity within parts of the thesis which felt verbose or awkward.
+  *Spelling and grammar*: I used ChatGPT to help address issues with grammar or clarity within parts of the thesis which felt verbose or awkward.
 
+  #linebreak()
+
+  = Acknowledgements
+  I would like to thank my supervisor, Professor David Parker, for his guidance and support throughout this project.
+]
 #pagebreak()
+
+
 
 // Content Page
 #show outline.entry: it => link(
@@ -1273,7 +1282,7 @@ $
 
 $
   Y_p^((t)): Act_p -> S -> RR^+_0 = & Max(R_p^((t)), 0)\
-  X_p^((t)): Act_p -> S -> [0, 1] = & IfThenElse(Abstract(+, Y_p^((t)), Act_p) > 0, \ & Y_p^((t)) div Abstract(+, Y_p^((t)), Act_p), X_p^(0))
+  X_p^((t)): Act_p -> S -> [0, 1] = & IfThenElse(Abstract(+, Y_p^((t)), Act_p) > 0, \ & Y_p^((t)) div Abstract(+, Y_p^((t)), Act_p), X_p^((0)))
 $
 
 6. We discount and update the accumulated strategies for each player.
@@ -1305,6 +1314,15 @@ We can then accumulate the finished results in an ADD $ "Result"^((t)) : S -> RR
    Val(Z)^((t)): S -> RR = & Val(Z)^((t-1)) + "Result"^((t)) times "Finished"^((t)) \ $
 
 Note that `Finished` will contain irrelevant states, but this does not affect $Val(Z)^((t))$ since $"Result"^((t))$ will be $0$ for these states anyway.
+
+We need to also remove these states from all the various BDDs to ensure that we do not add them back in future iterations and to reduce the computational load for future iterations.
+$
+      X_p^((0)) = & not "Finished"^((t)) times X_p^((0)) \
+      X_p^((t)) = & not "Finished"^((t)) times X_p^((t)) \
+      R_p^((t)) = & not "Finished"^((t)) times R_p^((t)) \
+        Avail_p = & not "Finished"^((t)) times Avail_p \
+  sigma_p^((t)) = & not "Finished"^((t)) times sigma_p^((t)) \
+$
 
 9. To return the final minimax values, we simply return $Val(Z)^((T))$.
 
