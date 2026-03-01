@@ -8,15 +8,16 @@ Usage similar to bench_csg_model_creation.py
 
 import argparse
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
 from statistics import mean, stdev
 from typing import Any, List, Optional
 
-from csgBenchmarks.bench_test_types import ModelCheckBenchmarkConfig
-from csgBenchmarks.bench_def_model_check_regret import REGRET_BENCHMARKS
 from csgBenchmarks.bench_def_model_check import BENCHMARKS
+from csgBenchmarks.bench_def_model_check_regret import REGRET_BENCHMARKS
+from csgBenchmarks.bench_test_types import ModelCheckBenchmarkConfig
 
 comparison_modes_regret = {
     "MTBDD w Reg": "-mtbdd --regret",
@@ -138,9 +139,9 @@ def run_benchmark(
 
     prism_cmd = " ".join(prism_cmd_parts)
 
-    # Wrap with GNU time (use /usr/bin/time to avoid shell built-in)
     # -v flag provides verbose output including max RSS
-    cmd = f"/usr/bin/time -v {prism_cmd}"
+    time_bin = shutil.which("time") or "/usr/bin/time"
+    cmd = f"{time_bin} -v {prism_cmd}"
 
     if verbose:
         print(f"\nRunning ({mode}): {cmd}")

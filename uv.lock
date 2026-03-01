@@ -40,8 +40,6 @@ dependencies = [
     { name = "networkx" },
     { name = "networkx-stubs" },
     { name = "pygraphviz" },
-    { name = "pyright" },
-    { name = "ruff" },
 ]
 
 [package.dev-dependencies]
@@ -55,8 +53,6 @@ requires-dist = [
     { name = "networkx" },
     { name = "networkx-stubs" },
     { name = "pygraphviz" },
-    { name = "pyright", specifier = ">=1.1.408" },
-    { name = "ruff", specifier = ">=0.15.4" },
 ]
 
 [package.metadata.requires-dev]

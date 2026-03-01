@@ -6,14 +6,15 @@ Compares MTBDD vs Explicit construction across different examples and parameter 
 
 import argparse
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
 from statistics import mean, stdev
 from typing import Any
 
-from csgBenchmarks.bench_test_types import ModelCreationBenchmarkConfig
 from csgBenchmarks.bench_def_model_creation import BENCHMARKS
+from csgBenchmarks.bench_test_types import ModelCreationBenchmarkConfig
 
 
 @dataclass
@@ -103,10 +104,9 @@ def run_benchmark(
 
     prism_cmd = " ".join(prism_cmd_parts)
 
-    # Wrap with GNU time (use /usr/bin/time to avoid shell built-in)
     # -v flag provides verbose output including max RSS
-    cmd = f"/usr/bin/time -v {prism_cmd}"
-
+    time_bin = shutil.which("time") or "/usr/bin/time"
+    cmd = f"{time_bin} -v {prism_cmd}"
     if verbose:
         print(f"\nRunning ({mode}): {cmd}")
         print(f"Runs: {config.runs}")
