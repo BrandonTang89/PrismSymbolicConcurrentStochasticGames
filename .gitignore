@@ -49,10 +49,8 @@ out.dot
 out.pdf
 prism/out.dot
 prism/out.pdf
-# Devenv
-.devenv*
-devenv.local.nix
-devenv.local.yaml
+# Python / uv
+.venv/
 
 # direnv
 .direnv

@@ -18,7 +18,7 @@
   "java.jdt.ls.java.home": "/nix/store/2c52z0rvldik0rll2xz2ip5dl1c8f3pw-openjdk-21.0.10+7/lib/openjdk",
   // OOM fix: JDT was crashing with OutOfMemoryError at 22% scanning the large workspace.
   // Raise heap from the default 512m to 2g, and add G1GC for large-heap friendliness.
-  "java.jdt.ls.vmargs": "-XX:+UseG1GC -XX:+UseStringDeduplication -Xmx2g -Xms256m",
+  "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx8G -Xms100m -Xlog:disable",
   // Prevent JDT from indexing non-Java source trees (C/C++ native code, build artifacts, etc.)
   "java.import.exclusions": [
     "**/node_modules/**",
