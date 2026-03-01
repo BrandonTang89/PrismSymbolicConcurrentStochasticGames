@@ -5,17 +5,17 @@
   // Give JDT the full classpath so it can resolve imports / show hover info
   "java.project.referencedLibraries": ["prism/lib/**/*.jar"],
   // Explicitly pin the JDK so it doesn't get confused across nix shells
-  "java.configuration.runtimes": [
-    {
-      "name": "JavaSE-21",
-      "path": "/nix/store/2c52z0rvldik0rll2xz2ip5dl1c8f3pw-openjdk-21.0.10+7/lib/openjdk",
-      "default": true
-    }
-  ],
+  // "java.configuration.runtimes": [
+  //   {
+  //     "name": "JavaSE-21",
+  //     "path": "/nix/store/2c52z0rvldik0rll2xz2ip5dl1c8f3pw-openjdk-21.0.10+7/lib/openjdk",
+  //     "default": true
+  //   }
+  // ],
   // NixOS: force JDT LS itself (including the syntax server) to use the nix-store JDK,
   // NOT the extension's bundled JRE which has a hardcoded /lib64/ld-linux ELF interpreter
   // that doesn't exist on NixOS and causes "Unable to acquire application service".
-  "java.jdt.ls.java.home": "/nix/store/2c52z0rvldik0rll2xz2ip5dl1c8f3pw-openjdk-21.0.10+7/lib/openjdk",
+  // "java.jdt.ls.java.home": "/nix/store/2c52z0rvldik0rll2xz2ip5dl1c8f3pw-openjdk-21.0.10+7/lib/openjdk",
   // OOM fix: JDT was crashing with OutOfMemoryError at 22% scanning the large workspace.
   // Raise heap from the default 512m to 2g, and add G1GC for large-heap friendliness.
   "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx8G -Xms100m -Xlog:disable",
@@ -50,6 +50,7 @@
     "Checkingof",
     "CMYK",
     "cofactors",
+    "constr",
     "CSGs",
     "CUDD",
     "einit",
@@ -68,11 +69,15 @@
     "PATL",
     "Pmax",
     "powmax",
+    "prob",
+    "Qual",
     "Rmax",
     "Rmin",
     "rowspan",
     "supnorm",
-    "Tavail"
+    "Tavail",
+    "unprimed",
+    "Vars"
   ],
   "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx4G -Xms100m -Xlog:disable"
 
