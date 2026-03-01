@@ -34,7 +34,7 @@
 
   scripts = {
     build.exec = ''
-      make -C prism
+      make -C prism -j 8
       dos2unix prism/bin/*
     '';
     clean-temp.exec = ''

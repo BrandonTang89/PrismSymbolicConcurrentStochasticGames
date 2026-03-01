@@ -143,7 +143,7 @@ Concurrent stochastic games (CSGs) are a formal model for multi-agent systems in
 
 Inspired by the success of symbolic verification for other probabilistic models such as Markov decision processes and turn-based stochastic games, we propose novel symbolic algorithms for constructing and verifying CSGs against a range of two-coalition zero-sum properties. A key challenge in this setting is the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present both a fully symbolic algorithm based on discounted regret matching and a hybrid approach using linear programming.
 
-We implement these techniques in the PRISM-games tool and evaluate them on several case studies, including a profiling-based analysis of computational bottlenecks. Our results demonstrate significant improvements in memory usage over existing explicit-state approaches while retaining competitive verification times.
+We implement these techniques in PRISM-games and evaluate them on several case studies, including a profiling-based analysis of computational bottlenecks. Our results demonstrate significant improvements in memory usage over existing explicit-state approaches while retaining competitive verification times.
 
 #pagebreak()
 

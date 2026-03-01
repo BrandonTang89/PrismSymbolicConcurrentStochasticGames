@@ -1,42 +1,79 @@
 {
-    "java.format.settings.url": "prism/etc/prism-eclipse-formatter.xml",
-    "files.watcherExclude": {
-        "**/target": true
-    },
-    "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx16G -Xms100m -Xlog:disable",
-    "java.server.launchMode": "Hybrid",
-    "cSpell.words": [
-        "alohabackoff",
-        "apre",
-        "bcmax",
-        "bimatrix",
-        "bitsets",
-        "bottlenecked",
-        "Checkingof",
-        "CMYK",
-        "cofactors",
-        "CSGs",
-        "CUDD",
-        "einit",
-        "emax",
-        "endmodule",
-        "endplayer",
-        "endrewards",
-        "hotspots",
-        "Howson",
-        "kmax",
-        "KNPS",
-        "Lemke",
-        "memout",
-        "MTBDD",
-        "Mult",
-        "PATL",
-        "Pmax",
-        "powmax",
-        "Rmax",
-        "Rmin",
-        "rowspan",
-        "supnorm",
-        "Tavail"
-    ]
+  "java.format.settings.url": "prism/etc/prism-eclipse-formatter.xml",
+  // Tell JDT where the source root is (Makefile project = no auto-detection)
+  "java.project.sourcePaths": ["prism/src"],
+  // Give JDT the full classpath so it can resolve imports / show hover info
+  "java.project.referencedLibraries": ["prism/lib/**/*.jar"],
+  // Explicitly pin the JDK so it doesn't get confused across nix shells
+  "java.configuration.runtimes": [
+    {
+      "name": "JavaSE-21",
+      "path": "/nix/store/2c52z0rvldik0rll2xz2ip5dl1c8f3pw-openjdk-21.0.10+7/lib/openjdk",
+      "default": true
+    }
+  ],
+  // NixOS: force JDT LS itself (including the syntax server) to use the nix-store JDK,
+  // NOT the extension's bundled JRE which has a hardcoded /lib64/ld-linux ELF interpreter
+  // that doesn't exist on NixOS and causes "Unable to acquire application service".
+  "java.jdt.ls.java.home": "/nix/store/2c52z0rvldik0rll2xz2ip5dl1c8f3pw-openjdk-21.0.10+7/lib/openjdk",
+  // OOM fix: JDT was crashing with OutOfMemoryError at 22% scanning the large workspace.
+  // Raise heap from the default 512m to 2g, and add G1GC for large-heap friendliness.
+  "java.jdt.ls.vmargs": "-XX:+UseG1GC -XX:+UseStringDeduplication -Xmx2g -Xms256m",
+  // Prevent JDT from indexing non-Java source trees (C/C++ native code, build artifacts, etc.)
+  "java.import.exclusions": [
+    "**/node_modules/**",
+    "**/.metadata/**",
+    "**/archetype-resources/**",
+    "**/META-INF/maven/**",
+    "cudd/**",
+    "prism/obj/**",
+    "prism/classes/**",
+    "csgBenchmarks/**",
+    "csgProfiling/**",
+    "csgTests/**",
+    "prism-examples/**",
+    "prism-tests/**"
+  ],
+  "files.watcherExclude": {
+    "**/target": true,
+    "cudd/**": true,
+    "prism/obj/**": true,
+    "prism/classes/**": true
+  },
+  "cSpell.words": [
+    "alohabackoff",
+    "apre",
+    "bcmax",
+    "bimatrix",
+    "bitsets",
+    "bottlenecked",
+    "Checkingof",
+    "CMYK",
+    "cofactors",
+    "CSGs",
+    "CUDD",
+    "einit",
+    "emax",
+    "endmodule",
+    "endplayer",
+    "endrewards",
+    "hotspots",
+    "Howson",
+    "kmax",
+    "KNPS",
+    "Lemke",
+    "memout",
+    "MTBDD",
+    "Mult",
+    "PATL",
+    "Pmax",
+    "powmax",
+    "Rmax",
+    "Rmin",
+    "rowspan",
+    "supnorm",
+    "Tavail"
+  ],
+  "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx4G -Xms100m -Xlog:disable"
+
 }
