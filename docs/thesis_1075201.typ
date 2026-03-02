@@ -218,7 +218,7 @@ We implement these techniques in PRISM-games and evaluate them on several case s
 = Introduction
 Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @stochasticGames (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
 
-Verification of CSGs enables one to rigorously establish that a system satisfies quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with probability at least 0.99, regardless of the actions of other processes. Probabilistic model checkers can not only verify such properties but may also synthesize strategies that guarantee them.
+Verification of CSGs enables one to rigorously establish that a system satisfies quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with probability at least 0.99, regardless of the actions of other processes. Probabilistic model checkers can both verify such properties and synthesize strategies that guarantee them.
 
 Substantial theoretical work has been carried out on probabilistic model checking for CSGs, including both zero-sum @strategyImprovementForCSGs @quantitativeSolutionOmegaRegularGames and general-sum properties @equilibriaBasedPMCForCSGs @correlatedEquilibriaAndFairnessInCSGs. Tool support has also been available for several years through PRISM-games @prismGames. However, scalability remains a major challenge. Existing implementations rely primarily on explicit-state techniques, representing sets of states using bitmaps and matrices and vectors as arrays, which limits the size of systems that can be analysed.
 
@@ -305,7 +305,7 @@ $
 
 === Semantics
 ==== State Formulae
-The syntax of rPATL distinguishes between state formulae ($phi$), path formulae ($psi$) and reward formulae ($rho$). State formulae are evaluated over states $S$ in the game, while path and reward formulae are evaluated over infinite traces in the game. An infinite trace $tau$ is an infinite alternating sequence of states and action tuples, i.e. $t := s_0, arrow(a)_0, s_1, arrow(a)_1, ...$ which corresponds to the game starting in state $s_0$, then action tuple $arrow(a)_0$ is taken, resulting in a transition to state $s_1$, and so on.
+The syntax of rPATL distinguishes between state formulae ($phi$), path formulae ($psi$) and reward formulae ($rho$). State formulae are evaluated over states $S$ in the game, while path and reward formulae are evaluated over infinite traces in the game. An infinite trace $tau$ is an infinite alternating sequence of states and action tuples, i.e. $tau := s_0, arrow(a)_0, s_1, arrow(a)_1, ...$. This corresponds to the game starting in state $s_0$, then action tuple $arrow(a)_0$ being taken, resulting in a transition to state $s_1$, and so on.
 
 The satisfaction relation $ent$ of states over state formulae $phi$ is defined inductively over the structure of $phi$. The propositional logic fragments $(tru, a, not, and)$ are defined in their usual way.
 
@@ -376,7 +376,7 @@ These algorithms typically rely on the process of solving matrix games (see @mat
 
 As is typical in formal methods, we check properties recursively over the structure of the property's formula. The base cases $tru, a$ are straightforward, and the propositional logic operators $not, and$ are handled in the usual way.
 
-Deriving and proving these algorithms is beyond the scope of this paper; instead, we focus on their mechanical execution. More information about the theory behind these algorithms can be found in @GabrielPhD.
+Deriving and proving these algorithms is beyond the scope of this paper; instead, we focus on their execution details. More information about the theory behind these algorithms can be found in @GabrielPhD.
 
 We consider the model checking of probabilistic properties, followed by reward properties.
 
@@ -614,7 +614,7 @@ All regret matching algorithms work iteratively to produce a series of strategie
 
 Here, we describe the discounted regret matching algorithm in a detailed form that is suitable for use on 2-player matrix games and can be translated into a symbolic version (see @symbolicRegretMatching).
 
-Suppose we are solving a single 2-player zero-sum game $ max_(x_A) min_(x_B) x_A^top M x_B $ with $M in RR^(n times m)$, $x_A in RR^n$, $x_B in RR^m$, the algorithm works as follows:
+Suppose we are solving a single 2-player zero-sum game $ max_(x_A) min_(x_B) x_A^top M x_B $ with $M in RR^(n times m)$, $x_A in RR^n$, and $x_B in RR^m$. The algorithm works as follows:
 
 *Initialization*:
 0.
@@ -1221,7 +1221,7 @@ $ Z : Act_A times Act_B -> S -> RR $
 Here, $Z(s) : Act_A times Act_B -> RR$ represents the payoff matrix for the 2-player zero-sum game at state $s$. Specifically, $Z(s)(a_A, a_B)$ gives the utility that player A receives when player A plays action $a_A$ and player B plays action $a_B$ at state $s$.
 
 Our aim is then to find a state-indexed ADD of minimax values:  $Val(Z, Act_A, Act_B): S -> RR$ where
-- $Val(Z, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$ for each relevant state $s$. A relevant state is one which has a transition from it in $T$, i.e. $exists act_a exists act_b exists s'$ such that $T(s, act_a, act_b, s') > 0$.
+- $Val(Z, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$ for each relevant state $s$. A relevant state is one with at least one outgoing transition in $T$, i.e. $exists act_a exists act_b exists s'$ such that $T(s, act_a, act_b, s') > 0$.
 - $Val(Z, Act_A, Act_B)(s) = 0$ for irrelevant states.
 
 We modify the above discounted regret matching algorithm from @regretMatchingPrelim to solve all games represented in $Z$ simultaneously using ADD operations. A crucial fact to handle carefully is that not all actions are available to all players at all states. We note that $Z(s)(a, b) = 0$ if $a$ or $b$ are not available to their respective players at state $s$.
@@ -1385,7 +1385,7 @@ This is implemented in @valTrivialAlgorithm: `availMax` and `availMin` are the B
 
 In this section, we describe an efficient hybrid implementation of $Val(Z, T, Act_C, Act_(N\\C))$ that can be used by the model checking algorithms in @symbolicModelCheckingCSGs.
 
-This algorithm relies on the fact that the ADD variables for actions are ordered after that of the next state and current variables. The core idea is that sub-ADDs with a root variable that is an action variable, represent single matrix games. The relevant sub-ADD roots to solve are those that are also cofactors of nodes with current/next state variables (the coloured nodes in @hybridValImg). For each such sub-ADD, we enumerate through the sub-ADD to extract the matrix game explicitly, which is then solved via linear programming. We construct the ADD output by substituting the subtree with a constant representing the value of the matrix game (the square coloured nodes in @hybridValImg).
+This algorithm relies on the fact that action ADD variables are ordered after current-state and next-state variables. The core idea is that sub-ADDs rooted at action variables represent single matrix games, and the relevant roots are those that are also cofactors of current/next-state nodes (the coloured nodes in @hybridValImg). For each such sub-ADD, we enumerate through the sub-ADD to extract the matrix game explicitly, solve it via linear programming, and substitute the subtree with a constant representing the matrix-game value (the square coloured nodes in @hybridValImg).
 
 #figure(
   caption: "Illustration of relevant sub-ADDs and substitution",
@@ -1393,7 +1393,7 @@ This algorithm relies on the fact that the ADD variables for actions are ordered
   #image("img/hybridVal.png")
 ] <hybridValImg>
 
-Like in symbolic regret matching, we need to remember that not all actions are available to their players at all states. Merely given a sub-ADD only over action variables, we do not actually know what actions are available to states that have this sub-ADD as a subtree. In fact, it is possible for two different matrix games to be represented by the same sub-ADD; for example, if an action is not available in one state but is available in another and all the payoffs for this action are 0. Thus, we need to add an additional pre-processing step to $Z$ to ensure that all valid payoff values are non-zero (and invalid ones are zero).
+Like in symbolic regret matching, we need to remember that not all actions are available to their players at all states. Given only a sub-ADD over action variables, we do not know which actions are available in the states that reference that sub-ADD. Consequently, two different matrix games can be represented by the same sub-ADD; for example, if an action is unavailable in one state but available in another and all payoffs for that action are 0. We therefore add a pre-processing step to $Z$ to ensure that all valid payoff values are non-zero (and invalid ones are zero).
 
 Like in @symbolicRegretMatching, we can generate the BDD $T_"avail"$ that indicates which action tuples are valid at each state via:
 
@@ -1880,13 +1880,13 @@ We first consider the linear programming variants.
     [500,500], [*0.02*], [9.13], [1.19], [13.59], [1.25], [*2.25*],
   )] <model_checking_qual_and_quant>
 
-From @model_checking_total_time_and_memory, in almost all benchmarks, the symbolic algorithm performs with better memory usage. Furthermore, in all of the ones that involve calculating a maximum/minimum probability the symbolic algorithm performs better in terms of time as well. The better memory usage can be attributed to the more compact representation of sets and state vectors used symbolically rather than explicitly. The fact that the symbolic algorithm is favoured more for probabilistic properties is likely due to the reduced number of distinct terminals when all the terminals are probabilities, which allows the ADDs to be more compact and efficient, as compared to reward properties where the terminals can take any real values.
+From @model_checking_total_time_and_memory, the symbolic algorithm uses less memory in almost all benchmarks. Furthermore, for all benchmarks that involve calculating a maximum/minimum probability, the symbolic algorithm also performs better in terms of time. The memory improvement can be attributed to the more compact symbolic representation of sets and state vectors. The symbolic algorithm is also favoured for probabilistic properties likely because probabilities yield fewer distinct terminals, allowing ADDs to be more compact and efficient than in reward properties, where terminals can take any real values.
 
 To better understand the source of the timing improvements, we can look at the timing breakdowns in @model_checking_constr_and_check. As expected from @model_creation_results, the symbolic version is generally only slower when the model checking part of the algorithm is the bottleneck. From @model_checking_qual_and_quant, the qualitative part runs much faster in the symbolic algorithm than the explicit algorithm. This accurately reflects the success of symbolic model checking in non-probabilistic settings, where qualitative algorithms are the main focus.
 
 Thus, the symbolic algorithm is typically limited by its performance in the quantitative section of the symbolic model checking algorithm. In @profiling, we gather deeper insights on this. However, there are some cases where the quantitative part of the symbolic algorithm performs better than the explicit version despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive even for quantitative properties.
 
-There are 2 sources of such time savings. One is from the symbolic computation of the elements of matrix $Z$ for each state, which is done using `MVMult` in the symbolic version and explicitly per state in the explicit versions. The second is from the fact that we do not need to recompute the minimax value for the same matrix game twice, since they will be represented by the same ADD subtree in the symbolic version. The comparison against the explicit version of caching shows that both of these factors contribute to the improved performance of the symbolic version as there are both cases where the symbolic version performs better than both explicit versions in the quantitative part but also cases where the symbolic version performs better than the explicit version without caching but worse than the explicit version with caching.
+There are 2 sources of such time savings. One is symbolic computation of the elements of matrix $Z$ for each state, done using `MVMult` in the symbolic version and explicitly per state in the explicit versions. The second is that we do not need to recompute the minimax value for the same matrix game twice, since repeated games are represented by the same ADD subtree in the symbolic version. Comparison against the explicit cached version shows that both factors contribute to improved symbolic performance: in some cases, the symbolic version performs better than both explicit versions in the quantitative part, while in others it performs better than the uncached explicit version but worse than the cached explicit version.
 
 Overall, while there are cases solved faster by the explicit versions, the symbolic version performs faster and with less memory in many cases, particularly on structure-heavy models with many repeated matrix games. Symbolic model checking is thus a good choice as a general model checking algorithm for CSGs.
 
@@ -1936,7 +1936,7 @@ We now look at the regret matching variants.
 
 We do not focus on model construction time here. Since these benchmarks are much smaller, the construction time is negligible.
 
-Similar to the linear programming-based variants, symbolic regret matching uses significantly less memory than its explicit counterpart. However, its execution time is much worse. This is likely because iterative regret updates produce many distinct payoff values across states, preventing effective ADD sharing and resulting in large, sparse decision diagrams, making symbolic operations on them highly costly. In contrast, the explicit approach evaluates only one matrix at a time, which is much more efficient.
+Similar to the linear programming-based variants, symbolic regret matching uses significantly less memory than its explicit counterpart. However, its execution time is substantially slower. This is likely because iterative regret updates produce many distinct payoff values across states, preventing effective ADD sharing and resulting in large, sparse decision diagrams that are costly to manipulate symbolically. In contrast, the explicit approach evaluates only one matrix at a time, which is much more efficient.
 
 Although a purely symbolic approach via regret matching is conceptually interesting, it currently does not appear practical for model checking CSGs.
 
@@ -1947,7 +1947,7 @@ We use "async-profiler" @asyncProfiler, a sampling profiler that tracks both Jav
 
 While this section is presented after the methodology and experimental results, profiling was used to guide the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. The flame graphs presented here reflect the final, optimised implementation.
 
-For each property we profile for, we find the arguments that result in the algorithm taking a reasonable but sufficiently long time (>20 seconds) to run to get accurate profiling results.
+For each profiled property, we choose arguments that make the algorithm run for a reasonable but sufficiently long time (>20 seconds) to obtain accurate profiling results.
 
 @flame_graph_symbolic_jamming6p2 is a flame graph of the symbolic model checking algorithm for the second property of "Jamming 6", `<<user>> R{"rew"}max=? [ F t=slots+1 ]`.
 
@@ -2032,7 +2032,7 @@ We can divide these flame graphs into 6 different sections.
 ]
 Comparing the two graphs, building matrix games takes proportionally more time for Aloha Backoff 3 than for Jamming 6. However, this difference is less pronounced than in the symbolic version, which explains the explicit approach's superior performance on the Aloha Backoff 3 property.
 
-Compared to the symbolic version, much more time is spent on non-main thread activities like just-in-time (JIT) compilation and garbage collection. This is expected: most hotspots in the explicit version are in Java, whereas the symbolic version's hotspots are in the native CUDD code (which lacks JIT compilation and incurs less garbage collection overhead). This means that the explicit version could potentially benefit more from a rewrite in native code, whereas the symbolic version is likely to still be bottlenecked by the ADD operations since its hot spots are in CUDD code, which is already native code.
+Compared to the symbolic version, much more time is spent on non-main-thread activities such as just-in-time (JIT) compilation and garbage collection. This is expected, since most hotspots in the explicit version are in Java, whereas the symbolic version's hotspots are in native CUDD code (which lacks JIT compilation and incurs less garbage-collection overhead). This suggests that the explicit version could benefit more from a native rewrite, whereas the symbolic version is likely to remain bottlenecked by ADD operations because its hotspots are already in native code.
 
 = Conclusion
 In this project, we have developed both the theory and an implementation of a symbolic model construction and hybrid property checking approach for concurrent stochastic games. To the best of our knowledge, this represents the first symbolic model checking framework for CSGs.
