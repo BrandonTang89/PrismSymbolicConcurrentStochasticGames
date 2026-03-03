@@ -585,6 +585,7 @@ public class Modules2MTBDD
 				ddPlayerVars[player] = modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".p");
 			}
 		}
+
 		// if (modelType == ModelType.CSG) {
 		// 	// Allocate enough variables for binary encoding of player actions
 		// 	// ddPlayerActionVars = new JDDNode[numPlayers][];
@@ -594,8 +595,10 @@ public class Modules2MTBDD
 		// 		assert (actions.size() > 0); // at least idle action
 		// 		int numActionVars = (int) Math.ceil(Math.log(actions.size()) / Math.log(2));
 		// 		playerActionVars[player] = new JDDVars();
+		// 		System.out.println("Allocating " + numActionVars + " action vars for player " + modulesFile.getPlayer(player).getName());
 		// 		for (int v = 0; v < numActionVars; v++) {
 		// 			playerActionVars[player].addVar(modelVariables.allocateVariable(modulesFile.getPlayer(player).getName() + ".a" + v));
+		// 			System.out.println(playerActionVars[player].getVar(v).getIndex());
 		// 		}
 		// 	}
 		// }
@@ -1072,8 +1075,9 @@ public class Modules2MTBDD
 							actDD = JDD.Times(actDD, thisActDD);
 						}
 					}
-					// identify corresponding transitions
+					// identify corresponding transitions (abstract away successor-state col vars)
 					JDDNode item = JDD.GreaterThan(trans.copy(), 0);
+					item = JDD.ThereExists(item, allDDColVars);
 
 					// restrict to relevant states
 					item = JDD.Times(item, JDD.Times(actDD, states));

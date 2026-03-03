@@ -171,7 +171,9 @@ We implement these techniques in PRISM-games and evaluate them on several case s
 // Content Page
 #show outline.entry: it => link(
   it.element.location(),
-  if it.level == 1 {
+  if it.element.body == [Appendix] {
+    [*#it.indented(none, it.inner())*]
+  } else if it.level == 1 {
     [*#it.indented(it.prefix(), it.inner())*]
   } else {
     it.indented(it.prefix(), it.inner())
@@ -195,7 +197,7 @@ We implement these techniques in PRISM-games and evaluate them on several case s
 
 #set heading(numbering: "1.")
 #show heading.where(level: 1): it => {
-  if it.body != [Bibliography] {
+  if it.body != [Bibliography] and it.body != [Appendix] {
     pagebreak(weak: true)
     block(width: 100%)[
       \
@@ -216,7 +218,7 @@ We implement these techniques in PRISM-games and evaluate them on several case s
 
 // Start of Report
 = Introduction
-Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @stochasticGames (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
+Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @stochasticGames @MarkovGamesForMARL (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
 
 Verification of CSGs enables one to rigorously establish that a system satisfies quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with probability at least 0.99, regardless of the actions of other processes. Probabilistic model checkers can both verify such properties and synthesize strategies that guarantee them.
 
@@ -241,6 +243,10 @@ In @symbolicModelCheckingCSGs, we develop symbolic algorithms for model checking
 These symbolic algorithms require, as a subroutine, the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present two alternative implementations in @symbolicRegretMatching and @hybridVal. @symbolicRegretMatching showcases a novel, fully symbolic formulation of discounted regret matching for computing minimax values of multiple two-player zero-sum normal-form games concurrently. This approach avoids explicit linear programming and is independent of ADD variable ordering. On the other hand, @hybridVal presents a hybrid algorithm that combines symbolic model construction with explicit linear programming for minimax computation, offering a practical alternative that provides better performance in most cases.
 
 We implement the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage compared to existing explicit-state approaches, and competitive verification times, particularly for checking probability-based properties.
+
+= Related Work
+Much work has done on modelling with CSGs and proving properties on them. CSGs were first introduced by Shapley @stochasticGames as a generalisation of MDPs where multiple players make a decision simultaneously at each state and the outcome depends stochastically on the joint decisions of the players. This is in constrast to the simpler but generally less realistic TSG model @TSGPaper2011, where each player controls a mutually exclusive and mutually exhaustive set of states and thus functions more similarly to a traditional MDP. The agents are able to coordinate and compete with each other, each with their own goals and objective functions that they seek to optimise.
+
 
 = Preliminaries
 == Concurrent Stochastic Games
@@ -533,7 +539,7 @@ We target CSG models that can be represented with the following grammar:
   reward_element  := state_reward | trans_reward
   state_reward    := guard ":" expr ";"
   trans_reward    := "[" action_list "]" guard ":" expr ";"
-  ```]
+  ```] <prismCSGGrammar>
 
 The PRISM-games CSG model also allows additional syntactic sugar for renaming of variables to easily generate similar modules, type inference of constants, etc. We will not discuss these here as such programs can be rewritten in the above grammar in a straightforward manner. We also do not deal with global variables since it is possible to rewrite models with global variables into one that puts them into a module that is not player controlled.
 
@@ -740,6 +746,8 @@ $
 
 The type of $R^r_trans$ is more general than strictly necessary as it allows the transition reward to depend on the next state. However, this is the default representation used in PRISM-games for other models and we will keep it for consistency.
 
+We initially allow $T(s, arrow(a), s')$, $R^r_trans (s, arrow(a), s')$ and $R^r_state (s)$ to take any arbitrary values when $s$, $arrow(a)$ or $s'$ do not encode legitimate states or action tuples. These values will be nicely zeroed out when we filter by reachability assuming that we can only reach legitimate states from other legitimate states when taking legitimate actions and that the intial states are all legitimate.
+
 == ADD Variables
 To construct the ADDs, we need to declare the following groups of ADD variables.
 
@@ -882,10 +890,15 @@ $ Upsilon_i & = Gamma_i times Rho_i $
 
 For each transition reward item, we construct an ADD to represent the reward for taking specific transitions as
 $
-  Iota_i & = (T > 0) times (Alpha_i and Gamma_i) times Rho_i = (T > 0) times and.big_(j=0)^n (Alpha_(i, j)) and Gamma_i times Rho_i
+  Iota_i & = ThereExists(T > 0, S') times (Alpha_i and Gamma_i) times Rho_i \
+         & = ThereExists(T > 0, S') times and.big_(j=0)^n (Alpha_(i, j)) and Gamma_i times Rho_i
 $
 
-Where $T > 0$ is a BDD that represents all the possible transitions in the transition system, ignoring probabilities. $Alpha_(i, j)$ and $Gamma_i$ are constructed similarly as in the command translation. $Rho_i$ is constructed recursively over the structure of the reward expression in a manner identical to existing work done for symbolic model checking of TSGs @symbolicTSGs.
+Where $T > 0$ is a BDD that represents all the possible transitions in the transition system, ignoring probabilities, and $ThereExists(T > 0, S')$ merely removes the $S'$ variables since $Iota_i$ is independent of $S'$. The existential quantification is for efficiency, rather than correctness, as it increases compactness by removes all $S'$ nodes from the expression. $Alpha_(i, j)$ and $Gamma_i$ are constructed similarly as in the command translation. $Rho_i$ is constructed recursively over the structure of the reward expression in a manner identical to existing work done for symbolic model checking of TSGs @symbolicTSGs.
+
+#extra([
+  This improvement seems minor but on User-Centric, it results in going from > 50Gb memory needed to translate rewards to "just" 23Gb.
+])
 
 Since all reward elements independently contribute to the overall reward as part of a sum, we can combine them via:
 $
@@ -895,7 +908,7 @@ $
 
 == Reachability <reachability>
 
-Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. This reduces the size of the ADDs manipulated, increasing efficiency. For CSGs in PRISM, we are concerned with one initial state, given by the `init` values for the variables.
+Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. This reduces the size of the ADDs manipulated, increasing efficiency. 
 
 The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
 $ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
@@ -921,9 +934,7 @@ $
   R'_trans & = R_trans times U_reachable times "ReplaceVars"(U_reachable, S, S')
 $
 
-
 #implNotes([Reachability is triggered by Modules2MTBDD in translate(), and we immediately filter])
-
 
 = Symbolic Model Checking of CSGs <symbolicModelCheckingCSGs>
 
@@ -1661,16 +1672,20 @@ For larger instances, either implementation may run out of memory (denoted as me
     [5,5,1,5], [1005], [13297], [*0.06*], [*140.9*], [0.58], [265.5],
     [10,10,1,10], [11457], [106657], [*0.24*], [*155.2*], [2.26], [507.5],
     table.cell(rowspan: 2)[UserCent],
-    [1,1], [1409], [0], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.22*], [*206.3*],
-    [2,2], [7825], [0], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.51*], [*286.2*],
+    [1,1], [1409], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.22*], [*206.3*],
+    [2,2], [7825], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.51*], [*286.2*],
   )
 ] <model_creation_results>
 
-@model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behaviour is consistent with prior results for MDPs and TSGs @symbolicVerificationTurnBasedStochasticGames.
+@model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behaviour is consistent with prior results for MDPs and TSGs @symbolicVerificationTurnBasedStochasticGames. The one case where the symbolic version doesn't have a memory advantage is the User-Centric case study, which we believe to be ill-suited for ADD representation due to the combination of a large number of action variables (3 per player with 7 players) and a wide variety of probability values that are computed as complex functions of the state, resulting in sparse ADDs with little sharing.
 
 The primary reason for the improved speed is that symbolic construction builds the transition system in a compositional manner using ADD operations, avoiding explicit enumeration of the state space. In addition, symbolic reachability extends the set of reachable states simultaneously across all states, whereas the explicit approach must iterate over states individually. The memory efficiency can be explained by the more compact representation of the transition system and sets used during reachability.
 
-As expected, variable ordering has a substantial impact on performance. In particular, ordering action variables before state variables allows certain models to be constructed symbolically that otherwise fail due to memory constraints#footnote[For example, the User Centric case study]. However, we retain the state-first ordering to support the hybrid minimax algorithm described in @hybridVal.
+As expected, variable ordering has a substantial impact on performance. In particular, ordering action variables before state variables can potentially result in substiantially reduced memory usage compared, allowing some models to be constructed symbolically that otherwise fail due to memory constraints.
+
+For the User-Centric case study, further testing showed that an action-first variable ordering allowed construction with about 1.5Gb of total memory usage, whereas the state-first ordering takes about 23Gb of memory. 
+
+That being said, we retain the state-first ordering to support the hybrid minimax algorithm described in @hybridVal.
 
 == Experimental Results for Model Checking
 We now compare the performance of different complete implementations of the model checking algorithms, listed in @model_checking_variants, presenting memory statistics and various time statistics (@model_checking_time_stats).
@@ -1788,103 +1803,12 @@ We first consider the linear programming variants.
   )] <model_checking_total_time_and_memory>
 
 
-#figure(
-  caption: "Comparison of Construction and Checking Times for LP-Based Model Checking Algorithms",
-)[
-  #show table.cell: set text(size: 10pt)
-  #table(
-    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
-    table.header(
-      table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
-      table.cell(rowspan: 2)[*Args*],
-      table.cell(colspan: 2)[*Symbolic*],
-      table.cell(colspan: 2)[*Explicit*],
-      table.cell(colspan: 2)[*Explicit w Caching*],
-      [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
-      [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
-      [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
-    ),
-
-    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.04*], [*0.22*], [0.75], [0.80], [0.81], [0.97],
-    [23], [*0.03*], [*1.45*], [2.23], [7.78], [2.41], [7.21],
-    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.04*], [*0.31*], [3.27], [2.78], [3.47], [2.51],
-    [23], [*0.05*], [*2.74*], [16.55], [32.10], [16.66], [29.41],
-    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.04*], [*1.15*], [3.63], [3.71], [3.55], [3.04],
-    [23], [*0.05*], [*11.54*], [15.64], [27.98], [16.26], [23.36],
-    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.26*], [*0.37*], [2.24], [4.51], [2.50], [5.46],
-    [5,4,0.8], [*0.25*], [*0.76*], [2.70], [7.07], [3.05], [8.06],
-    table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [*0.15*], [3.53], [0.26], [*1.09*], [0.27], [1.17],
-    [2,3,0.8], [*0.16*], [25.83], [0.54], [*2.88*], [0.57], [4.46],
-    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*0.03*], [*4.09*], [0.73], [6.09], [0.74], [6.00],
-    [13,0.1], [*0.04*], [*14.88*], [1.66], [27.02], [1.76], [26.49],
-    table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [*0.03*], [7.56], [0.46], [2.44], [0.79], [*2.36*],
-    [10,0.1], [*0.04*], [24.43], [0.81], [5.92], [0.77], [*5.32*],
-    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [*0.03*], [7.66], [0.12], [4.30], [0.12], [*2.13*],
-    [500,500], [*0.06*], [28.00], [0.16], [16.77], [0.16], [*6.82*],
-    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [*0.03*], [2.51], [0.11], [3.93], [0.12], [*1.39*],
-    [500,500], [*0.05*], [9.15], [0.14], [14.78], [0.16], [*3.50*],
-  )] <model_checking_constr_and_check>
-
-#figure(
-  caption: "Comparison of Qualitative and Quantitative Times for LP-Based Model Checking Algorithms",
-)[
-  #show table.cell: set text(size: 10pt)
-  #table(
-    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
-    table.header(
-      table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
-      table.cell(rowspan: 2)[*Args*],
-      table.cell(colspan: 2)[*Symbolic*],
-      table.cell(colspan: 2)[*Explicit*],
-      table.cell(colspan: 2)[*Explicit w Caching*],
-      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
-      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
-      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
-    ),
-
-    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.02*], [*0.20*], [0.57], [0.23], [0.75], [0.21],
-    [23], [*0.05*], [1.40], [6.18], [1.61], [6.16], [*1.06*],
-    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.30*], [1.89], [0.89], [1.81], [0.71],
-    [23], [*0.06*], [*2.68*], [27.07], [5.03], [25.78], [3.63],
-    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.01*], [*1.15*], [0.79], [2.92], [0.78], [2.26],
-    [23], [*0.01*], [*11.52*], [6.50], [21.48], [6.70], [16.66],
-    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.13*], [*0.23*], [4.12], [0.39], [5.02], [0.45],
-    [5,4,0.8], [*0.23*], [*0.54*], [6.35], [0.73], [7.18], [0.89],
-    table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [*0.03*], [3.50], [0.21], [*0.88*], [0.22], [0.95],
-    [2,3,0.8], [*0.05*], [25.78], [0.64], [*2.25*], [0.64], [3.82],
-    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*0.20*], [3.89], [5.03], [1.06], [5.12], [*0.88*],
-    [13,0.1], [*0.56*], [14.33], [24.16], [2.86], [24.28], [*2.22*],
-    table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [*0.00*], [7.55], [0.39], [2.06], [0.37], [*1.99*],
-    [10,0.1], [*0.01*], [24.43], [0.78], [5.15], [0.78], [*4.54*],
-    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [*0.01*], [7.65], [0.46], [3.84], [0.47], [*1.67*],
-    [500,500], [*0.02*], [27.98], [1.38], [15.39], [1.25], [*5.57*],
-    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [*0.01*], [2.50], [0.45], [3.48], [0.50], [*0.89*],
-    [500,500], [*0.02*], [9.13], [1.19], [13.59], [1.25], [*2.25*],
-  )] <model_checking_qual_and_quant>
 
 From @model_checking_total_time_and_memory, the symbolic algorithm uses less memory in almost all benchmarks. Furthermore, for all benchmarks that involve calculating a maximum/minimum probability, the symbolic algorithm also performs better in terms of time. The memory improvement can be attributed to the more compact symbolic representation of sets and state vectors. The symbolic algorithm is also favoured for probabilistic properties likely because probabilities yield fewer distinct terminals, allowing ADDs to be more compact and efficient than in reward properties, where terminals can take any real values.
 
-To better understand the source of the timing improvements, we can look at the timing breakdowns in @model_checking_constr_and_check. As expected from @model_creation_results, the symbolic version is generally only slower when the model checking part of the algorithm is the bottleneck. From @model_checking_qual_and_quant, the qualitative part runs much faster in the symbolic algorithm than the explicit algorithm. This accurately reflects the success of symbolic model checking in non-probabilistic settings, where qualitative algorithms are the main focus.
+To better understand the source of the timing improvements, we broke down the total time into subparts in @model_checking_constr_and_check and @model_checking_qual_and_quant in the Appendix. @model_checking_constr_and_check shows consistency with the model construction results: the symbolic version performs better in the model construction phase. From @model_checking_qual_and_quant, we see that the qualitative part runs much faster in the symbolic algorithm than the explicit algorithm. This accurately reflects the success of symbolic model checking in non-probabilistic settings, where qualitative algorithms are the main focus.
 
-Thus, the symbolic algorithm is typically limited by its performance in the quantitative section of the symbolic model checking algorithm. In @profiling, we gather deeper insights on this. However, there are some cases where the quantitative part of the symbolic algorithm performs better than the explicit version despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive even for quantitative properties.
+Thus, the symbolic algorithm is typically limited by its performance in the quantitative section of the symbolic model checking algorithm. In @profiling, we gather deeper insights on this. However, there are some cases where the quantitative part of the symbolic algorithm performs better than the explicit version despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive.
 
 There are 2 sources of such time savings. One is symbolic computation of the elements of matrix $Z$ for each state, done using `MVMult` in the symbolic version and explicitly per state in the explicit versions. The second is that we do not need to recompute the minimax value for the same matrix game twice, since repeated games are represented by the same ADD subtree in the symbolic version. Comparison against the explicit cached version shows that both factors contribute to improved symbolic performance: in some cases, the symbolic version performs better than both explicit versions in the quantitative part, while in others it performs better than the uncached explicit version but worse than the cached explicit version.
 
@@ -2054,3 +1978,97 @@ Finally, symbolic model checking could be extended to richer variants of CSGs, s
 
 #pagebreak()
 #bibliography("works.bib", style: "springer-lecture-notes-in-computer-science")
+
+#pagebreak()
+= Appendix
+#figure(
+  caption: "Comparison of Construction and Checking Times for LP-Based Model Checking Algorithms",
+)[
+  #show table.cell: set text(size: 10pt)
+  #table(
+    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
+    table.header(
+      table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
+      table.cell(rowspan: 2)[*Args*],
+      table.cell(colspan: 2)[*Symbolic*],
+      table.cell(colspan: 2)[*Explicit*],
+      table.cell(colspan: 2)[*Explicit w Caching*],
+      [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
+      [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
+      [*Cons. \ Time\ (s)*], [*Check Time\ (s)*],
+    ),
+
+    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
+    [10], [*0.04*], [*0.22*], [0.75], [0.80], [0.81], [0.97],
+    [23], [*0.03*], [*1.45*], [2.23], [7.78], [2.41], [7.21],
+    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
+    [10], [*0.04*], [*0.31*], [3.27], [2.78], [3.47], [2.51],
+    [23], [*0.05*], [*2.74*], [16.55], [32.10], [16.66], [29.41],
+    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
+    [10], [*0.04*], [*1.15*], [3.63], [3.71], [3.55], [3.04],
+    [23], [*0.05*], [*11.54*], [15.64], [27.98], [16.26], [23.36],
+    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
+    [4,4,0.8], [*0.26*], [*0.37*], [2.24], [4.51], [2.50], [5.46],
+    [5,4,0.8], [*0.25*], [*0.76*], [2.70], [7.07], [3.05], [8.06],
+    table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
+    [2,2,0.8], [*0.15*], [3.53], [0.26], [*1.09*], [0.27], [1.17],
+    [2,3,0.8], [*0.16*], [25.83], [0.54], [*2.88*], [0.57], [4.46],
+    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
+    [10,0.1], [*0.03*], [*4.09*], [0.73], [6.09], [0.74], [6.00],
+    [13,0.1], [*0.04*], [*14.88*], [1.66], [27.02], [1.76], [26.49],
+    table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
+    [8,0.1], [*0.03*], [7.56], [0.46], [2.44], [0.79], [*2.36*],
+    [10,0.1], [*0.04*], [24.43], [0.81], [5.92], [0.77], [*5.32*],
+    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
+    [250,250], [*0.03*], [7.66], [0.12], [4.30], [0.12], [*2.13*],
+    [500,500], [*0.06*], [28.00], [0.16], [16.77], [0.16], [*6.82*],
+    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
+    [250,250], [*0.03*], [2.51], [0.11], [3.93], [0.12], [*1.39*],
+    [500,500], [*0.05*], [9.15], [0.14], [14.78], [0.16], [*3.50*],
+  )] <model_checking_constr_and_check>
+
+#figure(
+  caption: "Comparison of Qualitative and Quantitative Times for LP-Based Model Checking Algorithms",
+)[
+  #show table.cell: set text(size: 10pt)
+  #table(
+    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
+    table.header(
+      table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
+      table.cell(rowspan: 2)[*Args*],
+      table.cell(colspan: 2)[*Symbolic*],
+      table.cell(colspan: 2)[*Explicit*],
+      table.cell(colspan: 2)[*Explicit w Caching*],
+      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
+      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
+      [*Qual \ Time\ (s)*], [*Quant Time\ (s)*],
+    ),
+
+    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
+    [10], [*0.02*], [*0.20*], [0.57], [0.23], [0.75], [0.21],
+    [23], [*0.05*], [1.40], [6.18], [1.61], [6.16], [*1.06*],
+    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
+    [10], [*0.01*], [*0.30*], [1.89], [0.89], [1.81], [0.71],
+    [23], [*0.06*], [*2.68*], [27.07], [5.03], [25.78], [3.63],
+    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
+    [10], [*0.01*], [*1.15*], [0.79], [2.92], [0.78], [2.26],
+    [23], [*0.01*], [*11.52*], [6.50], [21.48], [6.70], [16.66],
+    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
+    [4,4,0.8], [*0.13*], [*0.23*], [4.12], [0.39], [5.02], [0.45],
+    [5,4,0.8], [*0.23*], [*0.54*], [6.35], [0.73], [7.18], [0.89],
+    table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
+    [2,2,0.8], [*0.03*], [3.50], [0.21], [*0.88*], [0.22], [0.95],
+    [2,3,0.8], [*0.05*], [25.78], [0.64], [*2.25*], [0.64], [3.82],
+    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
+    [10,0.1], [*0.20*], [3.89], [5.03], [1.06], [5.12], [*0.88*],
+    [13,0.1], [*0.56*], [14.33], [24.16], [2.86], [24.28], [*2.22*],
+    table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
+    [8,0.1], [*0.00*], [7.55], [0.39], [2.06], [0.37], [*1.99*],
+    [10,0.1], [*0.01*], [24.43], [0.78], [5.15], [0.78], [*4.54*],
+    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
+    [250,250], [*0.01*], [7.65], [0.46], [3.84], [0.47], [*1.67*],
+    [500,500], [*0.02*], [27.98], [1.38], [15.39], [1.25], [*5.57*],
+    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
+    [250,250], [*0.01*], [2.50], [0.45], [3.48], [0.50], [*0.89*],
+    [500,500], [*0.02*], [9.13], [1.19], [13.59], [1.25], [*2.25*],
+  )] <model_checking_qual_and_quant>
