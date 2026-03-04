@@ -1172,8 +1172,8 @@ To compute $V(cl C cr R_(max=?) [C^(=n)])$, we do:
 
 $
           V_0 = & Constant(0) \
-          V_n = & Val(Z_n, T, Act_C, Act_(N \\ C)) \
-  "where" Z_n = & Abstract(max, R_trans, S') + R_state + MVMult(T, Rename(S |-> S', V_(n-1)), S')
+          V_n = & Val(Z_n, T, Act_C, Act_(N \\ C)) + R_state \
+  "where" Z_n = & Abstract(max, R_trans, S') + MVMult(T, Rename(S |-> S', V_(n-1)), S')
 $
 
 and return $V(cl C cr R_(max=?) [C^(=n)]) = V_n$.

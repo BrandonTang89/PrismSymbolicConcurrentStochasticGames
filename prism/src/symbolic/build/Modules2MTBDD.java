@@ -1012,6 +1012,9 @@ public class Modules2MTBDD
 		stateRewards = new JDDNode[numRewardStructs];
 		transRewards = new JDDNode[numRewardStructs];
 
+		JDDNode avail = JDD.GreaterThan(trans.copy(), 0);
+		avail = JDD.ThereExists(avail, allDDColVars);
+
 		// for each reward structure...
 		for (int j = 0; j < numRewardStructs; j++) {
 
@@ -1024,6 +1027,7 @@ public class Modules2MTBDD
 
 			// work through list of items in reward struct
 			int n = rs.getNumItems();
+
 			for (int i = 0; i < n; i++) {
 
 				// translate states predicate and reward expression
@@ -1076,8 +1080,7 @@ public class Modules2MTBDD
 						}
 					}
 					// identify corresponding transitions (abstract away successor-state col vars)
-					JDDNode item = JDD.GreaterThan(trans.copy(), 0);
-					item = JDD.ThereExists(item, allDDColVars);
+					JDDNode item = avail.copy();
 
 					// restrict to relevant states
 					item = JDD.Times(item, JDD.Times(actDD, states));
@@ -1108,7 +1111,9 @@ public class Modules2MTBDD
 					transRewards[j] = JDD.Plus(transRewards[j], item);
 				}
 			}
+
 		}
+		JDD.Deref(avail);
 	}
 
 	private CSGModuleDDs translateCSGModule(int moduleIdx, int player) throws PrismException

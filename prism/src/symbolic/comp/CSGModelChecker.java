@@ -265,7 +265,7 @@ public class CSGModelChecker extends NonProbModelChecker
             // Matrix multiply: trans * target
             sol = JDD.MatrixMultiply(trans.copy(), sol, allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
-            sol = val(sol, trans, min1, min2);
+            sol = val(sol, model.getAvail(), min1, min2);
             sol = JDD.SwapVariables(sol, allDDRowVars, allDDColVars);
 
         }
@@ -396,7 +396,7 @@ public class CSGModelChecker extends NonProbModelChecker
     protected JDDNode computeReachRewardsValIter(JDDNode init, JDDNode inf, JDDNode target, JDDNode strw, JDDNode trrw, int k, boolean min1, boolean min2)
             throws PrismException
     {
-        JDDNode sol, tmp, tr, sr, trr;
+        JDDNode sol, tmp, tr, sr, trr, avail_tr;
         long timer;
         int iters;
         boolean done = false;
@@ -407,24 +407,20 @@ public class CSGModelChecker extends NonProbModelChecker
 
         tr = trans.copy();
         sr = strw.copy();
+        avail_tr = model.getAvail().copy();
 
         if (inf != null && target != null) {
-            JDD.Ref(inf);
-            JDD.Ref(target);
-            JDD.Ref(inf);
-            JDD.Ref(target);
-            tr = JDD.Times(tr, JDD.Not(inf), JDD.Not(target)); // Remember to add information about infinite/target states to solution vector
-            sr = JDD.Times(sr, JDD.Not(inf), JDD.Not(target)); // Remember to add information about infinite/target states to solution vector
+            tr = JDD.Times(tr, JDD.Not(inf.copy()), JDD.Not(target.copy())); // Remember to add information about infinite/target states to solution vector
+            sr = JDD.Times(sr, JDD.Not(inf.copy()), JDD.Not(target.copy())); // Remember to add information about infinite/target states to solution vector
+            avail_tr = JDD.Times(avail_tr, JDD.Not(inf.copy()), JDD.Not(target.copy()));
         } else if (inf != null) {
-            JDD.Ref(inf);
-            JDD.Ref(inf);
-            tr = JDD.Times(tr, JDD.Not(inf));
-            sr = JDD.Times(sr, JDD.Not(inf));
+            tr = JDD.Times(tr, JDD.Not(inf.copy()));
+            sr = JDD.Times(sr, JDD.Not(inf.copy()));
+            avail_tr = JDD.Times(avail_tr, JDD.Not(inf.copy()));
         } else if (target != null) {
-            JDD.Ref(target);
-            JDD.Ref(target);
-            tr = JDD.Times(tr, JDD.Not(target));
-            sr = JDD.Times(sr, JDD.Not(target));
+            tr = JDD.Times(tr, JDD.Not(target.copy()));
+            sr = JDD.Times(sr, JDD.Not(target.copy()));
+            avail_tr = JDD.Times(avail_tr, JDD.Not(target.copy()));
         }
 
         if (init == null) {
@@ -457,7 +453,7 @@ public class CSGModelChecker extends NonProbModelChecker
             sol = JDD.Apply(JDD.PLUS, sol, trr.copy());
 
             // Max (P1) and min (P2)
-            sol = val(sol, tr, min1, min2);
+            sol = val(sol, avail_tr, min1, min2);
             // Add state rewards
             sol = JDD.Plus(sol, sr.copy());
 
@@ -487,12 +483,14 @@ public class CSGModelChecker extends NonProbModelChecker
             JDD.Deref(sol);
             JDD.Deref(sr);
             JDD.Deref(trr);
+            JDD.Deref(avail_tr);
             throw new PrismException("Could not converge after " + iters + " iterations.\nConsider increasing the maximum number of iterations");
         }
 
         JDD.Deref(tr);
         JDD.Deref(sr);
         JDD.Deref(trr);
+        JDD.Deref(avail_tr);
 
         sol = JDD.SwapVariables(sol, allDDColVars, allDDRowVars);
         if (inf != null) {
@@ -777,7 +775,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // Max (P1) and min (P2)
         JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
-        sol = val(sol, trans, min1, min2);
+        sol = val(sol, model.getAvail(), min1, min2);
 
         timer = System.currentTimeMillis() - timer;
         mainLog.println("Computation took " + timer / 1000.0 + " seconds.");
@@ -1138,7 +1136,7 @@ public class CSGModelChecker extends NonProbModelChecker
      */
     protected JDDNode computeReachProbsValIter(JDDNode yes, JDDNode maybe, int k, boolean min1, boolean min2) throws PrismException
     {
-        JDDNode sol, tmp, tr;
+        JDDNode sol, tmp, tr, avail_tr;
         long timer;
         int iters;
         boolean done = false;
@@ -1149,6 +1147,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // Prepare DDs for transition function
         tr = JDD.Times(trans.copy(), maybe.copy());
+        avail_tr = JDD.Times(model.getAvail().copy(), maybe.copy());
 
         // Value iteration loop
         sol = yes.copy();
@@ -1159,14 +1158,9 @@ public class CSGModelChecker extends NonProbModelChecker
 
             JDDNode target = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
 
-            // FOR HYBRID: Artifically support all relevant elements
-            // if (!useRegretMatching) {
-            target = JDD.ITE(JDD.Constant(0.0), JDD.Constant(1e-10), target);
-            // }
-
             JDDNode Z = JDD.MatrixMultiply(tr.copy(), target, allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
-            sol = val(Z, tr, min1, min2);
+            sol = val(Z, avail_tr, min1, min2);
             // Yes states
             sol = JDD.Max(sol, yes.copy());
             // Check convergence
@@ -1200,10 +1194,12 @@ public class CSGModelChecker extends NonProbModelChecker
         if (!done) {
             JDD.Deref(tr);
             JDD.Deref(sol);
+            JDD.Deref(avail_tr);
             throw new PrismException("Could not converge after " + iters + " iterations.\nConsider increasing the maximum number of iterations");
         }
 
         JDD.Deref(tr);
+        JDD.Deref(avail_tr);
 
         return sol;
     }
@@ -1213,39 +1209,40 @@ public class CSGModelChecker extends NonProbModelChecker
      * tr is the transition relation limited to the states in maybe
      * <br>[ REFS: <i>result</i>; DEREFS: Z ]
      */
-    JDDNode val(JDDNode Z, JDDNode tr, boolean min1, boolean min2) throws PrismException
+    JDDNode val(JDDNode Z, JDDNode avail, boolean min1, boolean min2) throws PrismException
     {
         // min1 means coalition 1 is minimizing, max otherwise
         assert (min1 && !min2) || (!min1 && min2) : "1 Coalition is min, other max";
         if (!min1 && min2) {
             if (useRegretMatching) {
-                return valMaxMinRegret(Z, tr, c1ActVars, c2ActVars);
+                return valMaxMinRegret(Z, avail, c1ActVars, c2ActVars);
                 // return valMinMaxCombined(Z, tr, c1ActVars, c2ActVars);
             } else {
-                return valMinMaxHybrid(Z, tr, c1ActVars, c2ActVars);
+                return valMinMaxHybrid(Z, avail, c1ActVars, c2ActVars);
             }
         } else {
             if (useRegretMatching) {
-                return valMaxMinRegret(Z, tr, c2ActVars, c1ActVars);
+                return valMaxMinRegret(Z, avail, c2ActVars, c1ActVars);
                 // return valMinMaxCombined(Z, tr, c2ActVars, c1ActVars);
             } else {
-                return valMinMaxHybrid(Z, tr, c2ActVars, c1ActVars);
+                return valMinMaxHybrid(Z, avail, c2ActVars, c1ActVars);
             }
         }
     }
 
-    JDDNode valTrivial(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+    JDDNode valTrivial(JDDNode Z, JDDNode avail, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
         double m = Math.max(Math.abs(JDD.FindMax(Z)), Math.abs(JDD.FindMin(Z)));
         if (miniVars.getNumVars() == 0) {
-            JDDNode avail_max = JDD.GreaterThan(JDD.SumAbstract(tr.copy(), allDDColVars), 0.5);
+            JDDNode avail_max = avail.copy(); // no minivars
+            avail_max = JDD.GreaterThan(avail_max, 0.5);
             JDDNode relevantStates = JDD.ThereExists(avail_max.copy(), maxiVars);
             JDDNode result = JDD.MaxAbstract(JDD.Plus(Z.copy(), JDD.Times(JDD.Not(avail_max), JDD.Constant(-m))), maxiVars);
             result = JDD.Times(result, relevantStates);
             JDD.Deref(Z);
             return result;
         } else if (maxiVars.getNumVars() == 0) {
-            JDDNode avail_mini = JDD.GreaterThan(JDD.SumAbstract(tr.copy(), allDDColVars), 0.5);
+            JDDNode avail_mini = avail.copy(); // no maxvars
             JDDNode relevantStates = JDD.ThereExists(avail_mini.copy(), miniVars);
             JDDNode result = JDD.MinAbstract(JDD.Plus(Z.copy(), JDD.Times(JDD.Not(avail_mini), JDD.Constant(m))), miniVars);
             result = JDD.Times(result, relevantStates);
@@ -1262,23 +1259,20 @@ public class CSGModelChecker extends NonProbModelChecker
      * <br> Generally (much) slower than the hybrid version
      * <br> [REFS: <i>result</i>; DEREFS: Z]
      */
-    JDDNode valMaxMinRegret(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+    JDDNode valMaxMinRegret(JDDNode Z, JDDNode avail, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
         // Function to symbolically solve for the minimax value of
         // Z: Act_maxi X Act_mini -> (S -> [0,1])
         if (maxiVars.getNumVars() == 0 || miniVars.getNumVars() == 0) {
-            return valTrivial(Z, tr, maxiVars, miniVars);
+            return valTrivial(Z, avail, maxiVars, miniVars);
         }
 
         // Uses Discounted Regret Matching Algorithm
 
         mainLog.print("Using Regret Matching: ");
         mainLog.print("(Z terms: " + JDD.GetNumTerminals(Z) + ")");
-
-        JDDNode tmp = JDD.SumAbstract(tr.copy(), allDDColVars);
-        JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
-        JDDNode avail_mini = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), maxiVars), 0.5);
-        JDD.Deref(tmp);
+        JDDNode avail_maxi = JDD.ThereExists(avail.copy(), miniVars);
+        JDDNode avail_mini = JDD.ThereExists(avail.copy(), maxiVars);
 
         JDDNode uniform_maxi = JDD.Apply(JDD.DIVIDE, avail_maxi.copy(), JDD.SumAbstract(avail_maxi.copy(), maxiVars));
         JDDNode uniform_mini = JDD.Apply(JDD.DIVIDE, avail_mini.copy(), JDD.SumAbstract(avail_mini.copy(), miniVars));
@@ -1583,15 +1577,14 @@ public class CSGModelChecker extends NonProbModelChecker
      * and return a vector MTBDD with constant values per state.
      * <br>[ REFS: <i>result</i>; DEREFS: Z ]
      */
-    JDDNode valMinMaxHybrid(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+    JDDNode valMinMaxHybrid(JDDNode Z, JDDNode avail, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
         if (maxiVars.getNumVars() == 0 || miniVars.getNumVars() == 0) {
-            return valTrivial(Z, tr, maxiVars, miniVars);
+            return valTrivial(Z, avail, maxiVars, miniVars);
         }
 
         // Ensure that Z has no zero valid payoffs 
-        JDDNode tr_avail = JDD.SumAbstract(tr.copy(), allDDColVars);
-        Z = JDD.ITE(JDD.And(tr_avail, JDD.Equals(Z.copy(), 0.0)), JDD.Constant(1e-10), Z);
+        Z = JDD.ITE(JDD.And(avail.copy(), JDD.Equals(Z.copy(), 0.0)), JDD.Constant(1e-10), Z);
 
         // Export Z to dot file for debugging
         // JDD.ExportDDToDotFile(Z, "Z_debug.dot");

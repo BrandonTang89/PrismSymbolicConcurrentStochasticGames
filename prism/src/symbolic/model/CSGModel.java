@@ -31,6 +31,8 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
 
     protected JDDVars allActDDVars;
 
+    protected JDDNode avail; // S times Product Act_p -> {0, 1}, which actions are available in which states 
+
     // Constructor
     public CSGModel(JDDNode trans, JDDNode start, JDDVars allDDRowVars, JDDVars allDDColVars, ModelVariablesDD modelVariables, VarList varList,
             JDDVars[] varDDRowVars, JDDVars[] varDDColVars, JDDVars[] actDDVars, PlayerInfo playerInfo)
@@ -43,6 +45,9 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
             this.allActDDVars.copyVarsFrom(actDDVars[i]);
         }
         this.allActDDVars.sortByIndex();
+
+        // We set avail in case we don't do reachability
+        this.avail = JDD.ThereExists(this.trans01.copy(), allDDColVars);
     }
 
     // Mutators
@@ -56,6 +61,11 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
     }
 
     // Accessors (for Model)
+
+    public JDDNode getAvail()
+    {
+        return this.avail;
+    }
 
     @Override
     public ModelType getModelType()
@@ -153,6 +163,13 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
     public void filterReachableStates()
     {
         super.filterReachableStates();
+        
+        // Update avail and transRewards to be more compact, ignoring dummy values
+        JDD.Deref(this.avail);
+        this.avail = JDD.ThereExists(this.trans01.copy(), allDDColVars);
+        for (int i = 0; i < this.transRewards.length; i++) {
+            this.transRewards[i] = JDD.MaxAbstract(this.transRewards[i], allDDColVars);
+        }
     }
 
     @Override
@@ -199,6 +216,7 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         for (JDDVars v : actDDVars) {
             v.derefAll();
         }
+        JDD.Deref(avail);
     }
 
     // Accessors (CSG-specific)
