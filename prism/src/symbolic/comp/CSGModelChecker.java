@@ -258,7 +258,7 @@ public class CSGModelChecker extends NonProbModelChecker
         mainLog.println("Engine: " + Prism.getEngineString(engine));
         timer = System.currentTimeMillis();
 
-        sol = JDD.SwapVariables(strw.copy(), allDDRowVars, allDDColVars);
+        sol = JDD.PermuteVariables(strw.copy(), allDDRowVars, allDDColVars);
 
         for (i = 0; i < k; i++) {
 
@@ -266,13 +266,13 @@ public class CSGModelChecker extends NonProbModelChecker
             sol = JDD.MatrixMultiply(trans.copy(), sol, allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
             sol = val(sol, model.getAvail(), min1, min2);
-            sol = JDD.SwapVariables(sol, allDDRowVars, allDDColVars);
+            sol = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
 
         }
         timer = System.currentTimeMillis() - timer;
         mainLog.println("Instantatenous rewards took " + timer / 1000.0 + " seconds.");
 
-        sol = JDD.SwapVariables(sol, allDDColVars, allDDRowVars);
+        sol = JDD.PermuteVariables(sol, allDDColVars, allDDRowVars);
         result = new StateValuesMTBDD(sol, model);
         setCoalition(null);
 
@@ -431,7 +431,7 @@ public class CSGModelChecker extends NonProbModelChecker
             }
         } else {
             JDD.Ref(init);
-            sol = JDD.SwapVariables(init, allDDRowVars, allDDColVars);
+            sol = JDD.PermuteVariables(init, allDDRowVars, allDDColVars);
         }
 
         trr = JDD.Times(tr.copy(), trrw.copy());
@@ -462,7 +462,7 @@ public class CSGModelChecker extends NonProbModelChecker
             if (inf != null) {
                 sol = JDD.ITE(inf.copy(), JDD.PlusInfinity(), sol);
             }
-            sol = JDD.SwapVariables(sol, allDDRowVars, allDDColVars);
+            sol = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
             done = JDD.EqualSupNorm(sol, tmp, termCritParam);
 
             JDD.Deref(tmp);
@@ -494,7 +494,7 @@ public class CSGModelChecker extends NonProbModelChecker
         JDD.Deref(trr);
         JDD.Deref(avail_tr);
 
-        sol = JDD.SwapVariables(sol, allDDColVars, allDDRowVars);
+        sol = JDD.PermuteVariables(sol, allDDColVars, allDDRowVars);
         if (inf != null) {
             sol = JDD.Max(sol, JDD.Times(inf.copy(), JDD.PlusInfinity()));
         }
@@ -773,7 +773,7 @@ public class CSGModelChecker extends NonProbModelChecker
         setCoalition(coalition);
 
         // Matrix multiply: trans * target
-        target = JDD.SwapVariables(target, allDDRowVars, allDDColVars);
+        target = JDD.PermuteVariables(target, allDDRowVars, allDDColVars);
 
         // Max (P1) and min (P2)
         JDDNode sol = JDD.MatrixMultiply(trans.copy(), target, allDDColVars, JDD.CMU);
@@ -897,7 +897,7 @@ public class CSGModelChecker extends NonProbModelChecker
         //     iters++;
         //     // Where the maximising coalition can guarantee to stay in p1 via dominant strategy
         //     // Check: exists maxi_action. forall mini_action. forall successor. trans(s,maxi,mini,s') -> s' in p1
-        //     tmp = JDD.SwapVariables(p1.copy(), allDDRowVars, allDDColVars);
+        //     tmp = JDD.PermuteVariables(p1.copy(), allDDRowVars, allDDColVars);
         //     tmp = JDD.Or(JDD.Not(trans01.copy()), tmp); // trans01(s,maxi,mini,s') -> s' in p1
         //     tmp = JDD.ForAll(tmp, allDDColVars); // forall s': trans -> s' in p1
         //     tmp = JDD.ForAll(JDD.Or(JDD.Not(avail_mini.copy()), tmp), miniVars); // forall available mini actions
@@ -921,29 +921,13 @@ public class CSGModelChecker extends NonProbModelChecker
             x = target.copy();
             while (!done_x) {
                 // apre(X, Y)
-
-                // (Incomplete version)
-                // forall s', if can go to s' then s' in y
-                // tmp = JDD.SwapVariables(y.copy(), allDDRowVars, allDDColVars);
-                // tmp = JDD.Implies(trans01.copy(), tmp);
-                // JDDNode remainsInY = JDD.ForAll(tmp, allDDColVars);
-
-                // // exists s', can go to s' and s' in x
-                // tmp = JDD.SwapVariables(x.copy(), allDDRowVars, allDDColVars);
-                // tmp = JDD.And(trans01.copy(), tmp);
-                // JDDNode movesToX = JDD.ThereExists(tmp, allDDColVars);
-
-                // tmp = JDD.And(remainsInY, movesToX);
-                // tmp = JDD.ForAll(JDD.Or(JDD.Not(avail_mini.copy()), tmp), miniVars);
-                // tmp = JDD.ThereExists(JDD.And(tmp, avail_maxi.copy()), maxiVars);
-
-                tmp = JDD.SwapVariables(y.copy(), allDDRowVars, allDDColVars);
+                tmp = JDD.PermuteVariables(y.copy(), allDDRowVars, allDDColVars);
                 tmp = JDD.Implies(trans01.copy(), tmp);
                 tmp = JDD.ForAll(tmp, allDDColVars);
                 JDDNode a = JDD.And(avail_maxi.copy(), JDD.ForAll(JDD.Or(JDD.Not(avail_mini.copy()), tmp), miniVars));
                 // a: S -> Act_maxi -> {0, 1}
 
-                tmp = JDD.SwapVariables(x.copy(), allDDRowVars, allDDColVars);
+                tmp = JDD.PermuteVariables(x.copy(), allDDRowVars, allDDColVars);
                 tmp = JDD.And(trans01.copy(), tmp);
                 tmp = JDD.ThereExists(tmp, allDDColVars);
                 tmp = JDD.And(a, tmp);
@@ -1014,7 +998,7 @@ public class CSGModelChecker extends NonProbModelChecker
         while (!done) {
             iters++;
             // Check: exists mini_action. forall maxi_action. forall successor. trans(s,maxi,mini,s') -> s' in p0
-            tmp1 = JDD.SwapVariables(p0.copy(), allDDRowVars, allDDColVars);
+            tmp1 = JDD.PermuteVariables(p0.copy(), allDDRowVars, allDDColVars);
             tmp1 = JDD.Implies(trans01.copy(), tmp1); // trans01(s,maxi,mini,s') -> s' in p0
             tmp1 = JDD.ForAll(tmp1, allDDColVars); // forall s': trans -> s' in p0
             tmp1 = JDD.ForAll(JDD.Or(JDD.Not(avail_maxi.copy()), tmp1), maxiVars); // forall available maxi actions
@@ -1183,18 +1167,6 @@ public class CSGModelChecker extends NonProbModelChecker
             timer = System.currentTimeMillis() - timer;
             mainLog.println("Value iteration converged after " + iters + " iterations and " + timer / 1000.0 + " seconds.");
         }
-
-        // Strategy synthesis
-        /*if (done == true && genStrat) {
-            tmp = JDD.MatrixMultiply(tr.copy(), JDD.PermuteVariables(sol.copy(), allDDRowVars, allDDColVars), allDDColVars, JDD.CMU);
-            tmp = JDD.Apply(JDD.EQUALS, tmp, sol.copy());
-            JDDVars newAllNondetVars = new JDDVars();
-            for (int v = 0; v < allDDNondetVars.n(); v++) {
-                newAllNondetVars.addVar(model.getModelVariables().allocateVariable("newact" + v));
-            }
-            JDDNode strat = JDD.SwapVariables(tmp, allDDNondetVars, newAllNondetVars);
-            newAllNondetVars.derefAll();
-        }*/
 
         if (!done) {
             JDD.Deref(tr);

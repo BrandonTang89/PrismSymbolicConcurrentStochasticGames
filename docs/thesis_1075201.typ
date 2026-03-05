@@ -908,7 +908,7 @@ $
 
 == Reachability <reachability>
 
-Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. This reduces the size of the ADDs manipulated, increasing efficiency. 
+Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. This reduces the size of the ADDs manipulated, increasing efficiency.
 
 The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
 $ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
@@ -1638,42 +1638,42 @@ For larger instances, either implementation may run out of memory (denoted as me
     ),
 
     table.cell(rowspan: 3)[Jam4],
-    [10], [1195], [3697], [*0.03*], [*139.2*], [0.78], [316.0],
-    [25], [5965], [8559], [*0.05*], [*139.3*], [2.56], [526.9],
-    [50], [21915], [17031], [*0.05*], [*139.3*], [7.47], [886.1],
+    [10], [1195], [3697], [*0.02*], [*139.3*], [0.49], [326.1],
+    [25], [5965], [8559], [*0.02*], [*138.7*], [1.60], [498.0],
+    [50], [21915], [17031], [*0.02*], [*140.3*], [5.45], [743.9],
     table.cell(rowspan: 3)[Aloha],
-    [5,3,0.8], [51200], [27970], [*0.20*], [*151.9*], [0.88], [344.4],
-    [5,4,0.8], [227243], [41968], [*0.29*], [*153.9*], [3.09], [630.6],
+    [5,3,0.8], [51200], [27970], [*0.11*], [*151.5*], [0.65], [340.4],
+    [5,4,0.8], [227243], [41968], [*0.15*], [*155.8*], [2.24], [626.3],
     [5,6,0.8],
     [3725898],
     [63500],
-    [*0.47*],
-    [*169.3*],
+    [*0.26*],
+    [*167.6*],
     [#text(hyphenate: false)[memout]],
     [#text(hyphenate: false)[memout]],
     table.cell(rowspan: 3)[Pow],
-    [25,0.1,25], [8047], [3950], [*0.06*], [*141.6*], [0.38], [253.8],
-    [50,0.1,50], [69386], [12642], [*0.16*], [*145.1*], [1.46], [543.6],
-    [75,0.1,75], [245979], [25417], [*0.38*], [*155.3*], [4.25], [1051.0],
+    [25,0.1,25], [8047], [3950], [*0.03*], [*141.7*], [0.26], [252.7],
+    [50,0.1,50], [69386], [12642], [*0.09*], [*144.9*], [0.94], [509.4],
+    [75,0.1,75], [245979], [25417], [*0.24*], [*154.2*], [2.81], [1041.1],
     table.cell(rowspan: 3)[IDS],
-    [2500,2500], [5001], [119], [0.33], [*140.7*], [*0.31*], [214.6],
-    [5000,5000], [10001], [128], [1.08], [*142.9*], [*0.44*], [296.0],
-    [10000,10000], [20001], [137], [3.22], [*150.3*], [*0.60*], [342.9],
+    [2500,2500], [5001], [119], [0.20], [*142.0*], [*0.17*], [226.6],
+    [5000,5000], [10001], [128], [0.61], [*144.3*], [*0.28*], [295.7],
+    [10000,10000], [20001], [137], [2.13], [*148.4*], [*0.43*], [349.0],
     table.cell(rowspan: 2)[Robot],
-    [10,0.1], [9802], [2149], [*0.04*], [*139.9*], [0.80], [335.5],
+    [10,0.1], [9802], [2149], [*0.02*], [*139.2*], [0.55], [332.5],
     [20,0.1],
     [159202],
     [2728],
-    [*0.07*],
-    [*143.4*],
+    [*0.02*],
+    [*139.5*],
     [#text(hyphenate: false)[memout]],
     [#text(hyphenate: false)[memout]],
     table.cell(rowspan: 2)[PubGood],
-    [5,5,1,5], [1005], [13297], [*0.06*], [*140.9*], [0.58], [265.5],
-    [10,10,1,10], [11457], [106657], [*0.24*], [*155.2*], [2.26], [507.5],
+    [5,5,1,5], [1005], [13297], [*0.03*], [*141.6*], [0.31], [243.4],
+    [10,10,1,10], [11457], [106657], [*0.19*], [*158.5*], [1.58], [480.3],
     table.cell(rowspan: 2)[UserCent],
-    [1,1], [1409], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.22*], [*206.3*],
-    [2,2], [7825], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.51*], [*286.2*],
+    [1,1], [1409], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.11*], [*204.4*],
+    [2,2], [7825], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.34*], [*280.8*],
   )
 ] <model_creation_results>
 
@@ -1683,7 +1683,7 @@ The primary reason for the improved speed is that symbolic construction builds t
 
 As expected, variable ordering has a substantial impact on performance. In particular, ordering action variables before state variables can potentially result in substiantially reduced memory usage compared, allowing some models to be constructed symbolically that otherwise fail due to memory constraints.
 
-For the User-Centric case study, further testing showed that an action-first variable ordering allowed construction with about 1.5Gb of total memory usage, whereas the state-first ordering takes about 23Gb of memory. 
+For the User-Centric case study, further testing showed that an action-first variable ordering allowed construction with about 1.5Gb of total memory usage, whereas the state-first ordering takes about 23Gb of memory.
 
 That being said, we retain the state-first ordering to support the hybrid minimax algorithm described in @hybridVal.
 
@@ -1773,33 +1773,33 @@ We first consider the linear programming variants.
       [*Total \ Time\ (s)*], [*Mem\ (MB)*],
     ),
 
-    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.26*], [*158.6*], [1.55], [334.6], [1.77], [350.0],
-    [23], [*1.48*], [*205.9*], [10.01], [537.9], [9.62], [544.4],
-    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.35*], [*157.9*], [6.04], [569.8], [5.98], [547.4],
-    [23], [*2.79*], [*246.8*], [48.64], [1246.0], [46.07], [1236.4],
-    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*1.20*], [*197.2*], [7.34], [550.5], [6.60], [531.8],
-    [23], [*11.59*], [*451.8*], [43.63], [1252.6], [39.62], [1254.6],
-    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.63*], [*185.4*], [6.75], [713.9], [7.97], [700.4],
-    [5,4,0.8], [*1.01*], [*209.1*], [9.78], [850.4], [11.12], [816.5],
-    table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [3.69], [*295.9*], [*1.35*], [338.0], [1.44], [362.8],
-    [2,3,0.8], [25.99], [*417.5*], [*3.42*], [462.5], [5.03], [593.3],
-    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*4.12*], [*311.4*], [6.82], [540.1], [6.75], [534.7],
-    [13,0.1], [*14.92*], [*599.7*], [28.68], [752.1], [28.26], [795.9],
-    table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [7.59], [397.8], [*2.91*], [*397.3*], [3.15], [412.8],
-    [10,0.1], [24.48], [623.4], [6.74], [537.1], [*6.09*], [*525.4*],
-    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [7.69], [*282.7*], [4.42], [317.9], [*2.26*], [341.5],
-    [500,500], [28.06], [*294.8*], [16.93], [374.3], [*6.98*], [396.9],
-    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [2.54], [*225.9*], [4.04], [315.2], [*1.51*], [334.5],
-    [500,500], [9.20], [*276.5*], [14.92], [391.6], [*3.66*], [380.3],
+table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
+[10], [*0.11*], [*159.8*], [0.87], [322.4], [0.87], [326.3],
+ [23], [*0.83*], [*194.9*], [6.50], [524.4], [6.03], [514.8],
+ table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
+[10], [*0.16*], [*162.2*], [3.68], [540.4], [3.56], [552.7],
+ [23], [*1.18*], [*225.1*], [28.58], [1242.3], [29.97], [1248.8],
+ table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
+[10], [*2.33*], [*308.4*], [3.91], [547.5], [3.54], [543.8],
+ [23], [25.91], [*396.5*], [25.51], [1263.1], [*20.72*], [1244.3],
+ table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
+[4,4,0.8], [*0.31*], [*189.5*], [4.92], [644.4], [4.86], [668.3],
+ [5,4,0.8], [*0.71*], [*196.5*], [7.74], [798.2], [7.90], [830.1],
+ table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
+[2,2,0.8], [3.29], [*313.9*], [0.95], [345.3], [*0.91*], [353.2],
+ [2,3,0.8], [18.65], [406.1], [*2.75*], [*385.6*], [4.17], [516.8],
+ table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
+[10,0.1], [*2.63*], [*323.2*], [5.51], [516.7], [5.32], [522.4],
+ [13,0.1], [*10.03*], [*475.9*], [22.20], [763.7], [22.74], [772.0],
+ table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
+[8,0.1], [3.79], [*359.7*], [2.13], [383.0], [*2.03*], [386.6],
+ [10,0.1], [12.34], [545.4], [4.78], [515.6], [*4.55*], [*508.8*],
+ table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
+[250,250], [5.94], [*296.1*], [3.32], [332.1], [*1.55*], [333.7],
+ [500,500], [23.26], [*298.5*], [12.76], [340.4], [*5.27*], [355.1],
+ table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
+[250,250], [3.35], [*295.1*], [3.08], [327.7], [*0.98*], [326.4],
+ [500,500], [13.04], [*294.5*], [11.54], [330.5], [*2.79*], [334.5],
   )] <model_checking_total_time_and_memory>
 
 
