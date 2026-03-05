@@ -434,8 +434,11 @@ public class CSGModelChecker extends NonProbModelChecker
             sol = JDD.PermuteVariables(init, allDDRowVars, allDDColVars);
         }
 
-        trr = JDD.Times(tr.copy(), trrw.copy());
-        trr = JDD.SumAbstract(trr, allDDColVars);
+        trr = JDD.Times(avail_tr.copy(), trrw.copy());
+        // trr = JDD.Times(trrw.copy(), tr.copy());
+        // trr = JDD.SumAbstract(trr, allDDColVars);
+
+        trr = JDD.Restrict(trr, avail_tr.copy()); // attempt to minimise trr
         tr = JDD.Restrict(tr, avail_tr.copy()); // attempt to minimise tr
 
         iters = 0;

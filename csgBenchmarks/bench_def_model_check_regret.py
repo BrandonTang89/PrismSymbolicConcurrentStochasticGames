@@ -7,14 +7,14 @@ REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
         model_file="prism-examples/csgs/jamming/jamming4.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
         prop_index=1,
-        constants={"slots": 2},
+        constants={"slots": 3},
     ),
     ModelCheckBenchmarkConfig(
         name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)",
         model_file="prism-examples/csgs/jamming/jamming4.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
         prop_index=1,
-        constants={"slots": 3},
+        constants={"slots": 4},
     ),
     ModelCheckBenchmarkConfig(
         name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (small)",
@@ -35,14 +35,14 @@ REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
         model_file="prism-examples/csgs/jamming/jamming6.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
         prop_index=2,
-        constants={"slots": 1},
+        constants={"slots": 2},
     ),
     ModelCheckBenchmarkConfig(
         name='Jamming 6:<<user>> R{"rew"}max=? [ F t=slots+1 ] (medium)',
         model_file="prism-examples/csgs/jamming/jamming6.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
         prop_index=2,
-        constants={"slots": 2},
+        constants={"slots": 3},
     ),
     ModelCheckBenchmarkConfig(
         name="Aloha Backoff 3: <<usr1>>Pmax=?[F (s1=3 & t<=D)] (small)",
@@ -58,13 +58,6 @@ REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
         prop_index=3,
         constants={"bcmax": 2, "D": 3, "q": 0.8},
     ),
-    # ModelCheckBenchmarkConfig(
-    #     name='Aloha Backoff 3: <<usr1>>R{"time"}min=?[F s1=3] (small)',
-    #     model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
-    #     props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
-    #     prop_index=1, # symbolic version times out
-    #     constants={"bcmax": 1, "D": 1, "q": 0.8},
-    # ),
     ModelCheckBenchmarkConfig(
         name='Robot Coordination: <<robot1>>Pmax=? [ !"crash" U "goal1" ] (small)',
         model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
@@ -80,11 +73,18 @@ REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
         constants={"q": 0.1, "l": 4},
     ),
     ModelCheckBenchmarkConfig(
+        name='Robot Coordination: <<robot1>>R{"time1"}min=? [ F "goal1" ] (small)',
+        model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
+        props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
+        prop_index=3,
+        constants={"q": 0.1, "l": 3},
+    ),
+    ModelCheckBenchmarkConfig(
         name='Robot Coordination: <<robot1>>R{"time1"}min=? [ F "goal1" ] (medium)',
         model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
         props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
         prop_index=3,
-        constants={"q": 0.1, "l": 2},
+        constants={"q": 0.1, "l": 4},
     ),
     ModelCheckBenchmarkConfig(
         name='IDS Simple: <<policy>> R{"damage"}min=? [F r=rounds ] (Medium)',
