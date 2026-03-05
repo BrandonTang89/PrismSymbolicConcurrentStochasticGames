@@ -340,8 +340,9 @@ public class CSGModelChecker extends NonProbModelChecker
         JDD.Ref(trrw);
         JDDNode actRewardsMod = JDD.Equals(trrw, 0.0);
 
-        JDD.Ref(trans01);
-        actRewardsMod = JDD.And(actRewardsMod, trans01);
+        // original code added back dependence of S' for no reason
+        // JDD.Ref(trans01);
+        // actRewardsMod = JDD.And(actRewardsMod, trans01);
         actRewardsMod = JDD.Times(actRewardsMod, JDD.Constant(epsilon));
         JDD.Ref(trrw);
         actRewardsMod = JDD.Plus(trrw, actRewardsMod);
@@ -410,15 +411,15 @@ public class CSGModelChecker extends NonProbModelChecker
         avail_tr = model.getAvail().copy();
 
         if (inf != null && target != null) {
-            tr = JDD.Times(tr, JDD.Not(inf.copy()), JDD.Not(target.copy())); // Remember to add information about infinite/target states to solution vector
+            // tr = JDD.Times(tr, JDD.Not(inf.copy()), JDD.Not(target.copy())); // Remember to add information about infinite/target states to solution vector
             sr = JDD.Times(sr, JDD.Not(inf.copy()), JDD.Not(target.copy())); // Remember to add information about infinite/target states to solution vector
             avail_tr = JDD.Times(avail_tr, JDD.Not(inf.copy()), JDD.Not(target.copy()));
         } else if (inf != null) {
-            tr = JDD.Times(tr, JDD.Not(inf.copy()));
+            // tr = JDD.Times(tr, JDD.Not(inf.copy()));
             sr = JDD.Times(sr, JDD.Not(inf.copy()));
             avail_tr = JDD.Times(avail_tr, JDD.Not(inf.copy()));
         } else if (target != null) {
-            tr = JDD.Times(tr, JDD.Not(target.copy()));
+            // tr = JDD.Times(tr, JDD.Not(target.copy()));
             sr = JDD.Times(sr, JDD.Not(target.copy()));
             avail_tr = JDD.Times(avail_tr, JDD.Not(target.copy()));
         }
@@ -435,9 +436,6 @@ public class CSGModelChecker extends NonProbModelChecker
         }
 
         trr = JDD.Times(avail_tr.copy(), trrw.copy());
-        // trr = JDD.Times(trrw.copy(), tr.copy());
-        // trr = JDD.SumAbstract(trr, allDDColVars);
-
         trr = JDD.Restrict(trr, avail_tr.copy()); // attempt to minimise trr
         tr = JDD.Restrict(tr, avail_tr.copy()); // attempt to minimise tr
 
