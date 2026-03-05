@@ -164,21 +164,18 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
     {
         // AVOID calling super.filterReachableStates()
         // as it unnecessarily filters S' from trans and transRewards
-
-        JDD.Ref(reach);
-        trans = JDD.Apply(JDD.TIMES, reach, trans);
+        trans = JDD.Times(reach.copy(), trans);
 
         // recalculate 0-1 version of trans
         JDD.Deref(trans01);
-        JDD.Ref(trans);
-        trans01 = JDD.GreaterThan(trans, 0);
+        trans01 = JDD.GreaterThan(trans.copy(), 0);
 
         // remove non-reachable states from state/transition rewards
         for (int i = 0; i < numRewardStructs; i++) {
             // state rewards vector
-            stateRewards[i] = JDD.Apply(JDD.TIMES, reach.copy(), stateRewards[i]);
+            stateRewards[i] = JDD.Times(reach.copy(), stateRewards[i]);
             // transition reward matrix
-            transRewards[i] = JDD.Apply(JDD.TIMES, reach.copy(), transRewards[i]);
+            transRewards[i] = JDD.Times(reach.copy(), transRewards[i]);
         }
 
         // filter start states, work out number of initial states
@@ -189,8 +186,8 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         numTransitions = JDD.GetNumMinterms(trans01, getNumDDVarsInTrans());
 
         // Update avail
-        JDD.Deref(this.avail);
-        this.avail = JDD.ThereExists(this.trans01.copy(), allDDColVars);
+        JDD.Deref(avail);
+        this.avail = JDD.ThereExists(trans01.copy(), allDDColVars);
     }
 
     @Override

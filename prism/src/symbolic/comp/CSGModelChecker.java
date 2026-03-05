@@ -230,8 +230,7 @@ public class CSGModelChecker extends NonProbModelChecker
         else {
             JDDNode sol = rewards.getBDDFromInterval(opInfo.getRelOp(), opInfo.getBound());
             // Remove unreachable states from solution
-            JDD.Ref(reach);
-            sol = JDD.And(sol, reach);
+            sol = JDD.And(sol, reach.copy());
             // Free vector
             rewards.clear();
             return new StateValuesMTBDD(sol, model);
@@ -321,10 +320,8 @@ public class CSGModelChecker extends NonProbModelChecker
         // minimise rewards. The complement of this set is the set of states from which C can potentially be forced to accumulate rewards indefinitely. 
 
         long timerPrecomp = System.currentTimeMillis();
-        JDD.Ref(target);
-        inf = prob1(JDD.Constant(1), target, !min1, !min2);
-        JDD.Ref(reach);
-        inf = JDD.And(JDD.Not(inf), reach);
+        inf = prob1(JDD.Constant(1), target.copy(), !min1, !min2);
+        inf = JDD.And(JDD.Not(inf), reach.copy());
         timerPrecomp = System.currentTimeMillis() - timerPrecomp;
         mainLog.println("Precomputation took " + timerPrecomp / 1000.0 + " seconds.");
 
@@ -335,23 +332,17 @@ public class CSGModelChecker extends NonProbModelChecker
         // Would be good to add an allNonZero check at some point, as precomputation would not be required. //
         double epsilon = Math.min(minRewards, maxRewards * 0.01);
 
-        JDD.Ref(strw);
-        JDDNode sttRewardsMod = JDD.Equals(strw, 0.0);
-        JDD.Ref(trrw);
-        JDDNode actRewardsMod = JDD.Equals(trrw, 0.0);
+        JDDNode sttRewardsMod = JDD.Equals(strw.copy(), 0.0);
+        JDDNode actRewardsMod = JDD.Equals(trrw.copy(), 0.0);
 
         // original code added back dependence of S' for no reason
-        // JDD.Ref(trans01);
-        // actRewardsMod = JDD.And(actRewardsMod, trans01);
+        // actRewardsMod = JDD.And(actRewardsMod, trans01.copy());
         actRewardsMod = JDD.Times(actRewardsMod, JDD.Constant(epsilon));
-        JDD.Ref(trrw);
-        actRewardsMod = JDD.Plus(trrw, actRewardsMod);
+        actRewardsMod = JDD.Plus(trrw.copy(), actRewardsMod);
 
         sttRewardsMod = JDD.Times(sttRewardsMod, JDD.Constant(epsilon));
-        JDD.Ref(strw);
-        JDD.Ref(reach);
-        JDD.Ref(target);
-        sttRewardsMod = JDD.Times(JDD.Plus(sttRewardsMod, strw), reach, JDD.Not(target), JDD.Not(inf.copy())); // This probably can and should be simplified
+        sttRewardsMod = JDD.Plus(sttRewardsMod, strw.copy());
+        sttRewardsMod = JDD.Times(sttRewardsMod, JDD.Not(target.copy()), JDD.Not(inf.copy()));
 
         init = null;
         try {
@@ -431,8 +422,7 @@ public class CSGModelChecker extends NonProbModelChecker
                 sol = JDD.ITE(inf.copy(), JDD.PlusInfinity(), JDD.Constant(0));
             }
         } else {
-            JDD.Ref(init);
-            sol = JDD.PermuteVariables(init, allDDRowVars, allDDColVars);
+            sol = JDD.PermuteVariables(init.copy(), allDDRowVars, allDDColVars);
         }
 
         trr = JDD.Times(avail_tr.copy(), trrw.copy());
@@ -452,7 +442,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
             // Matrix multiply: trans * target; add transition rewards
             sol = JDD.MatrixMultiply(tr.copy(), sol, allDDColVars, JDD.CMU);
-            sol = JDD.Apply(JDD.PLUS, sol, trr.copy());
+            sol = JDD.Plus(sol, trr.copy());
             sol = JDD.Times(sol, avail_tr.copy());
 
             // Max (P1) and min (P2)
@@ -810,30 +800,19 @@ public class CSGModelChecker extends NonProbModelChecker
         // Compute trivial yes/no/maybe states
         if (b2.equals(JDD.ZERO)) {
             yes = JDD.Constant(0);
-            JDD.Ref(reach);
-            no = reach;
+            no = reach.copy();
             maybe = JDD.Constant(0);
         } else if (b1.equals(JDD.ZERO)) {
-            JDD.Ref(b2);
-            yes = b2;
-            JDD.Ref(reach);
-            JDD.Ref(b2);
-            no = JDD.And(reach, JDD.Not(b2));
+            yes = b2.copy();
+            no = JDD.And(reach.copy(), JDD.Not(b2.copy()));
             maybe = JDD.Constant(0);
         } else {
             // Yes
-            JDD.Ref(b2);
-            yes = b2;
+            yes = b2.copy();
             // No
-            JDD.Ref(reach);
-            JDD.Ref(b1);
-            JDD.Ref(b2);
-            no = JDD.And(reach, JDD.Not(JDD.Or(b1, b2)));
+            no = JDD.And(reach.copy(), JDD.Not(JDD.Or(b1.copy(), b2.copy())));
             // Maybe
-            JDD.Ref(reach);
-            JDD.Ref(yes);
-            JDD.Ref(no);
-            maybe = JDD.And(reach, JDD.Not(JDD.Or(yes, no)));
+            maybe = JDD.And(reach.copy(), JDD.Not(JDD.Or(yes.copy(), no.copy())));
         }
 
         // Print out yes/no/maybe
@@ -866,6 +845,15 @@ public class CSGModelChecker extends NonProbModelChecker
     }
 
     // ==== Precomputation Methods ====
+    /**
+     * Almost surely probabilistic reachability precomputation. <br>
+     * [DEREFS: remain, target, REFS result ]
+     * @param remain The states we should remain in
+     * @param target The target states
+     * @param min1   Whether coalition 1 is minimising
+     * @param min2   Whether coalition 2 is minimising
+     * @return       Set of states with prob 1 of being reached
+     */
     protected JDDNode prob1(JDDNode remain, JDDNode target, boolean min1, boolean min2)
     {
         if (min1) {
@@ -967,6 +955,16 @@ public class CSGModelChecker extends NonProbModelChecker
         return p1;
     }
 
+    /**
+     * Nodes from which there is 0 probability for target to be reached via remain <br>
+     * [DEREFS: remain, target, REFS result ]
+     * 
+     * @param remain The states we should remain in
+     * @param target The target states
+     * @param min1   Whether coalition 1 is minimising 
+     * @param min2   Whether coalition 2 is minimising
+     * @return       Set of states with probability 0 of being reached
+     */
     protected JDDNode prob0(JDDNode remain, JDDNode target, boolean min1, boolean min2)
     {
         if (min1) {
@@ -1051,15 +1049,11 @@ public class CSGModelChecker extends NonProbModelChecker
         // Compute yes/no/maybe states
         if (b2.equals(JDD.ZERO)) {
             yes = JDD.Constant(0);
-            JDD.Ref(reach);
-            no = reach;
+            no = reach.copy();
             maybe = JDD.Constant(0);
         } else if (b1.equals(JDD.ZERO)) {
-            JDD.Ref(b2);
-            yes = b2;
-            JDD.Ref(reach);
-            JDD.Ref(b2);
-            no = JDD.And(reach, JDD.Not(b2));
+            yes = b2.copy();
+            no = JDD.And(reach.copy(), JDD.Not(b2.copy()));
             maybe = JDD.Constant(0);
         } else {
             // Precomputation
@@ -1292,17 +1286,17 @@ public class CSGModelChecker extends NonProbModelChecker
             double alpha_weight = Math.pow((double) iters, alpha);
             double beta_weight = Math.pow((double) iters, beta);
             JDDNode regret_maxi_disc = JDD.ITE(JDD.GreaterThan(regret_maxi.copy(), 0.0),
-                    JDD.Apply(JDD.TIMES, regret_maxi.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
-                    JDD.Apply(JDD.TIMES, regret_maxi.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
+                    JDD.Times(regret_maxi.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
+                    JDD.Times(regret_maxi.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
             JDDNode regret_mini_disc = JDD.ITE(JDD.GreaterThan(regret_mini.copy(), 0.0),
-                    JDD.Apply(JDD.TIMES, regret_mini.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
-                    JDD.Apply(JDD.TIMES, regret_mini.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
+                    JDD.Times(regret_mini.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
+                    JDD.Times(regret_mini.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
             JDD.Deref(regret_maxi);
             JDD.Deref(regret_mini);
 
             // Add instant regret
-            regret_maxi = JDD.Apply(JDD.PLUS, regret_maxi_disc, instant_regret_maxi);
-            regret_mini = JDD.Apply(JDD.PLUS, regret_mini_disc, instant_regret_mini);
+            regret_maxi = JDD.Plus(regret_maxi_disc, instant_regret_maxi);
+            regret_mini = JDD.Plus(regret_mini_disc, instant_regret_mini);
 
             // Compute new strategies based on positive part
             JDDNode positive_regret_maxi = JDD.Max(JDD.Constant(0), regret_maxi.copy());
@@ -1465,17 +1459,17 @@ public class CSGModelChecker extends NonProbModelChecker
             double alpha_weight = Math.pow((double) iters, alpha);
             double beta_weight = Math.pow((double) iters, beta);
             JDDNode regret_maxi_disc = JDD.ITE(JDD.GreaterThan(regret_maxi.copy(), 0.0),
-                    JDD.Apply(JDD.TIMES, regret_maxi.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
-                    JDD.Apply(JDD.TIMES, regret_maxi.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
+                    JDD.Times(regret_maxi.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
+                    JDD.Times(regret_maxi.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
             JDDNode regret_mini_disc = JDD.ITE(JDD.GreaterThan(regret_mini.copy(), 0.0),
-                    JDD.Apply(JDD.TIMES, regret_mini.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
-                    JDD.Apply(JDD.TIMES, regret_mini.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
+                    JDD.Times(regret_mini.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
+                    JDD.Times(regret_mini.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
             JDD.Deref(regret_maxi);
             JDD.Deref(regret_mini);
 
             // Add instant regret
-            regret_maxi = JDD.Apply(JDD.PLUS, regret_maxi_disc, instant_regret_maxi);
-            regret_mini = JDD.Apply(JDD.PLUS, regret_mini_disc, instant_regret_mini);
+            regret_maxi = JDD.Plus(regret_maxi_disc, instant_regret_maxi);
+            regret_mini = JDD.Plus(regret_mini_disc, instant_regret_mini);
 
             // Compute new strategies based on positive part
             JDDNode positive_regret_maxi = JDD.Max(JDD.Constant(0), regret_maxi.copy());

@@ -902,7 +902,7 @@ public class Modules2MTBDD
 			id = JDD.Constant(1);
 			for (j = 0; j < numVars; j++) {
 				if (varList.getModule(j) == i) {
-					id = JDD.Apply(JDD.TIMES, id, varIdentities[j].copy());
+					id = JDD.Times(id, varIdentities[j].copy());
 				}
 			}
 			moduleIdentities[i] = id;
@@ -927,7 +927,7 @@ public class Modules2MTBDD
 			// obtain range dd by abstracting from identity matrix
 			varColRangeDDs[i] = JDD.SumAbstract(varIdentities[i].copy(), varDDRowVars[i]);
 			// build up range for whole system as we go
-			range = JDD.Apply(JDD.TIMES, range, varRangeDDs[i].copy());
+			range = JDD.Times(range, varRangeDDs[i].copy());
 		}
 		// module ranges
 		moduleRangeDDs = new JDDNode[numModules];
@@ -955,7 +955,7 @@ public class Modules2MTBDD
 			CSGModuleDDs modDDs = translateCSGModule(i, player);
 			// Combine
 			if (player == -1) {
-				nonPlayerDDs = JDD.Apply(JDD.TIMES, nonPlayerDDs, modDDs.trans.copy());
+				nonPlayerDDs = JDD.Times(nonPlayerDDs, modDDs.trans.copy());
 			} else {
 				assert player >= 0 && player < numPlayers : "Invalid player for module";
 
@@ -965,8 +965,8 @@ public class Modules2MTBDD
 					assert playerModuleIdentitiesDD[player] == null : "Player module identity dd already set!";
 					playerModuleIdentitiesDD[player] = moduleIdentities[i].copy();
 				} else {
-					playerModuleDDs[player] = JDD.Apply(JDD.TIMES, playerModuleDDs[player], modDDs.trans.copy());
-					playerModuleIdentitiesDD[player] = JDD.Apply(JDD.TIMES, playerModuleIdentitiesDD[player], moduleIdentities[i].copy());
+					playerModuleDDs[player] = JDD.Times(playerModuleDDs[player], modDDs.trans.copy());
+					playerModuleIdentitiesDD[player] = JDD.Times(playerModuleIdentitiesDD[player], moduleIdentities[i].copy());
 				}
 
 				// Update available actions across player modules
@@ -976,7 +976,7 @@ public class Modules2MTBDD
 						if (!available.containsKey(actionIdx)) {
 							available.put(actionIdx, JDD.Constant(1));
 						}
-						available.put(actionIdx, JDD.Apply(JDD.TIMES, available.get(actionIdx), actionAvailable.copy()));
+						available.put(actionIdx, JDD.Times(available.get(actionIdx), actionAvailable.copy()));
 					}
 				}
 			}
@@ -984,7 +984,7 @@ public class Modules2MTBDD
 		}
 
 		// JDDNode transitions = JDD.Constant(1);
-		// transitions = JDD.Apply(JDD.TIMES, transitions, modDDs.trans.copy());
+		// transitions = JDD.Times(transitions, modDDs.trans.copy());
 		trans = nonPlayerDDs; // consume non-player modules
 		for (int p = 0; p < numPlayers; p++) {
 			assert playerModuleDDs[p] != null : "Player " + p + " has no modules!";
@@ -993,11 +993,11 @@ public class Modules2MTBDD
 			for (int actionIdx : csgHelpers.getPlayerActions(p)) {
 				if (available.containsKey(actionIdx)) {
 					// action is available in some module
-					deadlock_p = JDD.Apply(JDD.TIMES, deadlock_p, JDD.Not(available.get(actionIdx))); // consume available[actionIdx]
+					deadlock_p = JDD.Times(deadlock_p, JDD.Not(available.get(actionIdx))); // consume available[actionIdx]
 				}
 			}
 			JDDNode idleTransition = JDD.Times(translateAction(0, p), deadlock_p, playerModuleIdentitiesDD[p]); // consume identity, deadlock_p
-			trans = JDD.Apply(JDD.TIMES, trans, JDD.Apply(JDD.PLUS, playerModuleDDs[p], idleTransition)); // consume playerModuleDDs[p], idleTransition
+			trans = JDD.Times(trans, JDD.Plus(playerModuleDDs[p], idleTransition)); // consume playerModuleDDs[p], idleTransition
 		}
 	}
 
@@ -1129,7 +1129,7 @@ public class Modules2MTBDD
 			System.out.println("Translating CSG module " + module.getName() + ", command " + l);
 			CSGCommandDDs cmdDDs = translateCSGCommand(moduleIdx, l, player);
 			// Combine
-			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.Times(JDD.And(cmdDDs.actions.copy(), cmdDDs.guard.copy()), cmdDDs.up.copy()));
+			transitions = JDD.Plus(transitions, JDD.Times(JDD.And(cmdDDs.actions.copy(), cmdDDs.guard.copy()), cmdDDs.up.copy()));
 
 			if (player == -1) {
 				covered = JDD.Or(covered, JDD.And(cmdDDs.actions.copy(), cmdDDs.guard.copy()));
@@ -1147,7 +1147,7 @@ public class Modules2MTBDD
 		if (player == -1) {
 			System.out.println("Non-player module detected: " + module.getName());
 			// we also need to enable identity transitions for non-player modules
-			transitions = JDD.Apply(JDD.PLUS, transitions, JDD.Times(JDD.Not(covered), moduleIdentities[moduleIdx].copy()));
+			transitions = JDD.Plus(transitions, JDD.Times(JDD.Not(covered), moduleIdentities[moduleIdx].copy()));
 		} else {
 			JDD.Deref(covered);
 		}
@@ -1195,7 +1195,7 @@ public class Modules2MTBDD
 			}
 			// for each action, build up action dd
 			JDDNode actDD = translateAction(act, csgHelpers.getPlayerForAction(act));
-			cmdDDs.actions = JDD.Apply(JDD.TIMES, cmdDDs.actions, actDD);
+			cmdDDs.actions = JDD.Times(cmdDDs.actions, actDD);
 		}
 
 		// Update
@@ -1284,7 +1284,7 @@ public class Modules2MTBDD
 					JDD.Ref(v);
 					tmp = JDD.And(tmp, JDD.Not(v));
 				}
-				sysDDs.ind.trans = JDD.Apply(JDD.TIMES, sysDDs.ind.trans, tmp);
+				sysDDs.ind.trans = JDD.Times(sysDDs.ind.trans, tmp);
 				sysDDs.ind.max = max;
 			}
 			// check each synchronous bit has this many variables
@@ -1296,7 +1296,7 @@ public class Modules2MTBDD
 						JDD.Ref(v);
 						tmp = JDD.And(tmp, JDD.Not(v));
 					}
-					sysDDs.synchs[i].trans = JDD.Apply(JDD.TIMES, sysDDs.synchs[i].trans, tmp);
+					sysDDs.synchs[i].trans = JDD.Times(sysDDs.synchs[i].trans, tmp);
 					sysDDs.synchs[i].max = max;
 				}
 			}
@@ -1306,7 +1306,7 @@ public class Modules2MTBDD
 			for (i = 0; i < numSynchs; i++) {
 				tmp = JDD.And(tmp, JDD.Not(ddSynchVars[i].copy()));
 			}
-			sysDDs.ind.trans = JDD.Apply(JDD.TIMES, tmp, sysDDs.ind.trans);
+			sysDDs.ind.trans = JDD.Times(tmp, sysDDs.ind.trans);
 			// synchronous bits
 			for (i = 0; i < numSynchs; i++) {
 				tmp = JDD.Constant(1);
@@ -1317,7 +1317,7 @@ public class Modules2MTBDD
 						tmp = JDD.And(tmp, JDD.Not(ddSynchVars[j].copy()));
 					}
 				}
-				sysDDs.synchs[i].trans = JDD.Apply(JDD.TIMES, tmp, sysDDs.synchs[i].trans);
+				sysDDs.synchs[i].trans = JDD.Times(tmp, sysDDs.synchs[i].trans);
 			}
 		}
 
@@ -1332,9 +1332,9 @@ public class Modules2MTBDD
 			transRewards[j] = sysDDs.ind.rewards[j];
 		}
 		for (i = 0; i < numSynchs; i++) {
-			trans = JDD.Apply(JDD.PLUS, trans, sysDDs.synchs[i].trans.copy());
+			trans = JDD.Plus(trans, sysDDs.synchs[i].trans.copy());
 			for (j = 0; j < n; j++) {
-				transRewards[j] = JDD.Apply(JDD.PLUS, transRewards[j], sysDDs.synchs[i].rewards[j]);
+				transRewards[j] = JDD.Plus(transRewards[j], sysDDs.synchs[i].rewards[j]);
 			}
 		}
 		// For D/CTMCs, final rewards are scaled by dividing by total prob/rate for each transition
@@ -1382,10 +1382,10 @@ public class Modules2MTBDD
 				// as they are encoded as 0 anyway
 				//JDD.Ref(sysDDs.ind.trans);
 				//tmp = JDD.ThereExists(JDD.GreaterThan(sysDDs.ind.trans, 0), allDDColVars);
-				//transActions = JDD.Apply(JDD.PLUS, transActions, JDD.Apply(JDD.TIMES, tmp, JDD.Constant(1)));
+				//transActions = JDD.Plus(transActions, JDD.Times(tmp, JDD.Constant(1)));
 				for (i = 0; i < numSynchs; i++) {
 					tmp = JDD.ThereExists(JDD.GreaterThan(sysDDs.synchs[i].trans.copy(), 0), allDDColVars);
-					transActions = JDD.Apply(JDD.PLUS, transActions, JDD.Apply(JDD.TIMES, tmp, JDD.Constant(1 + i)));
+					transActions = JDD.Plus(transActions, JDD.Times(tmp, JDD.Constant(1 + i)));
 				}
 				break;
 			case DTMC:
@@ -1526,7 +1526,7 @@ public class Modules2MTBDD
 			}
 
 			// compute identity
-			sysDDs.id = JDD.Apply(JDD.TIMES, sysDDs1.id, sysDDs2.id);
+			sysDDs.id = JDD.Times(sysDDs1.id, sysDDs2.id);
 
 			// combine lists of synchs
 			sysDDs.allSynchs.addAll(sysDDs1.allSynchs);
@@ -1565,7 +1565,7 @@ public class Modules2MTBDD
 			}
 
 			// compute identity
-			sysDDs.id = JDD.Apply(JDD.TIMES, sysDDs1.id, sysDDs2.id);
+			sysDDs.id = JDD.Times(sysDDs1.id, sysDDs2.id);
 
 			// combine lists of synchs
 			sysDDs.allSynchs.addAll(sysDDs1.allSynchs);
@@ -1623,7 +1623,7 @@ public class Modules2MTBDD
 		}
 
 		// combine mtbdds for identity matrices
-		sysDDs.id = JDD.Apply(JDD.TIMES, sysDDs1.id, sysDDs2.id);
+		sysDDs.id = JDD.Times(sysDDs1.id, sysDDs2.id);
 
 		// combine lists of synchs
 		sysDDs.allSynchs.addAll(sysDDs1.allSynchs);
@@ -1779,7 +1779,7 @@ public class Modules2MTBDD
 		// then transitions
 		JDD.Ref(compDDs1.trans);
 		JDD.Ref(compDDs2.trans);
-		compDDs.trans = JDD.Apply(JDD.TIMES, compDDs1.trans, compDDs2.trans);
+		compDDs.trans = JDD.Times(compDDs1.trans, compDDs2.trans);
 		// compute new min/max
 		compDDs.min = (compDDs1.min < compDDs2.min) ? compDDs1.min : compDDs2.min;
 		compDDs.max = (compDDs1.max > compDDs2.max) ? compDDs1.max : compDDs2.max;
@@ -1799,9 +1799,9 @@ public class Modules2MTBDD
 
 		// add identities to mtbdds for transitions
 		JDD.Ref(id2);
-		compDDs1.trans = JDD.Apply(JDD.TIMES, compDDs1.trans, id2);
+		compDDs1.trans = JDD.Times(compDDs1.trans, id2);
 		JDD.Ref(id1);
-		compDDs2.trans = JDD.Apply(JDD.TIMES, compDDs2.trans, id1);
+		compDDs2.trans = JDD.Times(compDDs2.trans, id1);
 
 		compDDs = combineComponentDDs(compDDs1, compDDs2);
 
@@ -1820,7 +1820,7 @@ public class Modules2MTBDD
 		// if no nondeterminism - just add
 		if (modelType != ModelType.MDP && modelType != ModelType.SMG) {
 			compDDs.guards = JDD.Or(compDDs1.guards, compDDs2.guards);
-			compDDs.trans = JDD.Apply(JDD.PLUS, compDDs1.trans, compDDs2.trans);
+			compDDs.trans = JDD.Plus(compDDs1.trans, compDDs2.trans);
 			compDDs.min = 0;
 			compDDs.max = 0;
 		}
@@ -1851,7 +1851,7 @@ public class Modules2MTBDD
 					JDD.Ref(v);
 					tmp = JDD.And(tmp, JDD.Not(v));
 				}
-				compDDs2.trans = JDD.Apply(JDD.TIMES, compDDs2.trans, tmp);
+				compDDs2.trans = JDD.Times(compDDs2.trans, tmp);
 				compDDs2.max = compDDs1.max;
 			} else if (compDDs2.max > compDDs1.max) {
 				tmp = JDD.Constant(1);
@@ -1860,7 +1860,7 @@ public class Modules2MTBDD
 					JDD.Ref(v);
 					tmp = JDD.And(tmp, JDD.Not(v));
 				}
-				compDDs1.trans = JDD.Apply(JDD.TIMES, compDDs1.trans, tmp);
+				compDDs1.trans = JDD.Times(compDDs1.trans, tmp);
 				compDDs1.max = compDDs2.max;
 			}
 			// and then combine
@@ -1953,10 +1953,10 @@ public class Modules2MTBDD
 				player = modulesFile.getPlayerForAction(command.getSynch());
 			}
 			if (player != -1) {
-				guardDD = JDD.Apply(JDD.TIMES, guardDD, ddPlayerVars[player].copy());
+				guardDD = JDD.Times(guardDD, ddPlayerVars[player].copy());
 			} else {
 				for (int p = 0; p < numPlayers; p++) {
-					guardDD = JDD.Apply(JDD.TIMES, guardDD, JDD.Not(ddPlayerVars[p].copy()));
+					guardDD = JDD.Times(guardDD, JDD.Not(ddPlayerVars[p].copy()));
 				}
 			}
 		}
@@ -2795,7 +2795,7 @@ public class Modules2MTBDD
 		mainLog.print("trans: ");
 		mainLog.println(JDD.GetInfoString(trans, (modelType == ModelType.MDP) ? (allDDRowVars.n() * 2 + allDDNondetVars.n()) : (allDDRowVars.n() * 2)));
 		JDD.Ref(symm);
-		trans = JDD.Apply(JDD.TIMES, trans, symm);
+		trans = JDD.Times(trans, symm);
 		//mainLog.print("trans (symm): ");
 		//mainLog.println(JDD.GetInfoString(trans, (type==ModulesFile.NONDETERMINISTIC)?(allDDRowVars.n()*2+allDDNondetVars.n()):(allDDRowVars.n()*2)));
 
@@ -2805,7 +2805,7 @@ public class Modules2MTBDD
 			mainLog.println(
 					JDD.GetInfoString(transRewards[k], (modelType == ModelType.MDP) ? (allDDRowVars.n() * 2 + allDDNondetVars.n()) : (allDDRowVars.n() * 2)));
 			JDD.Ref(symm);
-			transRewards[k] = JDD.Apply(JDD.TIMES, transRewards[k], symm);
+			transRewards[k] = JDD.Times(transRewards[k], symm);
 			//mainLog.print("transrew["+k+"] (symm): ");
 			//mainLog.println(JDD.GetInfoString(transRewards[k], (type==ModulesFile.NONDETERMINISTIC)?(allDDRowVars.n()*2+allDDNondetVars.n()):(allDDRowVars.n()*2)));
 		}
@@ -2826,7 +2826,7 @@ public class Modules2MTBDD
 				// identify offending block in trans
 				JDD.Ref(transNew);
 				JDD.Ref(nonSymms[j]);
-				tmp = JDD.Apply(JDD.TIMES, transNew, JDD.PermuteVariables(nonSymms[j], allDDRowVars, allDDColVars));
+				tmp = JDD.Times(transNew, JDD.PermuteVariables(nonSymms[j], allDDRowVars, allDDColVars));
 				//mainLog.print("bad block: ");
 				//mainLog.println(JDD.GetInfoString(tmp, (type==ModulesFile.NONDETERMINISTIC)?(allDDRowVars.n()*2+allDDNondetVars.n()):(allDDRowVars.n()*2)));
 
@@ -2845,7 +2845,7 @@ public class Modules2MTBDD
 				// insert swapped block
 				JDD.Ref(nonSymms[j]);
 				JDD.Ref(tmp);
-				transNew = JDD.ITE(JDD.PermuteVariables(nonSymms[j], allDDRowVars, allDDColVars), JDD.Constant(0), JDD.Apply(JDD.PLUS, transNew, tmp));
+				transNew = JDD.ITE(JDD.PermuteVariables(nonSymms[j], allDDRowVars, allDDColVars), JDD.Constant(0), JDD.Plus(transNew, tmp));
 				//mainLog.print("trans (symm): ");
 				//mainLog.println(JDD.GetInfoString(transNew, (type==ModulesFile.NONDETERMINISTIC)?(allDDRowVars.n()*2+allDDNondetVars.n()):(allDDRowVars.n()*2)));
 				JDD.Deref(tmp);
@@ -2854,7 +2854,7 @@ public class Modules2MTBDD
 					// identify offending block in trans rewards
 					JDD.Ref(transRewards[k]);
 					JDD.Ref(nonSymms[j]);
-					tmp = JDD.Apply(JDD.TIMES, transRewards[k], JDD.PermuteVariables(nonSymms[j], allDDRowVars, allDDColVars));
+					tmp = JDD.Times(transRewards[k], JDD.PermuteVariables(nonSymms[j], allDDRowVars, allDDColVars));
 					//mainLog.print("bad block: ");
 					//mainLog.println(JDD.GetInfoString(tmp, (type==ModulesFile.NONDETERMINISTIC)?(allDDRowVars.n()*2+allDDNondetVars.n()):(allDDRowVars.n()*2)));
 
@@ -2867,7 +2867,7 @@ public class Modules2MTBDD
 					JDD.Ref(nonSymms[j]);
 					JDD.Ref(tmp);
 					transRewards[k] = JDD.ITE(JDD.PermuteVariables(nonSymms[j], allDDRowVars, allDDColVars), JDD.Constant(0),
-							JDD.Apply(JDD.PLUS, transRewards[k], tmp));
+							JDD.Plus(transRewards[k], tmp));
 					//mainLog.print("transrew["+k+"] (symm): ");
 					//mainLog.println(JDD.GetInfoString(transRewards[k], (type==ModulesFile.NONDETERMINISTIC)?(allDDRowVars.n()*2+allDDNondetVars.n()):(allDDRowVars.n()*2)));
 					JDD.Deref(tmp);
