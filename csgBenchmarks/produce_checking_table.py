@@ -5,8 +5,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from enum import Enum
 
-# csv_file = "csgBenchmarks/results/model_check_benchmarks.csv"
-csv_file = "csgBenchmarks/results/model_check_benchmarks_regret.csv"
+csv_file = "csgBenchmarks/results/model_check_benchmarks.csv"
+# csv_file = "csgBenchmarks/results/model_check_benchmarks_regret.csv"
 
 name_abbrev = {
     "Jamming 4": "Jam4",
@@ -17,6 +17,7 @@ name_abbrev = {
     "Public Good": "PubGood",
     "User Centric": "UserCent",
     "Robot Coordination 2": "Robot",
+    "Robot Coordination": "Robot",
 }
 
 
@@ -43,15 +44,15 @@ class ModeColumns(Enum):
 
 Column = CommonColumns | tuple[Modes, ModeColumns]
 
-# order: list[Column] = [
-#     CommonColumns.ARGS,
-#     (Modes.Symbolic, ModeColumns.TOTAL_TIME),
-#     (Modes.Symbolic, ModeColumns.MEM),
-#     (Modes.Explicit, ModeColumns.TOTAL_TIME),
-#     (Modes.Explicit, ModeColumns.MEM),
-#     (Modes.ExplicitCache, ModeColumns.TOTAL_TIME),
-#     (Modes.ExplicitCache, ModeColumns.MEM),
-# ]
+order: list[Column] = [
+    CommonColumns.ARGS,
+    (Modes.Symbolic, ModeColumns.TOTAL_TIME),
+    (Modes.Symbolic, ModeColumns.MEM),
+    (Modes.Explicit, ModeColumns.TOTAL_TIME),
+    (Modes.Explicit, ModeColumns.MEM),
+    (Modes.ExplicitCache, ModeColumns.TOTAL_TIME),
+    (Modes.ExplicitCache, ModeColumns.MEM),
+]
 
 
 # order: list[Column] = [
@@ -74,17 +75,17 @@ Column = CommonColumns | tuple[Modes, ModeColumns]
 #     (Modes.ExplicitCache, ModeColumns.QUANT_TIME),
 # ]
 
-order: list[Column] = [
-    CommonColumns.ARGS,
-    (Modes.SymbolicReg, ModeColumns.QUAL_TIME),
-    (Modes.SymbolicReg, ModeColumns.QUANT_TIME),
-    (Modes.SymbolicReg, ModeColumns.TOTAL_TIME),
-    (Modes.SymbolicReg, ModeColumns.MEM),
-    (Modes.ExplicitReg, ModeColumns.QUAL_TIME),
-    (Modes.ExplicitReg, ModeColumns.QUANT_TIME),
-    (Modes.ExplicitReg, ModeColumns.TOTAL_TIME),
-    (Modes.ExplicitReg, ModeColumns.MEM),
-]
+# order: list[Column] = [
+#     CommonColumns.ARGS,
+#     (Modes.SymbolicReg, ModeColumns.QUAL_TIME),
+#     (Modes.SymbolicReg, ModeColumns.QUANT_TIME),
+#     (Modes.SymbolicReg, ModeColumns.TOTAL_TIME),
+#     (Modes.SymbolicReg, ModeColumns.MEM),
+#     (Modes.ExplicitReg, ModeColumns.QUAL_TIME),
+#     (Modes.ExplicitReg, ModeColumns.QUANT_TIME),
+#     (Modes.ExplicitReg, ModeColumns.TOTAL_TIME),
+#     (Modes.ExplicitReg, ModeColumns.MEM),
+# ]
 
 
 class PropTypes(Enum):

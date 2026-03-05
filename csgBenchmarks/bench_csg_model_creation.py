@@ -346,14 +346,19 @@ Examples:
     parser.add_argument(
         "--csv",
         metavar="FILE",
-        help="Export results to CSV file",
-        default="csgBenchmarks/results/model_creation_benchmarks.csv",
+        help="Export results to CSV file, or use 'default' for a default file name",
     )
     return parser.parse_args()
 
 
 def main():
     args = parse_args()
+
+    default_csv = "csgBenchmarks/results/model_creation_benchmarks.csv"
+    csv_filename = args.csv if args.csv != "default" else default_csv
+
+    if csv_filename:
+        print(f"CSV output enabled. Results will be saved to: {csv_filename}")
 
     # Filter benchmarks if requested
     benchmarks = BENCHMARKS
@@ -403,8 +408,8 @@ def main():
     print_results_table(results)
 
     # Export to CSV if requested
-    if args.csv:
-        export_csv(results, args.csv)
+    if csv_filename:
+        export_csv(results, csv_filename)
 
     return 0
 

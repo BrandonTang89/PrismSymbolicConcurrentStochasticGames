@@ -250,11 +250,15 @@ def get_typst_rows(results: list[TestSet]) -> str:
                     symbolic_mem_str = "N/A"
                     explicit_mem_str = "N/A"
 
+            if run.mtbdd_nodes == 0:
+                mtbdd_nodes_str = "NA"
+            else:
+                mtbdd_nodes_str = str(run.mtbdd_nodes)
             # Build row data based on column order
             column_data = {
                 Column.ARGS: f"[{','.join(run.param_values)}]",
                 Column.STATES: f"[{run.states}]",
-                Column.MTBDD_NODES: f"[{run.mtbdd_nodes}]",
+                Column.MTBDD_NODES: f"[{mtbdd_nodes_str}]",
                 Column.SYMBOLIC_TIME: f"[{symbolic_time_str}]",
                 Column.SYMBOLIC_MEM: f"[{symbolic_mem_str}]",
                 Column.EXPLICIT_TIME: f"[{explicit_time_str}]",
@@ -265,7 +269,10 @@ def get_typst_rows(results: list[TestSet]) -> str:
             row_cells = [column_data[col] for col in order]
 
             # replace N/A with memout
-            row_cells = [cell.replace("N/A", "#text(hyphenate: false)[memout]") for cell in row_cells]
+            row_cells = [
+                cell.replace("N/A", "#text(hyphenate: false)[memout]")
+                for cell in row_cells
+            ]
             output += f"{', '.join(row_cells)},\n "
     return output
 

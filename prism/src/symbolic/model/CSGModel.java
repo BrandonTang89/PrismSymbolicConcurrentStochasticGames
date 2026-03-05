@@ -162,14 +162,35 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
     @Override
     public void filterReachableStates()
     {
-        super.filterReachableStates();
-        
-        // Update avail and transRewards to be more compact, ignoring dummy values
+        // AVOID calling super.filterReachableStates()
+        // as it unnecessarily filters S' from trans and transRewards
+
+        JDD.Ref(reach);
+        trans = JDD.Apply(JDD.TIMES, reach, trans);
+
+        // recalculate 0-1 version of trans
+        JDD.Deref(trans01);
+        JDD.Ref(trans);
+        trans01 = JDD.GreaterThan(trans, 0);
+
+        // remove non-reachable states from state/transition rewards
+        for (int i = 0; i < numRewardStructs; i++) {
+            // state rewards vector
+            stateRewards[i] = JDD.Apply(JDD.TIMES, reach.copy(), stateRewards[i]);
+            // transition reward matrix
+            transRewards[i] = JDD.Apply(JDD.TIMES, reach.copy(), transRewards[i]);
+        }
+
+        // filter start states, work out number of initial states
+        start = JDD.Times(reach.copy(), start);
+        numStartStates = JDD.GetNumMinterms(start, allDDRowVars.n());
+
+        // work out number of transitions
+        numTransitions = JDD.GetNumMinterms(trans01, getNumDDVarsInTrans());
+
+        // Update avail
         JDD.Deref(this.avail);
         this.avail = JDD.ThereExists(this.trans01.copy(), allDDColVars);
-        for (int i = 0; i < this.transRewards.length; i++) {
-            this.transRewards[i] = JDD.MaxAbstract(this.transRewards[i], allDDColVars);
-        }
     }
 
     @Override
