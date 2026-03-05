@@ -443,7 +443,7 @@ public class CSGModelChecker extends NonProbModelChecker
             // Matrix multiply: trans * target; add transition rewards
             sol = JDD.MatrixMultiply(tr.copy(), sol, allDDColVars, JDD.CMU);
             sol = JDD.Plus(sol, trr.copy());
-            sol = JDD.Times(sol, avail_tr.copy());
+            // sol = JDD.Times(sol, avail_tr.copy());
 
             // Max (P1) and min (P2)
             sol = val(sol, avail_tr, min1, min2);
@@ -1177,9 +1177,15 @@ public class CSGModelChecker extends NonProbModelChecker
     }
 
     /**
-     * Function to symbolically solve Z: Act_C1 X Act_C2 -> (S -> [0,1])
-     * tr is the transition relation limited to the states in maybe
-     * <br>[ REFS: <i>result</i>; DEREFS: Z ]
+     * Solves a set of matrix games by dispatching to either Hybrid or Symbolic Solver <br>
+     * [REFS: <i>result</i>; DEREFS: Z] <br>
+     * Pre: min1 ^ min 2 = true <br>
+     * @param Z ADD of the form S -> Act_C1 X Act_C2 -> RR, only needs to be correct on available actions
+     * @param avail BDD of the form S -> Act -> Bool, giving available actions for each state
+     * @param min1 Whether coalition 1 is minimizing (true) or maximizing (false)
+     * @param min2 Whether coalition 2 is minimizing (true) or maximizing (false)
+     * @return ADD of the form S -> RR giving the maxmin value for each state
+     * @throws PrismException
      */
     JDDNode val(JDDNode Z, JDDNode avail, boolean min1, boolean min2) throws PrismException
     {
@@ -1202,34 +1208,45 @@ public class CSGModelChecker extends NonProbModelChecker
         }
     }
 
+    /**
+     * Trivial case of val when one coalition has no actions. <br>
+     * Pre: Either maxiVars or miniVars is empty. <br>
+     * [REFS: <i>result</i>; DEREFS: Z] <br>
+     * @param Z ADD of the form S -> Act -> RR, only needs to be correct on available actions
+     * @param avail BDD of the form S -> Act -> Bool, giving available actions for each state
+     * @param maxiVars Variables of the maximizing coalition
+     * @param miniVars Variables of the minimizing coalition
+     * @return ADD of the form S -> RR giving the maxmin value for each state
+     * @throws PrismException
+     */
     JDDNode valTrivial(JDDNode Z, JDDNode avail, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
-        double m = Math.max(Math.abs(JDD.FindMax(Z)), Math.abs(JDD.FindMin(Z)));
         if (miniVars.getNumVars() == 0) {
             JDDNode avail_max = avail.copy(); // no minivars
-            avail_max = JDD.GreaterThan(avail_max, 0.5);
+            JDDNode tmp = JDD.ITE(avail_max, Z, JDD.MINUS_INFINITY.copy());
+            JDDNode result = JDD.MaxAbstract(tmp, maxiVars);
             JDDNode relevantStates = JDD.ThereExists(avail_max.copy(), maxiVars);
-            JDDNode result = JDD.MaxAbstract(JDD.Plus(Z.copy(), JDD.Times(JDD.Not(avail_max), JDD.Constant(-m))), maxiVars);
-            result = JDD.Times(result, relevantStates);
-            JDD.Deref(Z);
-            return result;
+            return JDD.Times(result, relevantStates);
         } else if (maxiVars.getNumVars() == 0) {
             JDDNode avail_mini = avail.copy(); // no maxvars
+            JDDNode tmp = JDD.ITE(avail_mini, Z, JDD.PLUS_INFINITY.copy());
+            JDDNode result = JDD.MinAbstract(tmp, miniVars);
             JDDNode relevantStates = JDD.ThereExists(avail_mini.copy(), miniVars);
-            JDDNode result = JDD.MinAbstract(JDD.Plus(Z.copy(), JDD.Times(JDD.Not(avail_mini), JDD.Constant(m))), miniVars);
-            result = JDD.Times(result, relevantStates);
-            JDD.Deref(Z);
-            return result;
+            return JDD.Times(result, relevantStates);
         } else {
             throw new PrismException("Trivial case only applies when one player has no actions");
         }
     }
-
-    /** 
-     * Minmax via Symbolic Discounted Regret Matching
-     * 
+    /**
+     * Solves a set of minimax games in a symbolic manner via discounted regret matching
      * <br> Generally (much) slower than the hybrid version
-     * <br> [REFS: <i>result</i>; DEREFS: Z]
+     * <br> [REFS: <i>result</i>; DEREFS: Z] 
+     * @param Z ADD of the form S -> Act_maxi X Act_mini -> RR, only needs to be correct on available actions
+     * @param avail BDD of the form S -> Act -> Bool, giving available actions for each state
+     * @param maxiVars Variables of the maximizing coalition
+     * @param miniVars Variables of the minimizing coalition
+     * @return ADD of the form S -> RR giving the maxmin value for each state
+     * @throws PrismException
      */
     JDDNode valMaxMinRegret(JDDNode Z, JDDNode avail, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
@@ -1240,6 +1257,8 @@ public class CSGModelChecker extends NonProbModelChecker
         }
 
         // Uses Discounted Regret Matching Algorithm
+        // Minimise Z as much as possibile
+        Z = JDD.Restrict(Z, avail.copy());
 
         mainLog.print("Using Regret Matching: ");
         mainLog.print("(Z terms: " + JDD.GetNumTerminals(Z) + ")");
@@ -1331,13 +1350,12 @@ public class CSGModelChecker extends NonProbModelChecker
                 ave_strategy_mini = JDD.Apply(JDD.DIVIDE, total_strategy_mini.copy(), sum_ave_mini);
 
                 // Check Convergence
-                double m = 100;//  Math.max(Math.abs(JDD.FindMax(Z)), Math.abs(JDD.FindMin(Z)));
                 JDDNode maxi_ave_util = JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU);
-                JDDNode maxi_ave_util_masked = JDD.Plus(JDD.Times(JDD.Not(avail_maxi.copy()), JDD.Constant(-m)), maxi_ave_util);
-                JDDNode upperBound = JDD.MaxAbstract(maxi_ave_util_masked.copy(), maxiVars); 
+                JDDNode maxi_ave_util_masked = JDD.Plus(JDD.Times(JDD.Not(avail_maxi.copy()), JDD.MINUS_INFINITY.copy()), maxi_ave_util);
+                JDDNode upperBound = JDD.MaxAbstract(maxi_ave_util_masked.copy(), maxiVars);
 
                 JDDNode mini_ave_util = JDD.MatrixMultiply(Z.copy(), ave_strategy_maxi.copy(), maxiVars, JDD.CMU);
-                JDDNode mini_ave_util_masked = JDD.Plus(JDD.Times(JDD.Not(avail_mini.copy()), JDD.Constant(m)), mini_ave_util);
+                JDDNode mini_ave_util_masked = JDD.Plus(JDD.Times(JDD.Not(avail_mini.copy()), JDD.PLUS_INFINITY.copy()), mini_ave_util);
                 JDDNode lowerBound = JDD.MinAbstract(mini_ave_util_masked.copy(), miniVars);
 
                 JDD.Deref(mini_ave_util_masked);
@@ -1350,7 +1368,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
                 JDD.Deref(result);
                 result = JDD.MatrixMultiply(ave_strategy_maxi.copy(), JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars,
-                        JDD.CMU);
+                        JDD.CMU); // this prunes dummy non-zero elements in Z that have been introduced by JDD.restrict
                 done = JDD.FindMax(diff) < threshold;
 
                 if (!done) {
@@ -1399,168 +1417,29 @@ public class CSGModelChecker extends NonProbModelChecker
         return finishedResult;
     }
 
-    /**
-     * Combined Min-Max Regret Matching with Hybrid Solver
-     * <br>- Performs a fixed number of regret matching iterations
-     * <br>- Unconverged states are passsed to hybrid solver
-     * <br> 
-     * <br> Doesn't really perform any better than Hybrid by itself
-     * <br> Not used.
-     * <br>[ REFS: <i>result</i>; DEREFS: Z ]
-     */
-    JDDNode valMinMaxCombined(JDDNode Z, JDDNode tr, JDDVars maxiVars, JDDVars miniVars) throws PrismException
-    {
-        // Function to symbolically solve for the minimax value of
-        // Z: Act_maxi X Act_mini -> (S -> [0,1])
-        if (maxiVars.getNumVars() == 0 || miniVars.getNumVars() == 0) {
-            return valTrivial(Z, tr, maxiVars, miniVars);
-        }
-
-        // Uses Discounted Regret Matching Algorithm
-        int maxIter = 1000;
-        mainLog.print("Using Regret Matching for " + maxIter + " iterations\n");
-
-        JDDNode tmp = JDD.SumAbstract(tr.copy(), allDDColVars);
-        JDDNode avail_maxi = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), miniVars), 0.5);
-        JDDNode avail_mini = JDD.GreaterThan(JDD.MaxAbstract(tmp.copy(), maxiVars), 0.5);
-        JDD.Deref(tmp);
-
-        JDDNode uniform_maxi = JDD.Apply(JDD.DIVIDE, avail_maxi.copy(), JDD.SumAbstract(avail_maxi.copy(), maxiVars));
-        JDDNode uniform_mini = JDD.Apply(JDD.DIVIDE, avail_mini.copy(), JDD.SumAbstract(avail_mini.copy(), miniVars));
-
-        JDDNode strategy_maxi = uniform_maxi.copy();
-        JDDNode strategy_mini = uniform_mini.copy();
-        JDDNode regret_maxi = JDD.Constant(0);
-        JDDNode regret_mini = JDD.Constant(0);
-
-        JDDNode total_strategy_maxi = JDD.Constant(0);
-        JDDNode total_strategy_mini = JDD.Constant(0);
-
-        int iters = 0;
-        double threshold = 1e-8;
-
-        double alpha = 1.5;
-        double beta = 0.0;
-        double gamma = 2.0;
-
-        while (iters < maxIter) {
-            iters++;
-
-            JDDNode util_maxi = JDD.Times(JDD.MatrixMultiply(Z.copy(), strategy_mini.copy(), miniVars, JDD.CMU), avail_maxi.copy());
-            JDDNode util_mini = JDD.Times(JDD.Constant(-1), JDD.MatrixMultiply(Z.copy(), strategy_maxi.copy(), maxiVars, JDD.CMU), avail_mini.copy());
-
-            JDDNode current_payoff_maxi = JDD.Times(JDD.MatrixMultiply(strategy_maxi.copy(), util_maxi.copy(), maxiVars, JDD.CMU), avail_maxi.copy());
-            JDDNode current_payoff_mini = JDD.Times(JDD.MatrixMultiply(strategy_mini.copy(), util_mini.copy(), miniVars, JDD.CMU), avail_mini.copy());
-
-            JDDNode instant_regret_maxi = JDD.Apply(JDD.MINUS, util_maxi, current_payoff_maxi);
-            JDDNode instant_regret_mini = JDD.Apply(JDD.MINUS, util_mini, current_payoff_mini);
-
-            // Discount the previous cummulative regret
-            double alpha_weight = Math.pow((double) iters, alpha);
-            double beta_weight = Math.pow((double) iters, beta);
-            JDDNode regret_maxi_disc = JDD.ITE(JDD.GreaterThan(regret_maxi.copy(), 0.0),
-                    JDD.Times(regret_maxi.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
-                    JDD.Times(regret_maxi.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
-            JDDNode regret_mini_disc = JDD.ITE(JDD.GreaterThan(regret_mini.copy(), 0.0),
-                    JDD.Times(regret_mini.copy(), JDD.Constant(alpha_weight / (alpha_weight + 1))),
-                    JDD.Times(regret_mini.copy(), JDD.Constant(beta_weight / (beta_weight + 1))));
-            JDD.Deref(regret_maxi);
-            JDD.Deref(regret_mini);
-
-            // Add instant regret
-            regret_maxi = JDD.Plus(regret_maxi_disc, instant_regret_maxi);
-            regret_mini = JDD.Plus(regret_mini_disc, instant_regret_mini);
-
-            // Compute new strategies based on positive part
-            JDDNode positive_regret_maxi = JDD.Max(JDD.Constant(0), regret_maxi.copy());
-            JDDNode positive_regret_mini = JDD.Max(JDD.Constant(0), regret_mini.copy());
-            JDDNode regret_sum_maxi = JDD.SumAbstract(positive_regret_maxi.copy(), maxiVars);
-            JDDNode regret_sum_mini = JDD.SumAbstract(positive_regret_mini.copy(), miniVars);
-
-            JDD.Deref(strategy_maxi);
-            JDD.Deref(strategy_mini);
-            strategy_maxi = JDD.ITE(JDD.GreaterThan(regret_sum_maxi.copy(), 0.0), JDD.Apply(JDD.DIVIDE, positive_regret_maxi.copy(), regret_sum_maxi),
-                    uniform_maxi.copy());
-            strategy_mini = JDD.ITE(JDD.GreaterThan(regret_sum_mini.copy(), 0.0), JDD.Apply(JDD.DIVIDE, positive_regret_mini.copy(), regret_sum_mini),
-                    uniform_mini.copy());
-            JDD.Deref(positive_regret_maxi);
-            JDD.Deref(positive_regret_mini);
-
-            // Update average strategy
-            double new_weight = Math.pow((double) iters / (double) (iters + 1), gamma);
-            total_strategy_maxi = JDD.Plus(JDD.Times(total_strategy_maxi, JDD.Constant(new_weight)), strategy_maxi.copy());
-            total_strategy_mini = JDD.Plus(JDD.Times(total_strategy_mini, JDD.Constant(new_weight)), strategy_mini.copy());
-        }
-
-        // Normalise the total strategies to get averages
-        JDDNode sum_ave_maxi = JDD.SumAbstract(total_strategy_maxi.copy(), maxiVars);
-        JDDNode sum_ave_mini = JDD.SumAbstract(total_strategy_mini.copy(), miniVars);
-        JDDNode ave_strategy_maxi = JDD.Apply(JDD.DIVIDE, total_strategy_maxi.copy(), sum_ave_maxi);
-        JDDNode ave_strategy_mini = JDD.Apply(JDD.DIVIDE, total_strategy_mini.copy(), sum_ave_mini);
-
-        // Check Convergence
-        JDDNode upperBound = JDD.MaxAbstract(JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars); // valid if all entries in Z are >= 0
-        JDDNode mini_ave_util = JDD.MatrixMultiply(Z.copy(), ave_strategy_maxi.copy(), maxiVars, JDD.CMU);
-        JDDNode mini_ave_util_masked = JDD.Plus(JDD.Not(avail_mini.copy()), mini_ave_util);
-        JDDNode lowerBound = JDD.MinAbstract(mini_ave_util_masked.copy(), miniVars);
-
-        JDD.Deref(mini_ave_util_masked);
-
-        JDDNode diff = JDD.Apply(JDD.MINUS, upperBound, lowerBound);
-
-        JDDNode result = JDD.MatrixMultiply(ave_strategy_maxi.copy(), JDD.MatrixMultiply(Z.copy(), ave_strategy_mini.copy(), miniVars, JDD.CMU), maxiVars,
-                JDD.CMU);
-
-        JDD.Deref(ave_strategy_maxi);
-        JDD.Deref(ave_strategy_mini);
-
-        boolean done = JDD.FindMax(diff) < threshold;
-        mainLog.println("Done: " + done + " after " + iters + " iterations. Max Diff: " + JDD.FindMax(diff));
-        JDDNode finishedStates = JDD.LessThanEquals(diff, threshold);
-        JDDNode unfinishedZ = JDD.Times(Z, JDD.Not(finishedStates.copy()));
-        JDDNode finishedResult = JDD.Times(result, finishedStates.copy());
-
-        if (!unfinishedZ.equals(JDD.ZERO)) {
-            mainLog.println("Continuing hybrid solve for unfinished states...");
-            JDDNode modifiedTr = JDD.Times(tr.copy(), JDD.Not(finishedStates.copy()));
-            finishedResult = JDD.Plus(finishedResult, valMinMaxHybrid(unfinishedZ, modifiedTr, maxiVars, miniVars));
-            JDD.Deref(modifiedTr);
-        } else {
-            JDD.Deref(unfinishedZ);
-        }
-
-        JDD.Deref(finishedStates);
-        JDD.Deref(avail_maxi);
-        JDD.Deref(avail_mini);
-        JDD.Deref(uniform_maxi);
-        JDD.Deref(uniform_mini);
-        JDD.Deref(regret_maxi);
-        JDD.Deref(regret_mini);
-        JDD.Deref(strategy_maxi);
-        JDD.Deref(strategy_mini);
-        JDD.Deref(total_strategy_maxi);
-        JDD.Deref(total_strategy_mini);
-
-        return finishedResult;
-    }
+    static JDDNode hybridValSentinel = JDD.MINUS_INFINITY;
 
     /**
-     * Hybrid solver: split Z over action variables, solve each state's matrix via LP,
-     * and return a vector MTBDD with constant values per state.
-     * <br>[ REFS: <i>result</i>; DEREFS: Z ]
+     * Solves a set of minimax games in a hybrid manner <br>
+     * Converts each matrix game into explicit form, solves with LP, then converts back <br>
+     * [REFS: <i>result</i>; DEREFS: Z] <br>
+     * @param Z ADD of the form S -> Act -> S' -> RR, only needs to be correct on available actions
+     * @param avail BDD of the form S -> Act -> bool representing available actions
+     * @param maxiVars  Action variables controlled by maximing coalition
+     * @param miniVars  Action variables controlled by minising coalition
+     * @return ADD of the form S -> RR representing the minimax value of each state
+     * @throws PrismException
      */
     JDDNode valMinMaxHybrid(JDDNode Z, JDDNode avail, JDDVars maxiVars, JDDVars miniVars) throws PrismException
     {
         if (maxiVars.getNumVars() == 0 || miniVars.getNumVars() == 0) {
             return valTrivial(Z, avail, maxiVars, miniVars);
         }
-
-        // Ensure that Z has no zero valid payoffs 
-        Z = JDD.ITE(JDD.And(avail.copy(), JDD.Equals(Z.copy(), 0.0)), JDD.Constant(1e-10), Z);
+        // Add sentinels
+        Z = JDD.ITE(avail.copy(), Z, hybridValSentinel.copy());
 
         // Export Z to dot file for debugging
         // JDD.ExportDDToDotFile(Z, "Z_debug.dot");
-        // System.out.println("Exported Z to Z_debug.dot");
 
         // == Gather Top of Action Subgraph Nodes
         HashSet<Integer> actVariableIndices = new HashSet<>();
@@ -1627,9 +1506,13 @@ public class CSGModelChecker extends NonProbModelChecker
     }
 
     /**
-    * Function to substitute nodes for a constant value in a MTBDD, with memoization.
-    * <br>[ REFS: <i>result</i>; DEREFS: None ]
-    */
+     * Helper function for valMinMaxHybrid to construct a new ADD with subtrees replaced by constants <br>
+     * [ REFS: <i>result</i>; DEREFS: None ] <br>
+     * @param dd The original ADD of the form S -> Act -> RR
+     * @param vals  Map (ADDNode -> Constant) to determine which subadds to replace 
+     * @param memo  Memoization map to store already computed substitutions for nodes
+     * @return A new ADD with the nodes replaced according to vals
+     */
     private JDDNode substituteNodesMemo(JDDNode dd, Map<JDDNode, Double> vals, Map<JDDNode, JDDNode> memo)
     {
         // If this node has a substitution value, return it
@@ -1639,7 +1522,11 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // If this is a constant, return a copy
         if (dd.isConstant()) {
-            return dd.copy();
+            if (dd.equals(hybridValSentinel)) {
+                return JDD.ZERO.copy(); // replace the sentinel back to 0
+            } else {
+                return dd.copy();
+            }
         }
 
         // If we've already computed this, return cached result
@@ -1663,7 +1550,18 @@ public class CSGModelChecker extends NonProbModelChecker
         return result;
     }
 
-    // Like traverse vector but assumes that vars is sorted by index (which is the same as level without reordering)
+    /**
+     * Traverse each path of an ADD and apply a consumer function to the leaf values <br>
+     * Pre: 
+     * <ul>
+     *  <li>The only variables in the ADD are the ones in vars </li>
+     *  <li>Vars are in the same order as the levels of the ADD </li>
+     * </ul>
+     * @param dd The ADD to traverse
+     * @param vars The variables corresponding to the levels of the ADD 
+     * @param vc The consumer function apply to leaves of each path
+     * @param code An integer code that is passed to consumer functions to allow them to distinguish different traversals
+     */
     public static void traverseVectorSorted(JDDNode dd, JDDVars vars, JDDVectorConsumer vc, int code)
     {
         traverseVectorSorted(dd, vars, 0, 0, vc, code);
@@ -1673,7 +1571,7 @@ public class CSGModelChecker extends NonProbModelChecker
     {
         JDDNode neg, pos;
 
-        if (dd.equals(JDD.ZERO)) { // avoid invalid actions
+        if (dd.equals(hybridValSentinel)) {
             return;
         }
 
@@ -1694,7 +1592,25 @@ public class CSGModelChecker extends NonProbModelChecker
         }
     }
 
+    /**
+     * Given the top node of an ADD representing a matrix game, 
+     * build the corresponding matrix game in explicit form as a 2D array. <br>
+     * Pre: 
+     * <ul>
+     *  <li>maxiMask ^ miniMask = 1..1 </li>
+     *  <li>they are complementary masks for the same set of variables</li>
+     *  <li>actNode should not contain more variables than those in maxiMask and miniMask </li>
+     * </ul>
+     * 
+     * [REFS: None; DEREFS: None] <br>
+     * @param actNode The top node of the ADD representing the matrix game, 
+     * where the variables are the action variables of both coalitions and the leaves are the payoffs
+     * @param maxiMask A bitmask representing whether each variable is owned by the maximising coalition
+     * @param miniMask A bitmask representing whether each variable is owned by the minimising coalition
+     * @return
+     */
     private ArrayList<ArrayList<Double>> buildMatrixGame(JDDNode actNode, long maxiMask, long miniMask)
+
     {
         // JDD.ExportDDToDotFile(actNode, "actNode_debug.dot");
         // System.out.println("Exported actNode to actNode_debug.dot");
@@ -1744,7 +1660,6 @@ public class CSGModelChecker extends NonProbModelChecker
             public void setElement(long mask, double value, int code)
             {
                 // System.out.println("Minterm: " + mask + ", Value: " + value);
-
                 long maxiActionMask = mask & maxiMask;
                 long miniActionMask = mask & miniMask;
 
@@ -1764,6 +1679,14 @@ public class CSGModelChecker extends NonProbModelChecker
         return mgame;
     }
 
+    /**
+     * Gathers the top nodes of action subgraphs in an ADD, 
+     * which correspond to the points where we need to solve matrix games in the hybrid algorithm. <br>
+     * @param node Current node in the ADD traversal
+     * @param vals Map to store the gathered nodes, with null values to be filled later with the computed game values
+     * @param visited Set of already visited nodes to avoid redundant traversal
+     * @param actVariableIndices Set of variable indices corresponding to action variables, used to identify the top of action subgraphs
+     */
     private void gatherNodesRec(JDDNode node, Map<JDDNode, Double> vals, HashSet<JDDNode> visited, HashSet<Integer> actVariableIndices)
     {
         if (node.isConstant() || visited.contains(node)) {
@@ -1781,6 +1704,11 @@ public class CSGModelChecker extends NonProbModelChecker
         }
     }
 
+    /**
+     * Solves a given matrix game using linear programming via lpSolve. <br>
+     * @param mgame The matrix game represented as a 2D list of payoffs
+     * @return The minimax value of the game
+     */
     private double solveMatrixGame(ArrayList<ArrayList<Double>> mgame) throws PrismException
     {
         int nrows = mgame.size();
