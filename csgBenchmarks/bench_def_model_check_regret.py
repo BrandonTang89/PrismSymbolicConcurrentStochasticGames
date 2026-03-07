@@ -3,18 +3,18 @@ from csgBenchmarks.bench_test_types import ModelCheckBenchmarkConfig
 
 REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
     ModelCheckBenchmarkConfig(
-        name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (small)",
-        model_file="prism-examples/csgs/jamming/jamming4.prism",
-        props_file="prism-examples/csgs/jamming/jamming.props",
-        prop_index=1,
-        constants={"slots": 3},
-    ),
-    ModelCheckBenchmarkConfig(
         name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (medium)",
         model_file="prism-examples/csgs/jamming/jamming4.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
         prop_index=1,
         constants={"slots": 4},
+    ),
+    ModelCheckBenchmarkConfig(
+        name="Jamming 4: <<user>> Pmax=? [ F sent>=slots/2 ] (big)",
+        model_file="prism-examples/csgs/jamming/jamming4.prism",
+        props_file="prism-examples/csgs/jamming/jamming.props",
+        prop_index=1,
+        constants={"slots": 5},
     ),
     ModelCheckBenchmarkConfig(
         name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (small)",
@@ -35,14 +35,14 @@ REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
         model_file="prism-examples/csgs/jamming/jamming6.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
         prop_index=2,
-        constants={"slots": 2},
+        constants={"slots": 3},
     ),
     ModelCheckBenchmarkConfig(
         name='Jamming 6:<<user>> R{"rew"}max=? [ F t=slots+1 ] (medium)',
         model_file="prism-examples/csgs/jamming/jamming6.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
         prop_index=2,
-        constants={"slots": 3},
+        constants={"slots": 4},
     ),
     ModelCheckBenchmarkConfig(
         name="Aloha Backoff 3: <<usr1>>Pmax=?[F (s1=3 & t<=D)] (small)",

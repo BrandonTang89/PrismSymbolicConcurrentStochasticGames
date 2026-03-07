@@ -21,6 +21,8 @@ Added flags for `prism` binary:
 - `--regret`: Enable regret matching for CSG model checking (works for both symbolic and explicit engines)
 - `--lpcache`: Enable caching of linear programming solutions to speed up CSG model checking, only works with explicit engine without `--regret`
 
+You can use `-javamaxmem` to increase the Java heap size and `-cuddmaxmem` for the CUDD memory limit. Both default to 1g.
+
 ## Licensing
 
 PRISM-games is distributed under the GNU General Public License (GPL), version 2.

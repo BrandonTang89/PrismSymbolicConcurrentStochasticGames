@@ -12,6 +12,7 @@ class ProfileConfig:
     mtbdd: bool
     prop_index: int
     constants: list[tuple[str, str]]
+    extra_java_mem: str | None = None
 
 
 def generate_flame_filename(config: ProfileConfig) -> str:
@@ -51,6 +52,10 @@ def build_prism_command(config: ProfileConfig) -> list[str]:
     if config.mtbdd:
         cmd.append("-mtbdd")
 
+    # Add extra Java memory flag if specified
+    if config.extra_java_mem:
+        cmd.extend(["-javamaxmem", config.extra_java_mem])
+
     return cmd
 
 
@@ -58,7 +63,7 @@ def get_java_pid() -> str | None:
     """Get the PID of the running PRISM Java process."""
     try:
         result = subprocess.run(
-            ["bash", "-c", "ps aux | grep '[j]ava -Xmx1g' | awk '{print $2}'"],
+            ["bash", "-c", "ps aux | grep '[j]ava' | grep -- '-Xmx' | grep 'prism.PrismCL' | awk '{print $2}'"],
             capture_output=True,
             text=True,
             timeout=5,
@@ -150,38 +155,55 @@ def main():
     """Main function with example configurations."""
     # Example configurations
     configs = [
-        # ProfileConfig(
-        #     name="IdsSimple",
-        #     model_file="prism-examples/csgs/ids/ids_simple.prism",
-        #     props_file="prism-examples/csgs/ids/ids.props",
-        #     mtbdd=True,
-        #     prop_index=2,
-        #     constants=[("rounds", "500"), ("K", "500")],
-        # ),
-        # ProfileConfig(
-        #     name="IdsSimple",
-        #     model_file="prism-examples/csgs/ids/ids_simple.prism",
-        #     props_file="prism-examples/csgs/ids/ids.props",
-        #     mtbdd=False,
-        #     prop_index=2,
-        #     constants=[("rounds", "500"), ("K", "500")],
-        # ),
-        # ProfileConfig(
-        #     name="AlohaBackoff3",
-        #     model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
-        #     props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
-        #     mtbdd=True,
-        #     prop_index=3,
-        #     constants=[("bcmax", "7"), ("D", "7"), ("q", "0.8")],
-        # ),
-        # ProfileConfig(
-        #     name="AlohaBackoff3",
-        #     model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
-        #     props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
-        #     mtbdd=False,
-        #     prop_index=3,
-        #     constants=[("bcmax", "5"), ("D", "4"), ("q", "0.8")],
-        # ),
+        ProfileConfig(
+            name="IdsSimple",
+            model_file="prism-examples/csgs/ids/ids_simple.prism",
+            props_file="prism-examples/csgs/ids/ids.props",
+            mtbdd=True,
+            prop_index=1,
+            constants=[("rounds", "500"), ("K", "500")],
+        ),
+        ProfileConfig(
+            name="IdsSimple",
+            model_file="prism-examples/csgs/ids/ids_simple.prism",
+            props_file="prism-examples/csgs/ids/ids.props",
+            mtbdd=False,
+            prop_index=1,
+            constants=[("rounds", "500"), ("K", "500")],
+        ),
+        ProfileConfig(
+            name="IdsSimple",
+            model_file="prism-examples/csgs/ids/ids_simple.prism",
+            props_file="prism-examples/csgs/ids/ids.props",
+            mtbdd=True,
+            prop_index=2,
+            constants=[("rounds", "500"), ("K", "500")],
+        ),
+        ProfileConfig(
+            name="IdsSimple",
+            model_file="prism-examples/csgs/ids/ids_simple.prism",
+            props_file="prism-examples/csgs/ids/ids.props",
+            mtbdd=False,
+            prop_index=2,
+            constants=[("rounds", "500"), ("K", "500")],
+        ),
+        ProfileConfig(
+            name="AlohaBackoff3",
+            model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
+            props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
+            mtbdd=True,
+            prop_index=3,
+            constants=[("bcmax", "8"), ("D", "7"), ("q", "0.8")],
+        ),
+        ProfileConfig(
+            name="AlohaBackoff3",
+            model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
+            props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
+            mtbdd=False,
+            prop_index=3,
+            extra_java_mem = "3g",
+            constants=[("bcmax", "5"), ("D", "5"), ("q", "0.8")],
+        ),
         ProfileConfig(
             name="AlohaBackoff3",
             model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
@@ -190,46 +212,46 @@ def main():
             prop_index=1,
             constants=[("bcmax", "3"), ("D", "3"), ("q", "0.8")],
         ),
-        # ProfileConfig(
-        #     name="AlohaBackoff3",
-        #     model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
-        #     props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
-        #     mtbdd=False,
-        #     prop_index=1,
-        #     constants=[("bcmax", "4"), ("D", "4"), ("q", "0.8")],
-        # ),
-        # ProfileConfig(
-        #     name="Jamming6",
-        #     model_file="prism-examples/csgs/jamming/jamming6.prism",
-        #     props_file="prism-examples/csgs/jamming/jamming.props",
-        #     mtbdd=True,
-        #     prop_index=2,
-        #     constants=[("slots", "23")],
-        # ),
-        # ProfileConfig(
-        #     name="Jamming6",
-        #     model_file="prism-examples/csgs/jamming/jamming6.prism",
-        #     props_file="prism-examples/csgs/jamming/jamming.props",
-        #     mtbdd=False,
-        #     prop_index=2,
-        #     constants=[("slots", "23")],
-        # ),
-        # ProfileConfig(
-        #     name="RobotCoordination2",
-        #     model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
-        #     props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
-        #     mtbdd=True,
-        #     prop_index=3,
-        #     constants=[("q", "0.1"), ("l", "10")],
-        # ),
-        # ProfileConfig(
-        #     name="RobotCoordination2",
-        #     model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
-        #     props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
-        #     mtbdd=False,
-        #     prop_index=3,
-        #     constants=[("q", "0.1"), ("l", "15")],
-        # ),
+        ProfileConfig(
+            name="AlohaBackoff3",
+            model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
+            props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
+            mtbdd=False,
+            prop_index=1,
+            constants=[("bcmax", "4"), ("D", "4"), ("q", "0.8")],
+        ),
+        ProfileConfig(
+            name="Jamming6",
+            model_file="prism-examples/csgs/jamming/jamming6.prism",
+            props_file="prism-examples/csgs/jamming/jamming.props",
+            mtbdd=True,
+            prop_index=2,
+            constants=[("slots", "23")],
+        ),
+        ProfileConfig(
+            name="Jamming6",
+            model_file="prism-examples/csgs/jamming/jamming6.prism",
+            props_file="prism-examples/csgs/jamming/jamming.props",
+            mtbdd=False,
+            prop_index=2,
+            constants=[("slots", "23")],
+        ),
+        ProfileConfig(
+            name="RobotCoordination2",
+            model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
+            props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
+            mtbdd=True,
+            prop_index=3,
+            constants=[("q", "0.1"), ("l", "10")],
+        ),
+        ProfileConfig(
+            name="RobotCoordination2",
+            model_file="prism-examples/csgs/robot_coordination/robot_coordination2.prism",
+            props_file="prism-examples/csgs/robot_coordination/robot_coordination2.props",
+            mtbdd=False,
+            prop_index=3,
+            constants=[("q", "0.1"), ("l", "15")],
+        ),
     ]
 
     # Run profiling for each configuration

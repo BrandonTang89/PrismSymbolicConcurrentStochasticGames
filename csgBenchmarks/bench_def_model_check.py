@@ -44,7 +44,7 @@ BENCHMARKS = [
         constants={"slots": 23},
     ),
     ModelCheckBenchmarkConfig(
-        name="Aloha Backoff 3: <<usr1>>Pmax=?[F (s1=3 & t<=D)] (medium)",
+        name="Aloha Backoff 3: <<usr1>>Pmax=?[F (s1=3 & t<=D)] (small)",
         model_file="prism-examples/csgs/aloha/aloha_backoff3.prism",
         props_file="prism-examples/csgs/aloha/aloha_backoff3.props",
         prop_index=3,
