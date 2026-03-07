@@ -129,7 +129,7 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
     {
         // BDD for the transition relation without non-determinism: S times S -> {0, 1}
         // Note that trans01 is already set in the base class constructor
-        JDDNode transDet = JDD.MaxAbstract(trans01.copy(), allActDDVars);
+        JDDNode transDet = JDD.ThereExists(trans01.copy(), allActDDVars);
 
         // Compute reachable states
         JDDNode reachable = mtbdd.PrismMTBDD.Reachability(transDet, allDDRowVars, allDDColVars, start);
@@ -145,7 +145,7 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         JDDNode transDet;
 
         // Remove any nondeterminism from the 0/1-transition function
-        transDet = JDD.MaxAbstract(trans01.copy(), allActDDVars);
+        transDet = JDD.ThereExists(trans01.copy(), allActDDVars);
 
         // S = union of initial states and seed. seed is dereferenced here.
         JDDNode S = JDD.Or(start.copy(), seed);
@@ -170,12 +170,16 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         JDD.Deref(trans01);
         trans01 = JDD.GreaterThan(trans.copy(), 0);
 
+        // Update avail
+        JDD.Deref(avail);
+        this.avail = JDD.ThereExists(trans01.copy(), allDDColVars);
+
         // remove non-reachable states from state/transition rewards
         for (int i = 0; i < numRewardStructs; i++) {
             // state rewards vector
             stateRewards[i] = JDD.Times(reach.copy(), stateRewards[i]);
             // transition reward matrix
-            transRewards[i] = JDD.Times(reach.copy(), transRewards[i]);
+            transRewards[i] = JDD.Times(avail.copy(), transRewards[i]);
         }
 
         // filter start states, work out number of initial states
@@ -185,9 +189,6 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         // work out number of transitions
         numTransitions = JDD.GetNumMinterms(trans01, getNumDDVarsInTrans());
 
-        // Update avail
-        JDD.Deref(avail);
-        this.avail = JDD.ThereExists(trans01.copy(), allDDColVars);
     }
 
     @Override

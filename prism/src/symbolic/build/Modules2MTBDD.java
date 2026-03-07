@@ -1080,10 +1080,10 @@ public class Modules2MTBDD
 						}
 					}
 					// identify corresponding transitions (abstract away successor-state col vars)
-					JDDNode item = avail.copy();
+					// JDDNode item = avail.copy();
 
 					// restrict to relevant states
-					item = JDD.Times(item, JDD.Times(actDD, states));
+					JDDNode item = JDD.Times(actDD, states);
 					item = JDD.Times(item, rewards);
 
 					// check for infinite/NaN/negative rewards

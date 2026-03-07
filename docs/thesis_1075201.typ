@@ -736,17 +736,15 @@ $ val(M) = (overline(x)_a^t)^top M (overline(x)_b^t) $
 We aim to construct an ADD $T$ that represents the transition function $delta$:
 $ T: S times product_(i=1)^n Act_i times S' -> [0, 1] $
 
-Where $Act_i$ is the set of BDD variables that encode actions for player $i$, with the addition of the idle action $bot$. If some action tuple $arrow(a)$ is not valid in state $s$, then we want $T(s, arrow(a), s') = 0$ for all $s'$. With idle actions, there is always a valid action tuple for any state.
+Where $Act_i$ is the set of ADD variables that encode actions for player $i$, with the addition of the idle action $bot$. If some action tuple $arrow(a)$ is not valid in state $s$, then we require $T(s, arrow(a), s') = 0$ for all $s'$. With idle actions, there is always a valid action tuple for any state.
 
-For each reward structure, we want to construct ADDs $R^r_t$ that represent the 2 reward functions:
+For each reward structure, we want to construct ADDs that represent the 2 reward functions:
 $
   R^r_state: & S -> RR \
-  R^r_trans: & S times product_(i=1)^n Act_i times S' -> RR
+  R^r_trans: & S times product_(i=1)^n Act_i -> RR
 $
 
-The type of $R^r_trans$ is more general than strictly necessary as it allows the transition reward to depend on the next state. However, this is the default representation used in PRISM-games for other models and we will keep it for consistency.
-
-We initially allow $T(s, arrow(a), s')$, $R^r_trans (s, arrow(a), s')$ and $R^r_state (s)$ to take any arbitrary values when $s$, $arrow(a)$ or $s'$ do not encode legitimate states or action tuples. These values will be nicely zeroed out when we filter by reachability assuming that we can only reach legitimate states from other legitimate states when taking legitimate actions and that the intial states are all legitimate.
+We first construct $T(s, arrow(a), s')$, $R^r_state (s)$ and $R^r_trans (s, arrow(a))$ to take arbitrary values when $s$, $arrow(a)$ or $s'$ encode illegitimate states or action tuples. These values will be zeroed out when we filter by reachability, assuming that the set of legitimate states is closed under the effect of legitimate action tuples taken and that the initial state is legitimate.
 
 == ADD Variables
 To construct the ADDs, we need to declare the following groups of ADD variables.
@@ -888,13 +886,12 @@ Similar to the translation of each command, we translate each reward item separa
 Suppose there are $n$ state reward items and $m$ transition reward items. For each state reward item $upsilon_i$, we construct an ADD to represent the reward for being in specific states as
 $ Upsilon_i & = Gamma_i times Rho_i $
 
-For each transition reward item, we construct an ADD to represent the reward for taking specific transitions as
+For each transition reward item $iota_i$, we construct an ADD to represent the reward for taking specific transitions as
 $
-  Iota_i & = ThereExists(T > 0, S') times (Alpha_i and Gamma_i) times Rho_i \
-         & = ThereExists(T > 0, S') times and.big_(j=0)^n (Alpha_(i, j)) and Gamma_i times Rho_i
+  Iota_i & = (Gamma_i and Alpha_i) times Rho_i \
 $
 
-Where $T > 0$ is a BDD that represents all the possible transitions in the transition system, ignoring probabilities. $ThereExists(T > 0, S')$ merely removes the $S'$ variables since $Iota_i$, maintaining correctness as $R_trans$ is independent of $S'$. This increases compactness by reducing the number of nodes in the ADD, resulting in higher efficiency. $Alpha_(i, j)$ and $Gamma_i$ are constructed similarly as in the command translation. $Rho_i$ is constructed recursively over the structure of the reward expression in a manner identical to existing work done for symbolic model checking of TSGs @symbolicTSGs.
+where $Alpha_i$ and $Gamma_i$ are constructed similarly as in the command translation. $Rho_i$ is constructed recursively over the structure of the reward expression in a manner identical to existing work done for symbolic model checking of TSGs @symbolicTSGs.
 
 #extra([
   This improvement seems minor but on User-Centric, it results in going from > 50Gb memory needed to translate rewards to "just" 23Gb.
@@ -908,30 +905,40 @@ $
 
 == Reachability <reachability>
 
-Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. This reduces the size of the ADDs manipulated, increasing efficiency.
+Reachability is used to restrict the set of states we are interested in when only running the model checking algorithm from a set of initial states ${s}_"initial"$. This prunes away illegitimate states and action tuples from the ADDs and possibly helps to compact them.
 
 The set of reachable states can be computed symbolically using a fix point computation. We first define the deterministic transition relation $T_det$ to be:
-$ T_det: S times S' -> {0, 1} = Abstract(max, T > Constant(0), product_(p in N) Act_p) $
+$ T_det: S times S' -> {0, 1} = ThereExists(T > Constant(0), product_(p in N) Act_p) $
 
-Similarly to @construct_rewards, we use $T > 0$ to get a non-probabilistic transition relation that is 1 for every possible transition in the system. We then abstract over all action variables using $max$ to get a deterministic transition relation where $T_det (s, s') = 1$ iff there is some action tuple $overline(a)$ such that $T(s, overline(a), s')$ is non-zero, i.e. it is possible to directly transition from $s$ to $s'$.
+#extra(
+  [We use $T > 0$ to get a non-probabilistic transition relation that is 1 for every possible transition in the system.],
+)
 
-We then use the standard iteration to do reachability in non-probabilistic symbolic model checking:
+This gives us $T_det (s, s') = 1$ iff there is some action tuple $overline(a)$ such that $T(s, overline(a), s')$ is non-zero, i.e. it is possible to directly transition from $s$ to $s'$.
+
+We then use the standard reachability least fixed-point computation from non-probabilistic symbolic model checking:
 $
   U_reachable^0 = & S_"initial" \
-  U_reachable^k = & U_reachable^(k-1) or "ReplaceVars"(Abstract(max, U_"reachable"^(k-1) times T_det, S), S', S)
+  U_reachable^k = & U_reachable^(k-1) or "ReplaceVars"(Abstract(max, U_"reachable"^(k-1) and T_det, S), S', S)
 $
 
-We can then restrict $T$ to only contain transitions from reachable states via:
-$ T_"restricted" = & T times U_reachable $
+We can then prune $T$ to only contain transitions from reachable states via:
+$ T_"reachable" = & T times U_reachable $
 
-and this $T_"restricted"$ can then be used for model checking.
+and this $T_"reachable"$ can then be used for model checking.
 
-We thus assign $T := T_"restricted"$.
+We thus reassign $T := T_"reachable"$.
 
-We can also filter the reward ADDs similarly by restricting them to only reachable states:
+We now compute the availability function:
+
+$ Avail: S times product_(p in N) Act_p -> {0, 1} = ThereExists(T > 0, S') $
+
+which represents the set of action tuples that can be played at each state.
+
+This can be used to prune reward ADDs similarly:
 $
   R'_state & = R_state times U_reachable \
-  R'_trans & = R_trans times U_reachable
+  R'_trans & = R_trans times Avail
 $
 
 #implNotes([Reachability is triggered by Modules2MTBDD in translate(), and we immediately filter])
