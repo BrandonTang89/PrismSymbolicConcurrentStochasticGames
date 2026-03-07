@@ -42,7 +42,8 @@
 #let pre = "pre"
 #let Pre = "Pre"
 #let reachable = "reachable"
-#let Rename = "Rename"
+#let ReplaceVars = "ReplaceVars"
+#let Restrict = "Restrict"
 #let rew = "rew"
 #let Sat = "Sat"
 #let state = "state"
@@ -249,7 +250,7 @@ Much work has done on modelling with CSGs and proving properties on them. CSGs w
 
 
 = Preliminaries
-== Concurrent Stochastic Games
+== Concurrent Stochastic Games <csgDefinitionSection>
 A concurrent stochastic game is an 8-tuple @automaticVerificationOfConcurrentStochasticSystems
 $ G = (N, S, overline(S), A, Delta, delta, AP, L) $
 where:
@@ -259,7 +260,7 @@ where:
 - $A = (A_1 union {bot}) times ... times (A_n union {bot})$ where
   - $A_p$ is a finite set of actions of player $p in N$ with $A_i inter A_j = emptyset$ for all $i != j$
   - and $bot$ is an idle action, with $bot in.not A_p$ for any $p in N$
-- $Delta subset.eq S times union_(i=1)^n A_i$ is a set defining valid actions, where $a_i$ is enabled in state $s$ iff $(s, a_i) in Delta$
+- $Delta subset.eq S times union_(i=1)^n A_i$ is a set defining available actions, where $a_i$ is enabled in state $s$ iff $(s, a_i) in Delta$
 - $delta: S times A -> Dist(S)$ is a probabilistic transition function, i.e. $delta(s, arrow(a))(s') in [0, 1]$ represents the probability of transitioning to $s'$ from $s$ when $arrow(a)$ is taken
 - $AP$ is a set of atomic propositions
 - $L: S -> 2^AP$ is a labelling function for defining properties
@@ -498,13 +499,19 @@ $Apply(op, B_1, B_2)$ returns an ADD representing the function $f(s) = B_1(s) op
 
 $Abstract(op, B, overline(x))$ returns an ADD that represents the function $f(s) = bigOP_overline(x) B(s)$. E.g. if $op$ is $max$, then $f(s) = max_(overline(x)) B(s)$. Here, $overline(x) subset.eq vars(B)$ and $op$ is a commutative and associative binary operator over the terminal values of the ADD.
 
-$Rename(overline(x) |-> overline(y), B)$ replaces variables in $overline(x)$ with the corresponding variables in $overline(y)$ in ADD $B$ and returns the resulting ADD. Here, $overline(x)$ and $overline(y)$ are of the same length.
+$ReplaceVars(overline(x) |-> overline(y), B)$ replaces variables in $overline(x)$ with the corresponding variables in $overline(y)$ in ADD $B$ and returns the resulting ADD. Here, $overline(x)$ and $overline(y)$ are of the same length.
 
 $Constant(r)$ creates an ADD that represents the constant function $f(s) = r$ for all $s$.
 
 $IfThenElse(B_"cond", B_"true", B_"false")$ takes a BDD $B_"cond"$ and 2 ADDs $B_"true"$ and $B_"false"$ and returns the ADD that represents the function $ f(s) = cases(B_"true" (s) "if" B_"cond" (s) = 1, B_"false" (s) "otherwise") $
 
-We also define the following operator for convenience: $MVMult(T, B, overline(x)) = Abstract(+, T times B, overline(x))$. Here, $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$, $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$. $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$.
+$Restrict(B, B_"care")$ takes an ADD $B$ and a BDD $B_"care"$ and returns an ADD that represents the function
+$ f(s) = cases(B(s) &"if" B_"care"(s) = 1, "anything" & "otherwise") $
+
+This is used to reduce the size of $B$ while maintaining its correctness within a domain that we care about @ADDRestrictPaper.
+
+$MVMult(T, B, overline(x)) equiv Abstract(+, T times B, overline(x))$.
+Here, $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$, $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$. $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$. This is implemented via the matrix-matrix multiplication algorithm in @Clarke1993.
 
 == PRISM-Games
 PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, with our implementations extending it with symbolic CSG verification.
@@ -732,16 +739,19 @@ $ val(M) = (overline(x)_a^t)^top M (overline(x)_b^t) $
 
 = Symbolic Representation and Construction of CSGs <symbolicConstructionCSGs>
 
-== Symbolic Model Representation
-We aim to construct an ADD $T$ that represents the transition function $delta$:
-$ T: S times product_(i=1)^n Act_i times S' -> [0, 1] $
+== Symbolic Model Representation <symbolicConstructionSection>
+We aim to construct ADD $T$ and BDD $Avail$ that represents the transition function $delta$ and the availability set $Delta$ from @csgDefinitionSection:
+$
+      T: & S times product_(p in N) Act_p times S' -> [0, 1] \
+  Avail: & S times product_(p in N) Act_p -> {0, 1}
+$
 
-Where $Act_i$ is the set of ADD variables that encode actions for player $i$, with the addition of the idle action $bot$. If some action tuple $arrow(a)$ is not valid in state $s$, then we require $T(s, arrow(a), s') = 0$ for all $s'$. With idle actions, there is always a valid action tuple for any state.
+Where $Act_i$ is the set of ADD variables that encode actions for player $i$, with the addition of the idle action $bot$. If $Avail(s, arrow(a)) = 0$, then we require $T(s, arrow(a), s') = 0$ for all $s'$.
 
 For each reward structure, we want to construct ADDs that represent the 2 reward functions:
 $
   R^r_state: & S -> RR \
-  R^r_trans: & S times product_(i=1)^n Act_i -> RR
+  R^r_trans: & S times product_(p in N) Act_p -> RR
 $
 
 We first construct $T(s, arrow(a), s')$, $R^r_state (s)$ and $R^r_trans (s, arrow(a))$ to take arbitrary values when $s$, $arrow(a)$ or $s'$ encode illegitimate states or action tuples. These values will be zeroed out when we filter by reachability, assuming that the set of legitimate states is closed under the effect of legitimate action tuples taken and that the initial state is legitimate.
@@ -919,7 +929,7 @@ This gives us $T_det (s, s') = 1$ iff there is some action tuple $overline(a)$ s
 We then use the standard reachability least fixed-point computation from non-probabilistic symbolic model checking:
 $
   U_reachable^0 = & S_"initial" \
-  U_reachable^k = & U_reachable^(k-1) or "ReplaceVars"(Abstract(max, U_"reachable"^(k-1) and T_det, S), S', S)
+  U_reachable^k = & U_reachable^(k-1) or ReplaceVars(S' |-> S, Abstract(max, U_"reachable"^(k-1) and T_det, S))
 $
 
 We can then prune $T$ to only contain transitions from reachable states via:
@@ -931,11 +941,9 @@ We thus reassign $T := T_"reachable"$.
 
 We now compute the availability function:
 
-$ Avail: S times product_(p in N) Act_p -> {0, 1} = ThereExists(T > 0, S') $
+$ Avail = ThereExists(T > 0, S') $
 
-which represents the set of action tuples that can be played at each state.
-
-This can be used to prune reward ADDs similarly:
+and can prune the reward functions:
 $
   R'_state & = R_state times U_reachable \
   R'_trans & = R_trans times Avail
@@ -988,11 +996,20 @@ We can then define the operation
 
 $
   Val: & (S -> Act_C -> Act_(N\\C) -> RR) \
-       & times (S times Act_C times Act_(N\\C) times S' -> [0, 1]) \
+       & times (S times Act_C times Act_(N\\C) -> {0, 1}) \
        & times ADDVars times ADDVars -> (S -> RR)
 $
 
-such that, $Val(Z, T, Act_C, Act_(N\\C))(s)$ is the minimax value of the matrix game between $C$ and $N\\C$ defined by $Z(s)$. We include the transition $T$ to enable us to differentiate between payoff values of zero and impossible pairs of actions. We include $Act_C$ and $Act_(N\\C)$ to specify which variables are part of the maximizing and minimizing players respectively.
+such that,
+#let Av = "Av"
+
+$Val(Z, Av, Act_C, Act_(N\\C))(s)$ is the minimax value of the matrix game between $C$ and $N\\C$ defined by $Z(s)$.
+
+$Z$ is the ADD that represents the payoff values for each state for selected action. We allow $Z(s, arrow(a)_C, arrow(a)_(N\\C))$ to take arbitrary values when $Av(s, arrow(a)_C, arrow(a)_(N\\C)) = 0$.
+
+$Av$ is the availability set that specifies which action tuples are admissible at each state, usually passed as $Avail$ from @symbolicConstructionSection.
+
+$Act_C$ and $Act_(N\\C)$ to specify which variables are part of the maximizing and minimizing players respectively.
 
 This generalises the $val$ operation used in @modelCheckingCSGs to solve multiple matrix games each indexed by states, all at once. We describe a purely symbolic algorithm to compute $Val$ in @symbolicRegretMatching and an efficient hybrid algorithm in @hybridVal.
 
@@ -1004,16 +1021,26 @@ Like in the explicit version, to compute $V(cl C cr P_(max=?) (psi))$, we consid
 === Next
 If $psi = next phi$, we compute
 
-$ V(cl C cr P_(max=?) (next phi)) = Val(MVMult(T, Rename(S |-> S', V(phi)), S'), T, Act_C, Act_(N \\ C)) $
+$
+  V(cl C cr P_(max=?) (next phi)) = Val(
+    &MVMult(T, ReplaceVars(S |-> S', V(phi)), S'), \
+    &Avail, Act_C, Act_(N \\ C)
+  )
+$
 
 === Bounded Until
 If $psi = phi_1 until(k) phi_2$, we compute $V_n = V(cl C cr P_(max=?) (phi_1 until(n) phi_2))$ for all $n in [0..k]$ via:
 
 $
-          V_0 = & V(phi_2) \
-          V_n = & IfThenElse(V(phi_2), Constant(1), Val(Z_n, T, Act_C, Act_(N \\ C))) \
-  "where" Z_n = & MVMult(T times (not V(phi_1) and not V(phi_2)), Rename(S |-> S', V_(n-1)), S')
+      V_0 = & V(phi_2) \
+      V_n = & IfThenElse(V(phi_2), Constant(1), Val(Z_n, Avail, Act_C, Act_(N \\ C))) \
+  "where"
+  Avail_? = & (not V(phi_1) and not V(phi_2)) and Avail \
+      T_? = & Restrict(T, Avail_?) \
+      Z_n = & MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S')
 $
+We make use of $Restrict$ to reduce the size of $T$ as much as possible while still preserving correctness on states that we care about.
+
 === Until
 Using the same logic as in @modelCheckingCSGs, infinite horizon until $V(phi_1 until() phi_2)$ can be found by doing the bounded until iteratively until convergence.
 
@@ -1059,13 +1086,13 @@ $
                                      Avail_(N\\C), \
                                      & ForAll(
                                        S', \
-                                       & Implies(T_det, Rename(S |-> S', Y))
+                                       & Implies(T_det, ReplaceVars(S |-> S', Y))
                                      )
                                    )
                                  ) \
   B_X (A_Y) = Avail_(N\\C) and & ThereExists(
                                    Act_C, Avail_C and A_Y and \
-                                   & ThereExists(S', T_det and Rename(S |-> S', X))
+                                   & ThereExists(S', T_det and ReplaceVars(S |-> S', X))
                                  ) \
                Apre_C (Y, X) = & Abstract(min, Implies(Avail_(N\\C), B_X (A_Y) = Avail_(N\\C)), Act_(N\\C)) \
 $
@@ -1118,7 +1145,7 @@ $
                                         Act_C, not Avail_C or \
                                         & && ForAll(
                                           S', \
-                                          & && Implies(T_det, Rename(S |-> S', X^(n-1)))
+                                          & && Implies(T_det, ReplaceVars(S |-> S', X^(n-1)))
                                         )
                                       )
                                     ) \
@@ -1137,13 +1164,14 @@ After doing pre-computation, we will have 3 BDDs $V_(max=0), V_(max=1), V_?$ tha
 
 We can then use the bounded-until value iteration algorithm to get $V_0, V_1, V_2, ...$ until we find that the values of $V_n: S -> [0, 1]$ converge.
 
-While doing so, we restrict $Z$ and $T_?$ to matrix games for states in $V_?$ to reduce the computational load.
+While doing so, we restrict $T_?$ to matrix games for states in $V_?$ to reduce the computational load.
 
 $
-          V_0 = & V_(max=1) \
-          V_n = & IfThenElse(V_(max=1), Constant(1), Val(Z_n, T_?, Act_C, Act_(N \\ C))) \
-  "where" T_? = & T times V_? \
-          Z_n = & MVMult(T_?, Rename(S |-> S', V_(n-1)), S')
+              V_0 = & V_(max=1) \
+              V_n = & IfThenElse(V_(max=1), Constant(1), Val(Z_n, Avail_?, Act_C, Act_(N \\ C))) \
+  "where" Avail_? = & Avail times V_? \
+              T_? = & Restrict(T, Avail_?) \
+              Z_n = & MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S')
 $
 
 We test for convergence via
@@ -1167,8 +1195,9 @@ To compute $V(cl C cr R_(max=?) [I^(=n)])$, we do
 
 $
           V_0 = & R_state \
-          V_n = & Val(Z_n, T, Act_C, Act_(N \\ C)) \
-  "where" Z_n = & MVMult(T, Rename(S |-> S', V_(n-1)), S')
+          V_n = & Val(Z_n, Avail, Act_C, Act_(N \\ C)) \
+  "where" T_? = & Restrict(T, Avail) \
+          Z_n = & MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S') \
 $
 
 and return $V(cl C cr R_(max=?) [I^(=n)]) = V_n$.
@@ -1179,8 +1208,9 @@ To compute $V(cl C cr R_(max=?) [C^(=n)])$, we do:
 
 $
           V_0 = & Constant(0) \
-          V_n = & Val(Z_n, T, Act_C, Act_(N \\ C)) + R_state \
-  "where" Z_n = & Abstract(max, R_trans, S') + MVMult(T, Rename(S |-> S', V_(n-1)), S')
+          V_n = & Val(Z_n, Avail, Act_C, Act_(N \\ C)) + R_state \
+  "where" T_? = & Restrict(T, Avail) \
+          Z_n = & Abstract(max, R_trans, S') + MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S') \
 $
 
 and return $V(cl C cr R_(max=?) [C^(=n)]) = V_n$.
@@ -1198,17 +1228,18 @@ $
 Similar to the case of maximum probabilistic reachability, we can restrict values to only states whose expected rewards are not infinite:
 
 $
-               T_? = & T times (not V_(max=infinity)) \
+           Avail_? = & Avail times (not V_(max=infinity)) \
   R_(state?)^gamma = & R_state^gamma times (not V_(max=infinity)) \
-  R_(trans?)^gamma = & R_trans^gamma times (not V_(max=infinity)) \
+  R_(trans?)^gamma = & Restrict(R_trans^gamma, Avail_?) \
+               T_? = & Restrict(T, Avail_?) \
 $
 
 We then do the value iteration as follows:
 
 $
     V^gamma_0 = & V_(max=infinity) times infinity \
-    V^gamma_n = & IfThenElse(V_(max=infinity), infinity, R_(state?)^gamma + Val(Z_n, T_?, Act_C, Act_(N \\ C))) \
-  "where" Z_n = & Abstract(max, R_(trans?)^gamma, S') + MVMult(T_?, Rename(S |-> S', V^(gamma)_(n-1)), S')
+    V^gamma_n = & IfThenElse(V_(max=infinity), infinity, R_(state?)^gamma + Val(Z_n, Avail_?, Act_C, Act_(N \\ C))) \
+  "where" Z_n = & R_(trans?)^gamma + MVMult(T_?, ReplaceVars(S |-> S', V^(gamma)_(n-1)), S') \
 $
 
 We again test for convergence via the `supnorm` operation as in @symbolicMaximumProbabilisticReachability.
@@ -1218,8 +1249,8 @@ $
    R_(state?) = & R_state times (not V_(max=infinity)) \
    R_(trans?) = & R_trans times (not V_(max=infinity)) \
           V_0 = & V_(max=infinity) times infinity + V^gamma_N \
-          V_n = & IfThenElse(V_(max=infinity), infinity, R_(state?) + Val(Z_n, T_?, Act_C, Act_(N \\ C))) \
-  "where" Z_n = & Abstract(max, R_(trans?), S') + MVMult(T_?, Rename(S |-> S', V_(n-1)), S')
+          V_n = & IfThenElse(V_(max=infinity), infinity, R_(state?) + Val(Z_n, Avail_?, Act_C, Act_(N \\ C))) \
+  "where" Z_n = & Abstract(max, R_(trans?), S') + MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S') \
 $
 
 And we use the same convergence criteria like before, returning $V(cl C cr R_(max=?) [F phi]) = V_N$ upon convergence.

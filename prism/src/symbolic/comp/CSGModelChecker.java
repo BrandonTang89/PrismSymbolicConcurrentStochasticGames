@@ -259,15 +259,16 @@ public class CSGModelChecker extends NonProbModelChecker
 
         sol = JDD.PermuteVariables(strw.copy(), allDDRowVars, allDDColVars);
 
+        JDDNode trans_maybe = JDD.Restrict(trans.copy(), model.getAvail().copy());
         for (i = 0; i < k; i++) {
-
             // Matrix multiply: trans * target
-            sol = JDD.MatrixMultiply(trans.copy(), sol, allDDColVars, JDD.CMU);
+            sol = JDD.MatrixMultiply(trans_maybe.copy(), sol, allDDColVars, JDD.CMU);
             // Max (P1) and min (P2)
             sol = val(sol, model.getAvail(), min1, min2);
             sol = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
-
         }
+        JDD.Deref(trans_maybe);
+
         timer = System.currentTimeMillis() - timer;
         mainLog.println("Instantatenous rewards took " + timer / 1000.0 + " seconds.");
 
