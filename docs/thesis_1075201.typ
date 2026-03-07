@@ -754,7 +754,7 @@ $
   R^r_trans: & S times product_(p in N) Act_p -> RR
 $
 
-We first construct $T(s, arrow(a), s')$, $R^r_state (s)$ and $R^r_trans (s, arrow(a))$ to take arbitrary values when $s$, $arrow(a)$ or $s'$ encode illegitimate states or action tuples. These values will be zeroed out when we filter by reachability, assuming that the set of legitimate states is closed under the effect of legitimate action tuples taken and that the initial state is legitimate.
+We first construct $T(s, arrow(a), s')$, $R^r_state (s)$ and $R^r_trans (s, arrow(a))$ to take arbitrary values when $s$, $arrow(a)$ or $s'$ that don't encode legitimate states or action tuples. These illegitimate values will be zeroed out when we filter by reachability.
 
 == ADD Variables
 To construct the ADDs, we need to declare the following groups of ADD variables.
@@ -1023,7 +1023,7 @@ If $psi = next phi$, we compute
 
 $
   V(cl C cr P_(max=?) (next phi)) = Val(
-    &MVMult(T, ReplaceVars(S |-> S', V(phi)), S'), \
+    & MVMult(T, ReplaceVars(S |-> S', V(phi)), S'), \
     &Avail, Act_C, Act_(N \\ C)
   )
 $
@@ -1257,7 +1257,7 @@ And we use the same convergence criteria like before, returning $V(cl C cr R_(ma
 
 = Symbolic Minimax via Symbolic Discounted Regret Matching <symbolicRegretMatching>
 
-In this section, we describe a fully symbolic implementation of $Val(Z, T, Act_C, Act_(N\\C))$ that can be used by the symbolic model checking algorithms in @symbolicModelCheckingCSGs.
+In this section, we describe a novel and fully symbolic implementation of $Val(Z, Avail, Act_C, Act_(N\\C))$ that can be used by the symbolic model checking algorithms in @symbolicModelCheckingCSGs.
 
 Rather than adapting from linear programming, we focus on regret matching, which has control flow independent of the payoff matrix entries, naturally allowing for a symbolic adaptation.
 
@@ -1269,9 +1269,9 @@ $ Z : Act_A times Act_B -> S -> RR $
 
 Here, $Z(s) : Act_A times Act_B -> RR$ represents the payoff matrix for the 2-player zero-sum game at state $s$. Specifically, $Z(s)(a_A, a_B)$ gives the utility that player A receives when player A plays action $a_A$ and player B plays action $a_B$ at state $s$.
 
-Our aim is then to find a state-indexed ADD of minimax values:  $Val(Z, Act_A, Act_B): S -> RR$ where
-- $Val(Z, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$ for each relevant state $s$. A relevant state is one with at least one outgoing transition in $T$, i.e. $exists act_a exists act_b exists s'$ such that $T(s, act_a, act_b, s') > 0$.
-- $Val(Z, Act_A, Act_B)(s) = 0$ for irrelevant states.
+Our aim is then to find a state-indexed ADD of minimax values:  $Val(Z, Avail, Act_A, Act_B): S -> RR$ where
+- $Val(Z, Avail, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$ for each relevant state $s$. A relevant state is one with at least 1 valid action tuple, i.e. there exists $a_A in Act_A$ and $a_B in Act_B$ such that $Avail(s, a_A, a_B) = 1$.
+- $Val(Z, Avail, Act_A, Act_B)(s) = 0$ for irrelevant states.
 
 We modify the above discounted regret matching algorithm from @regretMatchingPrelim to solve all games represented in $Z$ simultaneously using ADD operations. A crucial fact to handle carefully is that not all actions are available to all players at all states. We note that $Z(s)(a, b) = 0$ if $a$ or $b$ are not available to their respective players at state $s$.
 
@@ -1283,9 +1283,7 @@ $ X_A: Act_A -> S -> [0, 1]\ X_B: Act_B -> S -> [0, 1] $
 *Initialization*:
 
 We generate the BDD $Avail_p$ that indicates which actions are available to player $p$ at state $s$.
-$ Avail_p: S times Act_p -> {0, 1} = Abstract(max, Abstract(+, T, S'), Act_(not p)) > Constant(0.5) $
-
-$Abstract(+, T, S')$ is BDD of type $S -> Act_a times Act_b -> {0, 1}$ that represents whether the action tuple $(a_A, a_B)$ is valid to be played at state $s$. For each state $s$ and action $a$, if there is at least 1 action for the other player that results in a valid action tuple, then we need $Avail_p (s, a) = 1$. Thus we abstract over $Act_(not p)$ and take the max. We use $> 0.5$ to avoid floating point errors, ensuring the terminals are exactly 0 and 1.
+$ Avail_p: S times Act_p -> {0, 1} = ThereExists(Avail, Act_(not p)) $
 
 We do the uniform initialization of current and zero initialization of cumulative regrets and average strategies as follows:
 $
@@ -1348,12 +1346,10 @@ $ overline(X)_p^((t)): Act_p -> S -> [0, 1] = sigma_p^((t)) div Abstract(+, sigm
 
 $
   "UpperBound"^((t)) & : S -> RR = \
-                     & Abstract(max, MVMult(Z, overline(X)_B^((t)), Act_B) - m times (1 - Avail_A), Act_A) \
+                     & Abstract(max, MVMult(Z, overline(X)_B^((t)), Act_B) - infinity times (1 - Avail_A), Act_A) \
   "LowerBound"^((t)) & : S -> RR = \
-                     & Abstract(min, MVMult(overline(X)_A^((t)), Z, Act_A) + m times (1 - Avail_B), Act_B)
+                     & Abstract(min, MVMult(overline(X)_A^((t)), Z, Act_A) + infinity times (1 - Avail_B), Act_B)
 $
-
-Where $m in RR^+$ is a sufficiently large positive constant to ensure that unavailable actions for player A do not affect maximization and unavailable actions for player B do not affect minimization. Generally $m = Abstract(max, "Abs"(Z), Act_A union Act_B union S)$ will work, but if we are only using $Z$ to represent probabilities, then $m = 1$ will always work since probabilities are always in $[0, 1]$.
 
 From here, we can compute the difference as $"UpperBound" - "LowerBound"$. We can then prune away states that have converged, which can be represented by the ADD $ "Finished"^((t)) : S
 -> {0, 1} = "UpperBound" - "LowerBound" < epsilon $
@@ -1362,7 +1358,7 @@ We can then accumulate the finished results in an ADD $ "Result"^((t)) : S -> RR
    Val(Z)^((0)): S -> RR = & Constant(0) \
    Val(Z)^((t)): S -> RR = & Val(Z)^((t-1)) + "Result"^((t)) times "Finished"^((t)) \ $
 
-Note that `Finished` will contain irrelevant states, but this does not affect $Val(Z)^((t))$ since $"Result"^((t))$ will be $0$ for these states anyway.
+A subtle point is that the computation of $"Result"^((t))$ zeros out the result for irrelevant states since $overline(X)_B^((T))(s, arrow(a)_B)$ is always 0 for irrelevant states $s$. Thus, even though `Finished` will contain irrelevant states, but this does not affect $Val(Z)^((t))$.
 
 We need to also remove these states from all the various BDDs to ensure that we do not add them back in future iterations and to reduce the computational load for future iterations.
 $
@@ -1432,7 +1428,7 @@ This is implemented in @valTrivialAlgorithm: `availMax` and `availMin` are the B
 
 = Hybrid Minimax via Linear Programming <hybridVal>
 
-In this section, we describe an efficient hybrid implementation of $Val(Z, T, Act_C, Act_(N\\C))$ that can be used by the model checking algorithms in @symbolicModelCheckingCSGs.
+In this section, we describe an efficient hybrid implementation of $Val(Z, Avail, Act_C, Act_(N\\C))$ that can be used by the model checking algorithms in @symbolicModelCheckingCSGs.
 
 This algorithm relies on the fact that action ADD variables are ordered after current-state and next-state variables. The core idea is that sub-ADDs rooted at action variables represent single matrix games, and the relevant roots are those that are also cofactors of current/next-state nodes (the coloured nodes in @hybridValImg). For each such sub-ADD, we enumerate through the sub-ADD to extract the matrix game explicitly, solve it via linear programming, and substitute the subtree with a constant representing the matrix-game value (the square coloured nodes in @hybridValImg).
 
