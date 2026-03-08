@@ -1392,6 +1392,26 @@ Thus, all of the above regarding 2-player games can be generalised to 2 coalitio
 
 However, this method does not correctly handle total or empty coalitions. Fortunately, such coalitions reduce the minimax problem to a simple max or min problem, which can be solved directly. We still need to take note to only consider available actions and return zero for irrelevant states.
 
+
+  // JDDNode valTrivial(JDDNode Z, JDDNode avail, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+  // {
+  //     if (miniVars.getNumVars() == 0) {
+  //         JDDNode avail_max = avail.copy(); // no minivars
+  //         JDDNode tmp = JDD.ITE(avail_max, Z, JDD.MINUS_INFINITY.copy());
+  //         JDDNode result = JDD.MaxAbstract(tmp, maxiVars);
+  //         JDDNode relevantStates = JDD.ThereExists(avail_max.copy(), maxiVars);
+  //         return JDD.Times(result, relevantStates);
+  //     } else if (maxiVars.getNumVars() == 0) {
+  //         JDDNode avail_mini = avail.copy(); // no maxvars
+  //         JDDNode tmp = JDD.ITE(avail_mini, Z, JDD.PLUS_INFINITY.copy());
+  //         JDDNode result = JDD.MinAbstract(tmp, miniVars);
+  //         JDDNode relevantStates = JDD.ThereExists(avail_mini.copy(), miniVars);
+  //         return JDD.Times(result, relevantStates);
+  //     } else {
+  //         throw new PrismException("Trivial case only applies when one player has no actions");
+  //     }
+  // }
+
 #algorithm-figure(
   "Total/Empty Coalition Val",
   line-numbers: false,
@@ -1400,17 +1420,18 @@ However, this method does not correctly handle total or empty coalitions. Fortun
     [
       #pseudocode-list[
         + *procedure* valTrivial(\
-          `            `Z: ADDNode, T: ADDNode,\
+          `            `Z: ADDNode, Avail: ADDNode,\
           `            `maxiVars: List[ADDVar], miniVars: List[ADDVar])
-          + m $<-$ max(abs(Z.maxTerminal), abs(Z.minTerminal))
           + *if* miniVars.isEmpty() *then*
-            + availMax $<-$ Abstract(+, T, S') > $0.5$
-            + relevantStates $<-$ ThereExists(maxiVars, availMax)
-            + *return* Abstract(max, Z $-$ m $times$ ($1 -$ availMax)) $times$ relevantStates
+            + ZMasked $<-$ ITE(avail, Z, $-infinity$)
+            + result $<-$ Abstract(Max, ZMasked, maxiVars)
+            + relevantStates $<-$ ThereExists(maxiVars, avail)
+            + *return* result $times$ relevantStates
           + *else if* maxiVars.isEmpty() *then*
-            + availMin $<-$ Abstract(+, T, S') > $0.5$
-            + relevantStates $<-$ ThereExists(miniVars, availMin)
-            + *return* Abstract(min, Z $+$ m $times$ ($1 -$ availMin)) $times$ relevantStates
+            + ZMasked $<-$ ITE(avail, Z, $infinity$)
+            + result $<-$ Abstract(Min, ZMasked, miniVars)
+            + relevantStates $<-$ ThereExists(miniVars, avail)
+            + *return* result $times$ relevantStates
           + *else*
             + *assert* false
           + *end if*
@@ -1420,7 +1441,7 @@ However, this method does not correctly handle total or empty coalitions. Fortun
   },
 ) <valTrivialAlgorithm>
 
-This is implemented in @valTrivialAlgorithm: `availMax` and `availMin` are the BDDs that indicate which actions are available to the maximizing/minimizing total coalitions, and we use this to ensure that invalid transitions do not affect the result. We ensure that the output is restricted to the set of relevant states afterwards to avoid returning non-zero values for irrelevant states.
+This is implemented in @valTrivialAlgorithm where we use $plus.minus infinity$ to avoid impacting the min/max abstract. We zero out these $plus.minus infinity$ values to ensure they do not propagate into the result via the multiplication by `relevantStates`.
 
 // == Strategy Synthesis
 // In addition to getting the value of the game, we may also want to get the strategy for each player. Since this has already been calculated during the algorithm, we can just return the final strategies $x_A^((T))$ and $x_B^((T))$.
@@ -1438,16 +1459,9 @@ This algorithm relies on the fact that action ADD variables are ordered after cu
   #image("img/hybridVal.png")
 ] <hybridValImg>
 
-Like in symbolic regret matching, we need to remember that not all actions are available to their players at all states. Given only a sub-ADD over action variables, we do not know which actions are available in the states that reference that sub-ADD. Consequently, two different matrix games can be represented by the same sub-ADD; for example, if an action is unavailable in one state but available in another and all payoffs for that action are 0. We therefore add a pre-processing step to $Z$ to ensure that all valid payoff values are non-zero (and invalid ones are zero).
+Like in symbolic regret matching, we make use of $Avail$ to indicate which actions are available. We integrate this information into $Z$ directly by replacing invalid action tuples with the sentinel value $m = -infinity$.
 
-Like in @symbolicRegretMatching, we can generate the BDD $T_"avail"$ that indicates which action tuples are valid at each state via:
-
-$ T_"avail" : S times Act_C times Act_(N \\ C) -> BB = Abstract("sum", T, S') > 0 $
-
-We can then ensure that there are no zero payoffs for valid action tuples in $Z$ via:
-$ Z = IfThenElse(T_"avail" and (Z = 0), 10^(-10), Z) $
-
-From here, we will assume $Z$ has no zero payoffs from valid action tuples.
+$ Z = IfThenElse(Avail, Z, m) $
 
 The first step is finding the roots of the relevant matrix sub-ADDs. We do so with @findMatrixGamesAlgorithm by recursing over $Z$ from the root. We can identify such roots as a node whose variable is the first action variable encountered in a path from the root to that node. We memoise visited nodes to avoid traversing the same sub-ADD multiple times (as the ADD is reduced).
 
@@ -1515,7 +1529,7 @@ For each identified matrix game root node, we use @buildMatrixGameAlgorithm to b
   },
 ) <buildMatrixGameAlgorithm>
 
-For each matrix game, we use the same linear program formulation to find its minimax value as in the explicit version @GabrielPhD. We then use @substituteTreesAlgorithm to generate a new ADD that represents the substitution of matrix subtrees with their minimax values.
+For each matrix game, we use the same linear program formulation to find its minimax value as in the explicit version @GabrielPhD. We then use @substituteTreesAlgorithm to generate a new ADD that represents the substitution of matrix subtrees with their minimax values. We take note to replace any $-infinity$ sentinel values back with 0. 
 
 #algorithm-figure(
   "Substitute ADD Subtrees with Minimax Values",
@@ -1532,7 +1546,7 @@ For each matrix game, we use the same linear program formulation to find its min
           + *else if* u $in$ memo *then*
             + *return* memo[u]
           + *else if* u is terminal *then*
-            + *return* u
+            + *return* u = $-infinity$ ? 0 : u
           + *else*
             + newHigh $<-$ substituteTrees(u.high, actTrees, memo)
             + newLow $<-$ substituteTrees(u.low, actTrees, memo)
@@ -1556,14 +1570,13 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
     [
       #pseudocode-list[
         + *procedure* hybridVal(\
-          `            `Z: ADDNode, T: ADDNode,\
+          `            `Z: ADDNode, Avail: ADDNode,\
           `            `maxiVars: List[ADDVar], miniVars: List[ADDVar])
           + *if* maxiVars.isEmpty() || miniVars.isEmpty() *then*
-            + *return* valTrivial(Z, T, maxiVars, miniVars)
+            + *return* valTrivial(Z, Avail, maxiVars, miniVars)
           + *end if*
 
-          + Tavail $<-$ Abstract("sum", T, S') > 0
-          + Z $<-$ IfThenElse(Tavail & (Z = zero), $10^(-10)$, Z)
+          + Z $<-$ ITE(Avail, Z, -infinity)
           + roots $<-$ Set[]
           + visited $<-$ Set[]
           + FindMatrixGames(Z, roots, visited, maxiVars $union$ miniVars)
@@ -1583,7 +1596,7 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
   },
 )<hybridAlgorithm>
 
-We will see in @profiling that the translation between symbolic and explicit representations is not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
+We will see in @profiling that the translation between symbolic and explicit representations is usually not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
 
 = Experimental Results and Analysis <experimentalEvaluation>
 We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardised real-world case studies from the #link("https://www.prismmodelchecker.org/games/casestudies.php")[PRISM-games repository], described in @caseStudiesTable.
@@ -1711,7 +1724,7 @@ For larger instances, either implementation may run out of memory (denoted as me
   )
 ] <model_creation_results>
 
-@model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behaviour is consistent with prior results for MDPs and TSGs @symbolicVerificationTurnBasedStochasticGames. The one case where the symbolic version doesn't have a memory advantage is the User-Centric case study, which we believe to be ill-suited for ADD representation due to the combination of a large number of action variables (3 per player with 7 players) and a wide variety of probability values that are computed as complex functions of the state, resulting in sparse ADDs with little sharing.
+@model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behaviour is consistent with prior results for MDPs and TSGs @symbolicVerificationTurnBasedStochasticGames. The one case where the symbolic version doesn't have a memory advantage is the User-Centric case study, which we believe to be ill-suited for ADD representation due to the wide variety of probability values that are computed as complex functions of the state, resulting in sparse ADDs with little sharing.
 
 The primary reason for the improved speed is that symbolic construction builds the transition system in a compositional manner using ADD operations, avoiding explicit enumeration of the state space. In addition, symbolic reachability extends the set of reachable states simultaneously across all states, whereas the explicit approach must iterate over states individually. The memory efficiency can be explained by the more compact representation of the transition system and sets used during reachability.
 
@@ -1895,9 +1908,9 @@ We now look at the regret matching variants.
 
 We do not focus on model construction time here. Since these benchmarks are much smaller, the construction time is negligible.
 
-Similar to the linear programming-based variants, symbolic regret matching uses significantly less memory than its explicit counterpart. However, its execution time is substantially slower. This is likely because iterative regret updates produce many distinct payoff values across states, preventing effective ADD sharing and resulting in large, sparse decision diagrams that are costly to manipulate symbolically. In contrast, the explicit approach evaluates only one matrix at a time, which is much more efficient.
+Similar to the linear programming-based variants, symbolic regret matching uses significantly less memory than its explicit counterpart. However, its execution time is substantially slower in almost all cases. This is likely because iterative regret updates produce many distinct payoff values across states, preventing effective ADD sharing and resulting in large, sparse decision diagrams that are costly to manipulate symbolically. In contrast, the explicit approach evaluates only one matrix at a time, which is much more efficient.
 
-Although a purely symbolic approach via regret matching is conceptually interesting, it currently does not appear practical for model checking CSGs.
+Although a purely symbolic approach via regret matching is conceptually appealing, it currently does not appear practical for model checking CSGs.
 
 == Profiling <profiling>
 Profiling of the hybrid symbolic model checking algorithm reveals that the dominant cost in symbolic model checking lies in ADD operations, particularly *matrix-vector multiplication*, which accounts for approximately half of the total runtime in several case studies.
