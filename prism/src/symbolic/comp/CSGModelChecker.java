@@ -1546,9 +1546,10 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode thenChild = substituteNodesMemo(dd.getThen(), vals, memo);
         JDDNode elseChild = substituteNodesMemo(dd.getElse(), vals, memo);
 
-        // Rebuild using ITE
-        JDDNode var = JDD.Var(dd.getIndex());
-        JDDNode result = JDD.ITE(var, thenChild, elseChild);
+        // Directly construct a new ADD node for this variable with the substituted children.
+        // This is equivalent to ITE(Var(dd.getIndex()), thenChild, elseChild) but avoids
+        // creating a temporary Var node and the overhead of Cudd_addIte.
+        JDDNode result = JDD.UniqueInter(dd.getIndex(), thenChild, elseChild);
 
         // Cache the result
         memo.put(dd, result);

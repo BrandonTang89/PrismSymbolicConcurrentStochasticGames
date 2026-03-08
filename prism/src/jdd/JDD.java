@@ -64,6 +64,7 @@ public class JDD
 	private static native long DD_MonadicApply(int op, long dd);
 	private static native long DD_Restrict(long dd, long cube);
 	private static native long DD_ITE(long dd1, long dd2, long dd3);
+	private static native long DD_UniqueInter(int index, long thenNode, long elseNode);
 	// dd_vars
 	private static native long DD_PermuteVariables(long dd, long old_vars, long new_vars, int num_vars);
 	private static native long DD_SwapVariables(long dd, long old_vars, long new_vars, int num_vars);
@@ -692,6 +693,22 @@ public class JDD
 			DebugJDD.DD_Method_Argument(dd3);
 		}
 		return ptrToNode(DD_ITE(dd1.ptr(), dd2.ptr(), dd3.ptr()));
+	}
+
+	/**
+	 * Directly constructs an ADD node with the given variable index and then/else children,
+	 * bypassing the full ITE machinery. Equivalent to ITE(Var(index), thenNode, elseNode)
+	 * but more efficient. The variable at 'index' must be strictly above thenNode and
+	 * elseNode in the variable ordering.
+	 * <br>[ REFS: <i>result</i>, DEREFS: thenNode, elseNode ]
+	 */
+	public static JDDNode UniqueInter(int index, JDDNode thenNode, JDDNode elseNode)
+	{
+		if (DebugJDD.debugEnabled) {
+			DebugJDD.DD_Method_Argument(thenNode);
+			DebugJDD.DD_Method_Argument(elseNode);
+		}
+		return ptrToNode(DD_UniqueInter(index, thenNode.ptr(), elseNode.ptr()));
 	}
 		
 	/**

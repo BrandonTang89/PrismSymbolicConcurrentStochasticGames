@@ -265,6 +265,14 @@ JNIEXPORT jlong JNICALL Java_jdd_JDD_DD_1ITE
 
 /*
  * Class:     jdd_JDD
+ * Method:    DD_UniqueInter
+ * Signature: (IJJ)J
+ */
+JNIEXPORT jlong JNICALL Java_jdd_JDD_DD_1UniqueInter
+  (JNIEnv *, jclass, jint, jlong, jlong);
+
+/*
+ * Class:     jdd_JDD
  * Method:    DD_PermuteVariables
  * Signature: (JJJI)J
  */

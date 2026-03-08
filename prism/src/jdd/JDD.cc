@@ -245,6 +245,13 @@ JNIEXPORT jlong __jlongpointer JNICALL Java_jdd_JDD_DD_1ITE(JNIEnv *env, jclass 
 	return ptr_to_jlong(DD_ITE(ddman, jlong_to_DdNode(dd1), jlong_to_DdNode(dd2), jlong_to_DdNode(dd3)));
 }
 
+//------------------------------------------------------------------------------
+
+JNIEXPORT jlong __jlongpointer JNICALL Java_jdd_JDD_DD_1UniqueInter(JNIEnv *env, jclass cls, jint index, jlong __jlongpointer thenNode, jlong __jlongpointer elseNode)
+{
+	return ptr_to_jlong(DD_UniqueInter(ddman, (int)index, jlong_to_DdNode(thenNode), jlong_to_DdNode(elseNode)));
+}
+
 //==============================================================================
 //
 //	Wrapper functions for dd_vars

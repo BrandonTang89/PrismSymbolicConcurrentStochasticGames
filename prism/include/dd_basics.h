@@ -63,5 +63,6 @@ DdNode *DD_Apply(DdManager *ddman, int op, DdNode *dd1, DdNode *dd2);
 DdNode *DD_MonadicApply(DdManager *ddman, int op, DdNode *dd);
 DdNode *DD_Restrict(DdManager *ddman, DdNode *dd, DdNode *cube);
 DdNode *DD_ITE(DdManager *ddman, DdNode *dd1, DdNode *dd2, DdNode *dd3);
+DdNode *DD_UniqueInter(DdManager *ddman, int index, DdNode *thenNode, DdNode *elseNode);
 
 //------------------------------------------------------------------------------

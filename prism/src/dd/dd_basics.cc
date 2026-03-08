@@ -29,6 +29,7 @@
 #include <cstdlib>
 #include <util.h>
 #include <cudd.h>
+#include <cuddInt.h>
 #include "dd_basics.h"
 
 //------------------------------------------------------------------------------
@@ -258,6 +259,31 @@ DdNode *DD_ITE(DdManager *ddman, DdNode *dd1, DdNode *dd2, DdNode *dd3)
 	Cudd_RecursiveDeref(ddman, dd2);
 	Cudd_RecursiveDeref(ddman, dd3);
 	
+	return res;
+}
+
+//------------------------------------------------------------------------------
+
+/**
+ * Directly constructs an ADD node with variable index and the given then/else
+ * children, bypassing the full ITE machinery. This is equivalent to
+ * DD_ITE(DD_Var(index), thenNode, elseNode) but avoids creating the temporary
+ * Var node and the overhead of Cudd_addIte. The variable at 'index' must lie
+ * strictly above thenNode and elseNode in the variable ordering.
+ * [ REFS: result; DEREFS: thenNode, elseNode ]
+ */
+DdNode *DD_UniqueInter(DdManager *ddman, int index, DdNode *thenNode, DdNode *elseNode)
+{
+	DdNode *res;
+
+	if (thenNode == NULL || elseNode == NULL) return NULL;
+
+	res = cuddUniqueInter(ddman, index, thenNode, elseNode);
+	if (res == NULL) return NULL;
+	Cudd_Ref(res);
+	Cudd_RecursiveDeref(ddman, thenNode);
+	Cudd_RecursiveDeref(ddman, elseNode);
+
 	return res;
 }
 
