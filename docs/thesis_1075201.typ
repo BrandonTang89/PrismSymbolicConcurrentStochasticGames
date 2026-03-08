@@ -1393,24 +1393,24 @@ Thus, all of the above regarding 2-player games can be generalised to 2 coalitio
 However, this method does not correctly handle total or empty coalitions. Fortunately, such coalitions reduce the minimax problem to a simple max or min problem, which can be solved directly. We still need to take note to only consider available actions and return zero for irrelevant states.
 
 
-  // JDDNode valTrivial(JDDNode Z, JDDNode avail, JDDVars maxiVars, JDDVars miniVars) throws PrismException
-  // {
-  //     if (miniVars.getNumVars() == 0) {
-  //         JDDNode avail_max = avail.copy(); // no minivars
-  //         JDDNode tmp = JDD.ITE(avail_max, Z, JDD.MINUS_INFINITY.copy());
-  //         JDDNode result = JDD.MaxAbstract(tmp, maxiVars);
-  //         JDDNode relevantStates = JDD.ThereExists(avail_max.copy(), maxiVars);
-  //         return JDD.Times(result, relevantStates);
-  //     } else if (maxiVars.getNumVars() == 0) {
-  //         JDDNode avail_mini = avail.copy(); // no maxvars
-  //         JDDNode tmp = JDD.ITE(avail_mini, Z, JDD.PLUS_INFINITY.copy());
-  //         JDDNode result = JDD.MinAbstract(tmp, miniVars);
-  //         JDDNode relevantStates = JDD.ThereExists(avail_mini.copy(), miniVars);
-  //         return JDD.Times(result, relevantStates);
-  //     } else {
-  //         throw new PrismException("Trivial case only applies when one player has no actions");
-  //     }
-  // }
+// JDDNode valTrivial(JDDNode Z, JDDNode avail, JDDVars maxiVars, JDDVars miniVars) throws PrismException
+// {
+//     if (miniVars.getNumVars() == 0) {
+//         JDDNode avail_max = avail.copy(); // no minivars
+//         JDDNode tmp = JDD.ITE(avail_max, Z, JDD.MINUS_INFINITY.copy());
+//         JDDNode result = JDD.MaxAbstract(tmp, maxiVars);
+//         JDDNode relevantStates = JDD.ThereExists(avail_max.copy(), maxiVars);
+//         return JDD.Times(result, relevantStates);
+//     } else if (maxiVars.getNumVars() == 0) {
+//         JDDNode avail_mini = avail.copy(); // no maxvars
+//         JDDNode tmp = JDD.ITE(avail_mini, Z, JDD.PLUS_INFINITY.copy());
+//         JDDNode result = JDD.MinAbstract(tmp, miniVars);
+//         JDDNode relevantStates = JDD.ThereExists(avail_mini.copy(), miniVars);
+//         return JDD.Times(result, relevantStates);
+//     } else {
+//         throw new PrismException("Trivial case only applies when one player has no actions");
+//     }
+// }
 
 #algorithm-figure(
   "Total/Empty Coalition Val",
@@ -1529,7 +1529,7 @@ For each identified matrix game root node, we use @buildMatrixGameAlgorithm to b
   },
 ) <buildMatrixGameAlgorithm>
 
-For each matrix game, we use the same linear program formulation to find its minimax value as in the explicit version @GabrielPhD. We then use @substituteTreesAlgorithm to generate a new ADD that represents the substitution of matrix subtrees with their minimax values. We take note to replace any $-infinity$ sentinel values back with 0. 
+For each matrix game, we use the same linear program formulation to find its minimax value as in the explicit version @GabrielPhD. We then use @substituteTreesAlgorithm to generate a new ADD that represents the substitution of matrix subtrees with their minimax values. We take note to replace any $-infinity$ sentinel values back with 0.
 
 #algorithm-figure(
   "Substitute ADD Subtrees with Minimax Values",
@@ -1821,32 +1821,32 @@ We first consider the linear programming variants.
     ),
 
     table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.09*], [*154.3*], [0.96], [337.2], [0.93], [335.0],
-    [23], [*0.69*], [*188.2*], [6.33], [522.5], [6.36], [517.8],
+    [10], [*0.06*], [*154.3*], [1.13], [335.1], [0.88], [335.1],
+    [23], [*0.40*], [*192.0*], [5.87], [526.1], [6.01], [521.5],
     table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.12*], [*161.5*], [3.60], [547.5], [3.45], [548.8],
-    [23], [*0.77*], [*192.5*], [28.60], [1245.0], [27.38], [1244.7],
+    [10], [*0.09*], [*160.7*], [3.34], [538.1], [3.16], [536.0],
+    [23], [*0.48*], [*196.2*], [26.65], [1228.1], [26.02], [1232.2],
     table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.51*], [*191.7*], [4.08], [542.8], [3.99], [529.9],
-    [23], [*5.07*], [*375.2*], [25.30], [1248.9], [21.39], [1236.7],
+    [10], [*0.29*], [*192.7*], [3.95], [534.2], [3.52], [539.9],
+    [23], [*3.20*], [*371.4*], [25.13], [1244.3], [20.53], [1240.3],
     table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.32*], [*188.8*], [4.85], [662.2], [4.90], [658.5],
-    [5,4,0.8], [*0.51*], [*195.2*], [8.88], [834.3], [7.40], [804.9],
+    [4,4,0.8], [*0.29*], [*191.2*], [4.67], [640.1], [4.81], [667.4],
+    [5,4,0.8], [*0.46*], [*195.1*], [7.34], [811.9], [7.39], [854.5],
     table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [2.69], [*308.2*], [*1.06*], [342.3], [1.20], [358.5],
-    [2,3,0.8], [9.44], [*340.1*], [*2.54*], [395.2], [3.71], [525.7],
+    [2,2,0.8], [1.34], [*304.5*], [*0.88*], [339.6], [0.99], [344.4],
+    [2,3,0.8], [7.23], [*339.9*], [*2.42*], [385.1], [3.40], [522.3],
     table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*2.51*], [*271.6*], [5.19], [533.9], [5.05], [526.9],
-    [13,0.1], [*10.18*], [*515.1*], [25.27], [763.7], [23.18], [734.4],
+    [10,0.1], [*1.76*], [*274.9*], [4.86], [505.8], [4.73], [501.7],
+    [13,0.1], [*7.47*], [*510.6*], [22.21], [765.4], [23.01], [731.5],
     table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [4.52], [*363.5*], [2.19], [395.2], [*2.07*], [389.9],
-    [10,0.1], [13.33], [550.4], [5.04], [520.9], [*4.72*], [*509.1*],
+    [8,0.1], [2.93], [*363.4*], [2.14], [394.8], [*1.88*], [387.3],
+    [10,0.1], [10.40], [561.7], [4.94], [*515.4*], [*4.62*], [521.8],
     table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [5.19], [*297.2*], [3.48], [330.0], [*1.63*], [326.0],
-    [500,500], [21.39], [*306.1*], [13.58], [334.0], [*5.31*], [341.6],
+    [250,250], [2.25], [*295.0*], [3.37], [326.1], [*1.58*], [328.9],
+    [500,500], [8.80], [*289.6*], [12.24], [327.2], [*5.24*], [345.0],
     table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [1.72], [*222.2*], [3.23], [328.5], [*1.04*], [334.5],
-    [500,500], [6.58], [*295.4*], [11.67], [336.5], [*2.79*], [331.6],
+    [250,250], [*0.73*], [*207.1*], [3.10], [325.9], [1.06], [325.8],
+    [500,500], [*2.69*], [*286.0*], [11.35], [325.7], [2.71], [330.0],
   )] <model_checking_total_time_and_memory>
 
 
@@ -1965,6 +1965,8 @@ Conversely, @flame_graph_symbolic_aloha3p1, the flame graph for the symbolic alg
 
 In this case, the vast majority of the time is spent on ADD operations. On the other hand, the time taken to solve the linear programming problems is too small to be viewed without zooming into the `val` method in the flame graph. This property is one where the symbolic implementation performs significantly worse than the explicit version. This is likely because the ADDs are much larger and more complex here, increasing the cost of symbolic operations.
 
+These results indicate that while modest improvements could be gained from improving the translation between symbolic and explicit representations in `Val`, most of the time taken remains with the ADD operations, thus we should consider
+
 These results indicate that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases. This suggests that any performance issue on the symbolic version is likely intrinsic to using our symbolic representations and the ADD operations we describe in @symbolicModelCheckingCSGs rather than in the hybrid approach to do `Val`.
 
 While not the main focus of the paper, we also profiled the explicit model checking algorithm on the same two properties.
@@ -2047,32 +2049,32 @@ Finally, symbolic model checking could be extended to richer variants of CSGs, s
     ),
 
     table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.08*], [0.45], [0.51], [0.44], [0.48],
-    [23], [*0.02*], [*0.68*], [1.40], [4.93], [1.49], [4.87],
+    [10], [*0.01*], [*0.05*], [0.52], [0.61], [0.42], [0.46],
+    [23], [*0.02*], [*0.38*], [1.38], [4.49], [1.42], [4.60],
     table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.10*], [2.02], [1.58], [1.95], [1.50],
-    [23], [*0.02*], [*0.76*], [9.29], [19.31], [9.24], [18.14],
+    [10], [*0.01*], [*0.08*], [1.87], [1.46], [1.85], [1.32],
+    [23], [*0.02*], [*0.46*], [8.79], [17.86], [8.85], [17.17],
     table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.02*], [*0.50*], [1.97], [2.11], [2.14], [1.85],
-    [23], [*0.02*], [*5.06*], [8.97], [16.34], [9.35], [12.04],
+    [10], [*0.01*], [*0.28*], [1.88], [2.07], [1.86], [1.66],
+    [23], [*0.02*], [*3.18*], [8.81], [16.31], [8.69], [11.84],
     table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.11*], [*0.20*], [1.54], [3.30], [1.55], [3.35],
-    [5,4,0.8], [*0.13*], [*0.38*], [2.24], [6.64], [2.07], [5.33],
+    [4,4,0.8], [*0.11*], [*0.18*], [1.47], [3.20], [1.50], [3.32],
+    [5,4,0.8], [*0.12*], [*0.34*], [2.02], [5.32], [2.03], [5.36],
     table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [*0.07*], [2.62], [0.17], [*0.89*], [0.19], [1.01],
-    [2,3,0.8], [*0.09*], [9.35], [0.39], [*2.15*], [0.37], [3.34],
+    [2,2,0.8], [*0.06*], [1.29], [0.15], [*0.73*], [0.16], [0.83],
+    [2,3,0.8], [*0.08*], [7.15], [0.37], [*2.06*], [0.35], [3.06],
     table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*0.01*], [*2.50*], [0.54], [4.65], [0.55], [4.51],
-    [13,0.1], [*0.01*], [*10.16*], [1.45], [23.81], [1.28], [21.90],
+    [10,0.1], [*0.01*], [*1.74*], [0.52], [4.34], [0.52], [4.21],
+    [13,0.1], [*0.01*], [*7.46*], [1.19], [21.03], [1.30], [21.71],
     table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [*0.01*], [4.50], [0.29], [1.90], [0.32], [*1.75*],
-    [10,0.1], [*0.01*], [13.32], [0.55], [4.49], [0.58], [*4.15*],
+    [8,0.1], [*0.01*], [2.92], [0.28], [1.85], [0.28], [*1.60*],
+    [10,0.1], [*0.01*], [10.39], [0.50], [4.44], [0.50], [*4.11*],
     table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [*0.02*], [5.17], [0.06], [3.43], [0.06], [*1.57*],
-    [500,500], [*0.04*], [21.36], [0.08], [13.50], [0.08], [*5.23*],
+    [250,250], [*0.02*], [2.23], [0.05], [3.31], [0.06], [*1.52*],
+    [500,500], [*0.03*], [8.77], [0.07], [12.17], [0.08], [*5.17*],
     table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [*0.02*], [1.70], [0.06], [3.17], [0.07], [*0.97*],
-    [500,500], [*0.03*], [6.55], [0.08], [11.59], [0.08], [*2.71*],
+    [250,250], [*0.02*], [*0.71*], [0.06], [3.04], [0.05], [1.01],
+    [500,500], [*0.03*], [2.66], [0.07], [11.28], [0.08], [*2.63*],
   )] <model_checking_constr_and_check>
 
 #figure(
@@ -2093,30 +2095,30 @@ Finally, symbolic model checking could be extended to richer variants of CSGs, s
     ),
 
     table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.07*], [0.37], [0.14], [0.36], [0.12],
-    [23], [*0.04*], [*0.64*], [3.84], [1.09], [4.11], [0.76],
+    [10], [*0.01*], [*0.04*], [0.45], [0.16], [0.36], [0.09],
+    [23], [*0.04*], [*0.34*], [3.44], [1.06], [3.86], [0.74],
     table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.09*], [1.11], [0.48], [1.08], [0.42],
-    [23], [*0.03*], [*0.72*], [16.31], [3.01], [15.88], [2.26],
+    [10], [*0.01*], [*0.07*], [1.02], [0.44], [0.98], [0.34],
+    [23], [*0.03*], [*0.43*], [14.97], [2.88], [15.09], [2.08],
     table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.00*], [*0.49*], [0.49], [1.62], [0.52], [1.34],
-    [23], [*0.01*], [*5.05*], [3.67], [12.66], [3.66], [8.37],
+    [10], [*0.00*], [*0.28*], [0.46], [1.61], [0.44], [1.22],
+    [23], [*0.01*], [*3.18*], [3.58], [12.74], [3.65], [8.19],
     table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.09*], [*0.12*], [3.03], [0.27], [3.03], [0.32],
-    [5,4,0.8], [*0.12*], [*0.26*], [5.90], [0.73], [4.74], [0.59],
+    [4,4,0.8], [*0.07*], [*0.11*], [2.90], [0.30], [3.02], [0.30],
+    [5,4,0.8], [*0.11*], [*0.23*], [4.77], [0.54], [4.80], [0.56],
     table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [*0.03*], [2.59], [0.15], [*0.73*], [0.19], [0.82],
-    [2,3,0.8], [*0.04*], [9.31], [0.49], [*1.67*], [0.47], [2.87],
+    [2,2,0.8], [*0.02*], [1.27], [0.13], [*0.60*], [0.14], [0.69],
+    [2,3,0.8], [*0.04*], [7.12], [0.46], [*1.60*], [0.44], [2.62],
     table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*0.17*], [2.32], [3.90], [0.75], [3.88], [*0.63*],
-    [13,0.1], [*0.45*], [9.71], [21.32], [2.50], [20.19], [*1.71*],
+    [10,0.1], [*0.16*], [1.58], [3.61], [0.73], [3.56], [*0.65*],
+    [13,0.1], [*0.39*], [7.07], [18.89], [2.14], [19.91], [*1.80*],
     table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [*0.00*], [4.50], [0.27], [1.63], [0.26], [*1.50*],
-    [10,0.1], [*0.00*], [13.31], [0.57], [3.92], [0.56], [*3.59*],
+    [8,0.1], [*0.00*], [2.92], [0.25], [1.61], [0.24], [*1.36*],
+    [10,0.1], [*0.00*], [10.39], [0.54], [3.89], [0.54], [*3.57*],
     table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [*0.01*], [5.16], [0.33], [3.10], [0.34], [*1.23*],
-    [500,500], [*0.01*], [21.34], [0.99], [12.51], [0.90], [*4.33*],
+    [250,250], [*0.01*], [2.23], [0.31], [3.00], [0.32], [*1.20*],
+    [500,500], [*0.01*], [8.76], [0.87], [11.30], [0.91], [*4.25*],
     table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [*0.01*], [1.69], [0.33], [2.83], [0.34], [*0.64*],
-    [500,500], [*0.01*], [6.53], [0.99], [10.59], [0.93], [*1.78*],
+    [250,250], [*0.01*], [0.71], [0.31], [2.73], [0.32], [*0.69*],
+    [500,500], [*0.01*], [2.65], [0.92], [10.35], [0.82], [*1.81*],
   )] <model_checking_qual_and_quant>

@@ -60,8 +60,12 @@ public class CSGModelChecker extends NonProbModelChecker
     protected boolean prob0 = settings.getBoolean(PrismSettings.PRISM_PROB0);
     protected boolean prob1 = settings.getBoolean(PrismSettings.PRISM_PROB1);
 
-    // Max iterations for value iteration of Until
+    // Max iterations for value iterations
     protected int maxIters;
+
+    // Globally reused lp object (recreated only when game size exceeds current capacity)
+    protected LpSolve lp = null;
+    protected int lpCols = 0; // number of columns (variables) currently allocated in lp
 
     public CSGModelChecker(Prism prism, Model m, PropertiesFile pf) throws PrismException
     {
@@ -1238,6 +1242,7 @@ public class CSGModelChecker extends NonProbModelChecker
             throw new PrismException("Trivial case only applies when one player has no actions");
         }
     }
+
     /**
      * Solves a set of minimax games in a symbolic manner via discounted regret matching
      * <br> Generally (much) slower than the hybrid version
@@ -1734,12 +1739,27 @@ public class CSGModelChecker extends NonProbModelChecker
             return res;
         }
 
-        LpSolve lp = null;
         try {
-            lp = LpSolve.makeLp(0, nrows + 1); // v + p1..pn
-            lp.setVerbose(LpSolve.CRITICAL); // suppress logging
+            int neededCols = nrows + 1;
+            if (lp == null || neededCols > lpCols) {
+                // Not enough columns allocated — recreate with the new size.
+                // makeLp is expensive so we only do this when the game is larger than
+                // anything seen so far.
+                if (lp != null)
+                    lp.deleteLp();
+                lp = LpSolve.makeLp(0, neededCols);
+                lp.setVerbose(LpSolve.CRITICAL);
+                lpCols = neededCols;
+            } else {
+                // Enough columns exist — just clear all rows (and trim excess columns).
+                // resizeLp removes rows/cols when new count < current, which is exactly
+                // what we need to reset between game solves.
+                lp.resizeLp(0, neededCols);
+                lpCols = neededCols;
+            }
+
             // Bounds
-            lp.setBounds(1, -1e10, 1e10); // v unbounded (or very loose bounds)
+            lp.setBounds(1, -1.0 * lp.getInfinite(), lp.getInfinite()); // v unbounded (or very loose bounds)
             for (int i = 0; i < nrows; i++) {
                 lp.setBounds(i + 2, 0.0, 1.0); // p_i in [0,1]
             }
@@ -1774,15 +1794,11 @@ public class CSGModelChecker extends NonProbModelChecker
             int status = lp.solve();
             if (status == LpSolve.OPTIMAL) {
                 double res = lp.getObjective();
-                lp.deleteLp();
                 return res;
             } else {
-                lp.deleteLp();
                 throw new PrismException("lpSolve could not find an optimal solution");
             }
         } catch (LpSolveException e) {
-            if (lp != null)
-                lp.deleteLp();
             throw new PrismException("Exception from lpSolve: " + e.getMessage());
         }
     }
