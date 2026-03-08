@@ -1799,7 +1799,7 @@ The model checking algorithms are run against smaller test cases than in @model_
 
 From preliminary testing, we determined that the regret matching variants perform much slower than the linear programming approaches, thus we use 2 separate sets of benchmarks of different scales for the linear programming and regret matching approaches.
 
-For each case study and property, we try to select parameters such that the longest runtime among the compared models is at least 10 seconds. The exception is Jamming properties, for which beyond 23 slots, the linear programming solver fails to solve the matrix games with a numerical error.
+For each case study and property, we try to select parameters such that the longest runtime among the compared models is at least 5 seconds. The exception is Jamming properties, for which beyond 23 slots, the linear programming solver fails to solve the matrix games with a numerical error. Each algorithm is ran on each benchmark 3 times and mean time/memory use is reported.
 
 We first consider the linear programming variants.
 
@@ -1808,7 +1808,7 @@ We first consider the linear programming variants.
 )[
   #show table.cell: set text(size: 10pt)
   #table(
-    columns: (20%, 11%, auto, auto, auto, auto, auto, auto),
+    columns: (20%, 11%, 1fr, 1fr, 1fr, 1fr, 1fr, 1fr),
     table.header(
       table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
       table.cell(rowspan: 2)[*Args*],
@@ -1821,34 +1821,33 @@ We first consider the linear programming variants.
     ),
 
     table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.06*], [*154.3*], [1.13], [335.1], [0.88], [335.1],
-    [23], [*0.40*], [*192.0*], [5.87], [526.1], [6.01], [521.5],
+    [10], [*0.07*], [*166.2*], [0.99], [328.8], [0.92], [331.7],
+    [23], [*0.36*], [*203.0*], [5.73], [533.8], [5.55], [525.8],
     table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.09*], [*160.7*], [3.34], [538.1], [3.16], [536.0],
-    [23], [*0.48*], [*196.2*], [26.65], [1228.1], [26.02], [1232.2],
+    [10], [*0.08*], [*172.1*], [3.34], [533.2], [3.21], [559.7],
+    [23], [*0.44*], [*202.1*], [27.15], [1224.4], [26.42], [1239.2],
     table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.29*], [*192.7*], [3.95], [534.2], [3.52], [539.9],
-    [23], [*3.20*], [*371.4*], [25.13], [1244.3], [20.53], [1240.3],
+    [10], [*0.27*], [*201.1*], [3.98], [541.5], [3.66], [543.1],
+    [23], [*2.98*], [*381.3*], [24.95], [1237.2], [20.68], [1233.1],
     table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.29*], [*191.2*], [4.67], [640.1], [4.81], [667.4],
-    [5,4,0.8], [*0.46*], [*195.1*], [7.34], [811.9], [7.39], [854.5],
+    [4,4,0.8], [*0.28*], [*189.7*], [4.67], [636.7], [4.68], [687.5],
+    [5,4,0.8], [*0.44*], [*194.4*], [7.30], [801.3], [7.24], [836.1],
     table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [1.34], [*304.5*], [*0.88*], [339.6], [0.99], [344.4],
-    [2,3,0.8], [7.23], [*339.9*], [*2.42*], [385.1], [3.40], [522.3],
+    [2,2,0.8], [1.28], [*307.5*], [0.86], [335.3], [*0.85*], [342.1],
+    [3,3,0.8], [9.39], [*339.2*], [*2.91*], [383.5], [6.67], [575.7],
     table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*1.76*], [*274.9*], [4.86], [505.8], [4.73], [501.7],
-    [13,0.1], [*7.47*], [*510.6*], [22.21], [765.4], [23.01], [731.5],
+    [10,0.1], [*1.71*], [*260.1*], [4.96], [519.8], [4.97], [523.2],
+    [13,0.1], [*8.49*], [*479.0*], [23.09], [763.4], [21.75], [737.6],
     table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [2.93], [*363.4*], [2.14], [394.8], [*1.88*], [387.3],
-    [10,0.1], [10.40], [561.7], [4.94], [*515.4*], [*4.62*], [521.8],
+    [8,0.1], [3.17], [*353.5*], [2.09], [376.0], [*2.03*], [371.2],
+    [10,0.1], [10.38], [547.0], [4.89], [518.3], [*4.55*], [*514.0*],
     table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [2.25], [*295.0*], [3.37], [326.1], [*1.58*], [328.9],
-    [500,500], [8.80], [*289.6*], [12.24], [327.2], [*5.24*], [345.0],
+    [250,250], [2.09], [*297.5*], [3.36], [324.2], [*1.58*], [332.2],
+    [500,500], [8.06], [*290.4*], [12.82], [325.5], [*5.34*], [344.2],
     table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [*0.73*], [*207.1*], [3.10], [325.9], [1.06], [325.8],
-    [500,500], [*2.69*], [*286.0*], [11.35], [325.7], [2.71], [330.0],
+    [250,250], [*0.69*], [*208.5*], [3.10], [324.5], [0.98], [322.3],
+    [500,500], [*2.45*], [*293.0*], [11.62], [324.9], [2.64], [328.0],
   )] <model_checking_total_time_and_memory>
-
 
 
 From @model_checking_total_time_and_memory, the symbolic algorithm uses less memory in almost all benchmarks. Furthermore, for all benchmarks that involve calculating a maximum/minimum probability, the symbolic algorithm also performs better in terms of time. The memory improvement can be attributed to the more compact symbolic representation of sets and state vectors. The symbolic algorithm is also favoured for probabilistic properties likely because probabilities yield fewer distinct terminals, allowing ADDs to be more compact and efficient than in reward properties, where terminals can take any real values.
@@ -1913,21 +1912,23 @@ Similar to the linear programming-based variants, symbolic regret matching uses 
 Although a purely symbolic approach via regret matching is conceptually appealing, it currently does not appear practical for model checking CSGs.
 
 == Profiling <profiling>
-Profiling of the hybrid symbolic model checking algorithm reveals that the dominant cost in symbolic model checking lies in ADD operations, particularly *matrix-vector multiplication*, which accounts for approximately half of the total runtime in several case studies.
+Profiling of the hybrid symbolic model checking algorithm across multiple case studies reveals that in cases where the symbolic version runs significantly slower, ADD operations seem to be the main bottleneck.
 
 We use "async-profiler" @asyncProfiler, a sampling profiler that tracks both Java and native stack frames, accurately capturing time spent in both Java and native CUDD code. We analyse the flame graph output of async-profiler, which gives a visual representation of the call stack and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
 
 While this section is presented after the methodology and experimental results, profiling was used to guide the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. The flame graphs presented here reflect the final, optimised implementation.
 
-For each profiled property, we choose arguments that make the algorithm run for a reasonable but sufficiently long time (>20 seconds) to obtain accurate profiling results.
+The @flame_graph_symbolic_aloha3p1 and @flame_graph_symbolic_robot3p3 are flame graphs form model checking the largest parameters of the 2 worst properties from @model_checking_total_time_and_memory. These are the first property of 'Aloha Backoff 3' (`<<usr1>>R{"time"}min=?[F s1=3]`) and the third property of 'Robot Coordination 2' (`<<robot1>>R{"time1"}min=? [F "goal1"]`).
 
-@flame_graph_symbolic_jamming6p2 is a flame graph of the symbolic model checking algorithm for the second property of "Jamming 6", `<<user>> R{"rew"}max=? [ F t=slots+1 ]`.
+#figure(caption: "Flame Graph for Symbolic Model Checking of Aloha Backoff 3 Property 1")[
+  #image("img/AnnotatedAlohaBackoff3Prop1_MTBDD.png")
+] <flame_graph_symbolic_aloha3p1>
 
-#figure(caption: "Flame Graph for Symbolic Model Checking of Jamming 6 Property 2")[
-  #image("img/AnnotatedFlamegraphJamming6Prop2_MTBDD.png")
-] <flame_graph_symbolic_jamming6p2>
+#figure(caption: "Flame Graph for Symbolic Model Checking of Robot Coordination 2 Property 3")[
+  #image("img/AnnotatedRobotProp3_MTBDD.png")
+] <flame_graph_symbolic_robot3p3>
 
-We can roughly divide the flame graph into 5 significant sections.
+Each flame graph can be  divided into roughly 5 main parts.
 #figure(caption: "Sections of the Flame Graph for Symbolic Model Checking Executions")[
   #set table(
     stroke: (x, y) => {
@@ -1955,58 +1956,54 @@ We can roughly divide the flame graph into 5 significant sections.
   )
 ]
 
-Here, execution time is roughly equally split between ADD operations and linear programming. Tasks like building the matrix games take comparatively little time. Note that this specific test case heavily favours the symbolic implementation over the explicit one.
+We can observe that in these cases, the ADD operations in region B as well as the `ITE` pre-processing step for `Val` take up majority of the run time.
 
-Conversely, @flame_graph_symbolic_aloha3p1, the flame graph for the symbolic algorithm on the first property of 'Aloha Backoff 3' (`<<usr1>>R{"time"}min=?[F s1=3]`), shows a very different picture.
+These results indicate that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases.
 
-#figure(caption: "Flame Graph for Symbolic Model Checking of Aloha Backoff 3 Property 1")[
-  #image("img/AnnotatedAlohaBackoff3Prop1_MTBDD.png")
-] <flame_graph_symbolic_aloha3p1>
+To gain substantial performance improvements in these cases, we may need to address the issue of the expensive ADD operations, possibly by using a different variable ordering and coming up with a new method to do `Val` without relying on the action variables being at the bottom of the ADDs.
 
-In this case, the vast majority of the time is spent on ADD operations. On the other hand, the time taken to solve the linear programming problems is too small to be viewed without zooming into the `val` method in the flame graph. This property is one where the symbolic implementation performs significantly worse than the explicit version. This is likely because the ADDs are much larger and more complex here, increasing the cost of symbolic operations.
+// #figure(caption: "Flame Graph for Symbolic Model Checking of Jamming 6 Property 2")[
+//   #image("img/AnnotatedFlamegraphJamming6Prop2_MTBDD.png")
+// ] <flame_graph_symbolic_jamming6p2>
 
-These results indicate that while modest improvements could be gained from improving the translation between symbolic and explicit representations in `Val`, most of the time taken remains with the ADD operations, thus we should consider
+// While not the main focus of the paper, we also profiled the explicit model checking algorithm on the same two properties.
 
-These results indicate that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases. This suggests that any performance issue on the symbolic version is likely intrinsic to using our symbolic representations and the ADD operations we describe in @symbolicModelCheckingCSGs rather than in the hybrid approach to do `Val`.
+// #figure(caption: "Flame Graph for Explicit Model Checking of Jamming 6 Property 2")[
+//   #image("img/annotated_jamming6p2_exp.png")
+// ] <flame_graph_explicit_jamming6p2>
 
-While not the main focus of the paper, we also profiled the explicit model checking algorithm on the same two properties.
+// #figure(caption: "Flame Graph for Explicit Model Checking of Aloha Backoff 3 Property 1")[
+//   #image("img/annotated_alohabackoff3p1_exp.png")
+// ] <flame_graph_explicit_aloha3p1>
 
-#figure(caption: "Flame Graph for Explicit Model Checking of Jamming 6 Property 2")[
-  #image("img/annotated_jamming6p2_exp.png")
-] <flame_graph_explicit_jamming6p2>
+// We can divide these flame graphs into 6 different sections.
 
-#figure(caption: "Flame Graph for Explicit Model Checking of Aloha Backoff 3 Property 1")[
-  #image("img/annotated_alohabackoff3p1_exp.png")
-] <flame_graph_explicit_aloha3p1>
+// #figure(caption: "Sections of the Flame Graph for Explicit Model Checking Executions")[
+//   #set table(
+//     stroke: (x, y) => {
+//       if y == 0 { (bottom: 0.7pt + black) }
+//       if x == 0 { (right: 0.7pt + black) }
+//     },
+//   )
 
-We can divide these flame graphs into 6 different sections.
+//   #table(
+//     columns: (20%, auto),
+//     inset: 10pt,
+//     align: (center, left),
+//     // per-column alignment: col1 center, col2 left
 
-#figure(caption: "Sections of the Flame Graph for Explicit Model Checking Executions")[
-  #set table(
-    stroke: (x, y) => {
-      if y == 0 { (bottom: 0.7pt + black) }
-      if x == 0 { (right: 0.7pt + black) }
-    },
-  )
+//     table.header([*Section*], table.cell(align: center)[*Description*]),
+//     [A], [Time spent not in the main thread, particularly time spent for JIT compilation and garbage collection],
+//     [B], [Time spent doing qualitative pre-computation],
+//     [C], [Time spent constructing each matrix game in value iteration],
+//     [D], [Time spent constructing and solving linear programs],
+//     [E], [Time spent in model construction (including reachability)],
+//     [F], [The rest of the time],
+//   )
+// ]
+// Comparing the two graphs, building matrix games takes proportionally more time for Aloha Backoff 3 than for Jamming 6. However, this difference is less pronounced than in the symbolic version, which explains the explicit approach's superior performance on the Aloha Backoff 3 property.
 
-  #table(
-    columns: (20%, auto),
-    inset: 10pt,
-    align: (center, left),
-    // per-column alignment: col1 center, col2 left
-
-    table.header([*Section*], table.cell(align: center)[*Description*]),
-    [A], [Time spent not in the main thread, particularly time spent for JIT compilation and garbage collection],
-    [B], [Time spent doing qualitative pre-computation],
-    [C], [Time spent constructing each matrix game in value iteration],
-    [D], [Time spent constructing and solving linear programs],
-    [E], [Time spent in model construction (including reachability)],
-    [F], [The rest of the time],
-  )
-]
-Comparing the two graphs, building matrix games takes proportionally more time for Aloha Backoff 3 than for Jamming 6. However, this difference is less pronounced than in the symbolic version, which explains the explicit approach's superior performance on the Aloha Backoff 3 property.
-
-Compared to the symbolic version, much more time is spent on non-main-thread activities such as just-in-time (JIT) compilation and garbage collection. This is expected, since most hotspots in the explicit version are in Java, whereas the symbolic version's hotspots are in native CUDD code (which lacks JIT compilation and incurs less garbage-collection overhead). This suggests that the explicit version could benefit more from a native rewrite, whereas the symbolic version is likely to remain bottlenecked by ADD operations because its hotspots are already in native code.
+// Compared to the symbolic version, much more time is spent on non-main-thread activities such as just-in-time (JIT) compilation and garbage collection. This is expected, since most hotspots in the explicit version are in Java, whereas the symbolic version's hotspots are in native CUDD code (which lacks JIT compilation and incurs less garbage-collection overhead). This suggests that the explicit version could benefit more from a native rewrite, whereas the symbolic version is likely to remain bottlenecked by ADD operations because its hotspots are already in native code.
 
 = Conclusion
 In this project, we have developed both the theory and an implementation of a symbolic model construction and hybrid property checking approach for concurrent stochastic games. To the best of our knowledge, this represents the first symbolic model checking framework for CSGs.
@@ -2036,7 +2033,7 @@ Finally, symbolic model checking could be extended to richer variants of CSGs, s
 )[
   #show table.cell: set text(size: 10pt)
   #table(
-    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
+    columns: (20%, 12%, 1fr, 1fr, 1fr, 1fr, 1fr, 1fr),
     table.header(
       table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
       table.cell(rowspan: 2)[*Args*],
@@ -2049,32 +2046,32 @@ Finally, symbolic model checking could be extended to richer variants of CSGs, s
     ),
 
     table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.05*], [0.52], [0.61], [0.42], [0.46],
-    [23], [*0.02*], [*0.38*], [1.38], [4.49], [1.42], [4.60],
+    [10], [*0.01*], [*0.06*], [0.45], [0.54], [0.43], [0.49],
+    [23], [*0.02*], [*0.35*], [1.30], [4.43], [1.38], [4.16],
     table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.08*], [1.87], [1.46], [1.85], [1.32],
-    [23], [*0.02*], [*0.46*], [8.79], [17.86], [8.85], [17.17],
+    [10], [*0.01*], [*0.06*], [1.90], [1.44], [1.84], [1.37],
+    [23], [*0.02*], [*0.42*], [8.79], [18.36], [8.98], [17.44],
     table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.01*], [*0.28*], [1.88], [2.07], [1.86], [1.66],
-    [23], [*0.02*], [*3.18*], [8.81], [16.31], [8.69], [11.84],
+    [10], [*0.01*], [*0.26*], [1.90], [2.08], [1.89], [1.77],
+    [23], [*0.02*], [*2.96*], [8.78], [16.17], [8.82], [11.86],
     table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.11*], [*0.18*], [1.47], [3.20], [1.50], [3.32],
-    [5,4,0.8], [*0.12*], [*0.34*], [2.02], [5.32], [2.03], [5.36],
+    [4,4,0.8], [*0.11*], [*0.17*], [1.46], [3.21], [1.46], [3.22],
+    [5,4,0.8], [*0.12*], [*0.32*], [1.98], [5.32], [2.03], [5.21],
     table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [*0.06*], [1.29], [0.15], [*0.73*], [0.16], [0.83],
-    [2,3,0.8], [*0.08*], [7.15], [0.37], [*2.06*], [0.35], [3.06],
+    [2,2,0.8], [*0.06*], [1.22], [0.15], [0.71], [0.15], [*0.70*],
+    [2,3,0.8], [*0.07*], [6.81], [0.36], [*2.00*], [0.35], [3.16],
     table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*0.01*], [*1.74*], [0.52], [4.34], [0.52], [4.21],
-    [13,0.1], [*0.01*], [*7.46*], [1.19], [21.03], [1.30], [21.71],
+    [10,0.1], [*0.01*], [*1.69*], [0.51], [4.45], [0.51], [4.46],
+    [13,0.1], [*0.01*], [*8.48*], [1.23], [21.86], [1.22], [20.53],
     table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [*0.01*], [2.92], [0.28], [1.85], [0.28], [*1.60*],
-    [10,0.1], [*0.01*], [10.39], [0.50], [4.44], [0.50], [*4.11*],
+    [8,0.1], [*0.01*], [3.16], [0.30], [1.79], [0.29], [*1.73*],
+    [10,0.1], [*0.01*], [10.37], [0.52], [4.37], [0.53], [*4.01*],
     table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [*0.02*], [2.23], [0.05], [3.31], [0.06], [*1.52*],
-    [500,500], [*0.03*], [8.77], [0.07], [12.17], [0.08], [*5.17*],
+    [250,250], [*0.02*], [2.07], [0.05], [3.31], [0.06], [*1.52*],
+    [500,500], [*0.03*], [8.03], [0.07], [12.74], [0.08], [*5.27*],
     table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [*0.02*], [*0.71*], [0.06], [3.04], [0.05], [1.01],
-    [500,500], [*0.03*], [2.66], [0.07], [11.28], [0.08], [*2.63*],
+    [250,250], [*0.02*], [*0.67*], [0.05], [3.05], [0.06], [0.93],
+    [500,500], [*0.03*], [*2.41*], [0.08], [11.54], [0.07], [2.57],
   )] <model_checking_constr_and_check>
 
 #figure(
@@ -2082,7 +2079,7 @@ Finally, symbolic model checking could be extended to richer variants of CSGs, s
 )[
   #show table.cell: set text(size: 10pt)
   #table(
-    columns: (20%, 12%, auto, auto, auto, auto, auto, auto),
+    columns: (20%, 12%, 1fr, 1fr, 1fr, 1fr, 1fr, 1fr),
     table.header(
       table.cell(rowspan: 2)[*Case Study \ Prop ID \ Prop Type*],
       table.cell(rowspan: 2)[*Args*],
@@ -2095,30 +2092,30 @@ Finally, symbolic model checking could be extended to richer variants of CSGs, s
     ),
 
     table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.04*], [0.45], [0.16], [0.36], [0.09],
-    [23], [*0.04*], [*0.34*], [3.44], [1.06], [3.86], [0.74],
+    [10], [*0.01*], [*0.05*], [0.39], [0.15], [0.39], [0.11],
+    [23], [*0.03*], [*0.31*], [3.40], [1.03], [3.49], [0.67],
     table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.07*], [1.02], [0.44], [0.98], [0.34],
-    [23], [*0.03*], [*0.43*], [14.97], [2.88], [15.09], [2.08],
+    [10], [*0.01*], [*0.06*], [0.99], [0.45], [1.00], [0.37],
+    [23], [*0.03*], [*0.39*], [15.44], [2.92], [15.39], [2.04],
     table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.00*], [*0.28*], [0.46], [1.61], [0.44], [1.22],
-    [23], [*0.01*], [*3.18*], [3.58], [12.74], [3.65], [8.19],
+    [10], [*0.00*], [*0.26*], [0.47], [1.61], [0.48], [1.29],
+    [23], [*0.01*], [*2.96*], [3.61], [12.56], [3.68], [8.18],
     table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.07*], [*0.11*], [2.90], [0.30], [3.02], [0.30],
-    [5,4,0.8], [*0.11*], [*0.23*], [4.77], [0.54], [4.80], [0.56],
+    [4,4,0.8], [*0.08*], [*0.09*], [2.92], [0.29], [2.90], [0.31],
+    [5,4,0.8], [*0.10*], [*0.22*], [4.74], [0.58], [4.66], [0.56],
     table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [*0.02*], [1.27], [0.13], [*0.60*], [0.14], [0.69],
-    [2,3,0.8], [*0.04*], [7.12], [0.46], [*1.60*], [0.44], [2.62],
+    [2,2,0.8], [*0.02*], [1.20], [0.13], [0.58], [0.14], [*0.56*],
+    [2,3,0.8], [*0.03*], [6.77], [0.45], [*1.56*], [0.44], [2.72],
     table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*0.16*], [1.58], [3.61], [0.73], [3.56], [*0.65*],
-    [13,0.1], [*0.39*], [7.07], [18.89], [2.14], [19.91], [*1.80*],
+    [10,0.1], [*0.15*], [1.54], [3.69], [0.75], [3.81], [*0.65*],
+    [13,0.1], [*0.40*], [8.09], [19.68], [2.17], [18.81], [*1.72*],
     table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [*0.00*], [2.92], [0.25], [1.61], [0.24], [*1.36*],
-    [10,0.1], [*0.00*], [10.39], [0.54], [3.89], [0.54], [*3.57*],
+    [8,0.1], [*0.00*], [3.15], [0.26], [1.53], [0.25], [*1.48*],
+    [10,0.1], [*0.00*], [10.37], [0.56], [3.81], [0.53], [*3.48*],
     table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [*0.01*], [2.23], [0.31], [3.00], [0.32], [*1.20*],
-    [500,500], [*0.01*], [8.76], [0.87], [11.30], [0.91], [*4.25*],
+    [250,250], [*0.01*], [2.06], [0.31], [3.00], [0.31], [*1.21*],
+    [500,500], [*0.01*], [8.02], [0.88], [11.86], [0.94], [*4.32*],
     table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [*0.01*], [0.71], [0.31], [2.73], [0.32], [*0.69*],
-    [500,500], [*0.01*], [2.65], [0.92], [10.35], [0.82], [*1.81*],
+    [250,250], [*0.01*], [0.66], [0.31], [2.74], [0.31], [*0.62*],
+    [500,500], [*0.01*], [2.40], [1.02], [10.52], [0.89], [*1.68*],
   )] <model_checking_qual_and_quant>
