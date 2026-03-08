@@ -147,7 +147,7 @@ public class CSGModelChecker extends NonProbModelChecker
             // throw new PrismNotSupportedException("Reward Expressions not currently supported by the MTBDD engine");
             return checkExpressionReward((ExpressionReward) exprs.get(0), forAll, statesOfInterest, coalition);
         }
-        // Anything else is treated as multi-objective 
+        // Anything else is treated as multi-objective
         else {
             throw new PrismNotSupportedException("Not currently supported by the MTBDD engine");
         }
@@ -296,7 +296,7 @@ public class CSGModelChecker extends NonProbModelChecker
     }
 
     /**
-     * 
+     *
      * @param expr
      * @param sr
      * @param trr
@@ -318,11 +318,11 @@ public class CSGModelChecker extends NonProbModelChecker
 
         setCoalition(coalition);
 
-        // If <<C>>Rmax=?[F t], builds coalition to compute <<N\C>>P=1[F t] that is, the set of states from which C can be forced to reach t with prob 1. 
-        // The complement of this set is then <<C>>P<1[F t] as to maximise rewards C will try not reach the target and accumulate rewards indefinitely. 
+        // If <<C>>Rmax=?[F t], builds coalition to compute <<N\C>>P=1[F t] that is, the set of states from which C can be forced to reach t with prob 1.
+        // The complement of this set is then <<C>>P<1[F t] as to maximise rewards C will try not reach the target and accumulate rewards indefinitely.
 
         // If <<C>>Rmin=?[F t], builds coalition to compute <<C>>P=1[F t] that is, the set of states from which C can reach the target with prob 1 and thus
-        // minimise rewards. The complement of this set is the set of states from which C can potentially be forced to accumulate rewards indefinitely. 
+        // minimise rewards. The complement of this set is the set of states from which C can potentially be forced to accumulate rewards indefinitely.
 
         long timerPrecomp = System.currentTimeMillis();
         inf = prob1(JDD.Constant(1), target.copy(), !min1, !min2);
@@ -963,10 +963,10 @@ public class CSGModelChecker extends NonProbModelChecker
     /**
      * Nodes from which there is 0 probability for target to be reached via remain <br>
      * [DEREFS: remain, target, REFS result ]
-     * 
+     *
      * @param remain The states we should remain in
      * @param target The target states
-     * @param min1   Whether coalition 1 is minimising 
+     * @param min1   Whether coalition 1 is minimising
      * @param min2   Whether coalition 2 is minimising
      * @return       Set of states with probability 0 of being reached
      */
@@ -1246,7 +1246,7 @@ public class CSGModelChecker extends NonProbModelChecker
     /**
      * Solves a set of minimax games in a symbolic manner via discounted regret matching
      * <br> Generally (much) slower than the hybrid version
-     * <br> [REFS: <i>result</i>; DEREFS: Z] 
+     * <br> [REFS: <i>result</i>; DEREFS: Z]
      * @param Z ADD of the form S -> Act_maxi X Act_mini -> RR, only needs to be correct on available actions
      * @param avail BDD of the form S -> Act -> Bool, giving available actions for each state
      * @param maxiVars Variables of the maximizing coalition
@@ -1515,7 +1515,7 @@ public class CSGModelChecker extends NonProbModelChecker
      * Helper function for valMinMaxHybrid to construct a new ADD with subtrees replaced by constants <br>
      * [ REFS: <i>result</i>; DEREFS: None ] <br>
      * @param dd The original ADD of the form S -> Act -> RR
-     * @param vals  Map (ADDNode -> Constant) to determine which subadds to replace 
+     * @param vals  Map (ADDNode -> Constant) to determine which subadds to replace
      * @param memo  Memoization map to store already computed substitutions for nodes
      * @return A new ADD with the nodes replaced according to vals
      */
@@ -1559,13 +1559,13 @@ public class CSGModelChecker extends NonProbModelChecker
 
     /**
      * Traverse each path of an ADD and apply a consumer function to the leaf values <br>
-     * Pre: 
+     * Pre:
      * <ul>
      *  <li>The only variables in the ADD are the ones in vars </li>
      *  <li>Vars are in the same order as the levels of the ADD </li>
      * </ul>
      * @param dd The ADD to traverse
-     * @param vars The variables corresponding to the levels of the ADD 
+     * @param vars The variables corresponding to the levels of the ADD
      * @param vc The consumer function apply to leaves of each path
      * @param code An integer code that is passed to consumer functions to allow them to distinguish different traversals
      */
@@ -1600,17 +1600,17 @@ public class CSGModelChecker extends NonProbModelChecker
     }
 
     /**
-     * Given the top node of an ADD representing a matrix game, 
+     * Given the top node of an ADD representing a matrix game,
      * build the corresponding matrix game in explicit form as a 2D array. <br>
-     * Pre: 
+     * Pre:
      * <ul>
      *  <li>maxiMask ^ miniMask = 1..1 </li>
      *  <li>they are complementary masks for the same set of variables</li>
      *  <li>actNode should not contain more variables than those in maxiMask and miniMask </li>
      * </ul>
-     * 
+     *
      * [REFS: None; DEREFS: None] <br>
-     * @param actNode The top node of the ADD representing the matrix game, 
+     * @param actNode The top node of the ADD representing the matrix game,
      * where the variables are the action variables of both coalitions and the leaves are the payoffs
      * @param maxiMask A bitmask representing whether each variable is owned by the maximising coalition
      * @param miniMask A bitmask representing whether each variable is owned by the minimising coalition
@@ -1674,7 +1674,7 @@ public class CSGModelChecker extends NonProbModelChecker
     }
 
     /**
-     * Gathers the top nodes of action subgraphs in an ADD, 
+     * Gathers the top nodes of action subgraphs in an ADD,
      * which correspond to the points where we need to solve matrix games in the hybrid algorithm. <br>
      * @param node Current node in the ADD traversal
      * @param vals Map to store the gathered nodes, with null values to be filled later with the computed game values

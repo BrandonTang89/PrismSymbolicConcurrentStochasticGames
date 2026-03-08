@@ -508,7 +508,7 @@ $IfThenElse(B_"cond", B_"true", B_"false")$ takes a BDD $B_"cond"$ and 2 ADDs $B
 $Restrict(B, B_"care")$ takes an ADD $B$ and a BDD $B_"care"$ and returns an ADD that represents the function
 $ f(s) = cases(B(s) &"if" B_"care"(s) = 1, "anything" & "otherwise") $
 
-This is used to reduce the size of $B$ while maintaining its correctness within a domain that we care about @ADDRestrictPaper.
+This is used to reduce the size of $B$ while maintaining its correctness within a domain that we care about, its implementation is described in @ADDRestrictPaper.
 
 $MVMult(T, B, overline(x)) equiv Abstract(+, T times B, overline(x))$.
 Here, $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$, $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$. $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$. This is implemented via the matrix-matrix multiplication algorithm in @Clarke1993.
@@ -1423,12 +1423,12 @@ However, this method does not correctly handle total or empty coalitions. Fortun
           `            `Z: ADDNode, Avail: ADDNode,\
           `            `maxiVars: List[ADDVar], miniVars: List[ADDVar])
           + *if* miniVars.isEmpty() *then*
-            + ZMasked $<-$ ITE(avail, Z, $-infinity$)
+            + ZMasked $<-$ IfThenElse(avail, Z, $-infinity$)
             + result $<-$ Abstract(Max, ZMasked, maxiVars)
             + relevantStates $<-$ ThereExists(maxiVars, avail)
             + *return* result $times$ relevantStates
           + *else if* maxiVars.isEmpty() *then*
-            + ZMasked $<-$ ITE(avail, Z, $infinity$)
+            + ZMasked $<-$ IfThenElse(avail, Z, $infinity$)
             + result $<-$ Abstract(Min, ZMasked, miniVars)
             + relevantStates $<-$ ThereExists(miniVars, avail)
             + *return* result $times$ relevantStates
@@ -1503,23 +1503,22 @@ For each identified matrix game root node, we use @buildMatrixGameAlgorithm to b
         + *procedure* BuildMatrixGame(\
           `            `u: ADDNode, maxiVars: List[ADDVar], \
           `            `miniVars: List[ADDVar])
-          + allMaxActions $<-$ List[]
-          + allMinActions $<-$ List[]
+          + entryMaxi $<-$ List[]
+          + entryMini $<-$ List[]
+          + entryPayoff $<-$ List[]
           + *for each* path $p$ $in$ $u$:
-            + allMaxActions.add($p$.restrictTo(maxiVars))
-            + allMinActions.add($p$.restrictTo(miniVars))
+            + entryMaxi.add($p$.restrictTo(maxiVars))
+            + entryMini.add($p$.restrictTo(miniVars))
+            + entryPayoff.add($p$.terminalValue())
           + *end for*
-          + allMaxActions $<-$ allMaxActions.sorted().unique() \
-          + allMinActions $<-$ allMinActions.sorted().unique() \
+          + allMaxActions $<-$ entryMaxi.sorted().unique() \
+          + allMinActions $<-$ entryMini.sorted().unique() \
           + matrixGame $<-$ Matrix.OfSize(\
             `            `allMaxActions.size(), allMinActions.size())
 
-          + *for each* path $p$ $in$ $u$:
-            + aMax $<-$ $p$.restrictTo(maxiVars)
-            + aMin $<-$ $p$.restrictTo(miniVars)
-            + payoff $<-$ $p$.terminalValue()
-            + i $<-$ allMaxActions.indexOf(aMax)
-            + j $<-$ allMinActions.indexOf(aMin)
+          + *for each* (eMaxi, eMini, payoff) $in$ zip(entryMaxi, entryMini, entryPayoff):
+            + i $<-$ allMaxActions.indexOf(eMaxi)
+            + j $<-$ allMinActions.indexOf(eMini)
             + matrixGame[i][j] $<-$ payoff
           + *end for*
           + *return* matrixGame
@@ -1576,7 +1575,7 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
             + *return* valTrivial(Z, Avail, maxiVars, miniVars)
           + *end if*
 
-          + Z $<-$ ITE(Avail, Z, -infinity)
+          + Z $<-$ IfThenElse(Avail, Z, -infinity)
           + roots $<-$ Set[]
           + visited $<-$ Set[]
           + FindMatrixGames(Z, roots, visited, maxiVars $union$ miniVars)
@@ -1956,7 +1955,7 @@ Each flame graph can be  divided into roughly 5 main parts.
   )
 ]
 
-We can observe that in these cases, the ADD operations in region B as well as the `ITE` pre-processing step for `Val` take up majority of the run time.
+We can observe that in these cases, the ADD operations in region B as well as the `IfThenElse` pre-processing step for `Val` take up majority of the run time.
 
 These results indicate that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases.
 
