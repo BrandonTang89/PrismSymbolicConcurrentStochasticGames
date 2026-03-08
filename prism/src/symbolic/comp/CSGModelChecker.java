@@ -1568,12 +1568,12 @@ public class CSGModelChecker extends NonProbModelChecker
      * @param vc The consumer function apply to leaves of each path
      * @param code An integer code that is passed to consumer functions to allow them to distinguish different traversals
      */
-    public static void traverseVectorSorted(JDDNode dd, JDDVars vars, JDDVectorConsumer vc, int code)
+    public static void traverseVectorSorted(JDDNode dd, JDDVars vars, JDDVectorConsumer vc)
     {
-        traverseVectorSorted(dd, vars, 0, 0, vc, code);
+        traverseVectorSorted(dd, vars, vars.getNumVars(), 0, 0, vc);
     }
 
-    private static void traverseVectorSorted(JDDNode dd, JDDVars vars, int varStart, long count, JDDVectorConsumer vc, int code)
+    private static void traverseVectorSorted(JDDNode dd, JDDVars vars, int numVars, int varStart, long count, JDDVectorConsumer vc)
     {
         JDDNode neg, pos;
 
@@ -1581,20 +1581,20 @@ public class CSGModelChecker extends NonProbModelChecker
             return;
         }
 
-        if (varStart == vars.getNumVars()) {
+        if (varStart == numVars) {
             // Reached terminal
-            vc.setElement(count, dd.getValue(), code);
+            vc.setElement(count, dd.getValue(), 0);
         } else if (dd.getIndex() == vars.getVar(varStart).getIndex()) {
             // The current node is the next one in the list
             neg = dd.getElse();
             pos = dd.getThen();
-            traverseVectorSorted(neg, vars, varStart + 1, count, vc, code);
-            traverseVectorSorted(pos, vars, varStart + 1, count + (1l << (vars.getNumVars() - varStart - 1)), vc, code);
+            traverseVectorSorted(neg, vars, numVars, varStart + 1, count, vc);
+            traverseVectorSorted(pos, vars, numVars, varStart + 1, count + (1l << (numVars - varStart - 1)), vc);
 
         } else {
             // skipped over a variable
-            traverseVectorSorted(dd, vars, varStart + 1, count, vc, code);
-            traverseVectorSorted(dd, vars, varStart + 1, count + (1l << (vars.getNumVars() - varStart - 1)), vc, code);
+            traverseVectorSorted(dd, vars, numVars, varStart + 1, count, vc);
+            traverseVectorSorted(dd, vars, numVars, varStart + 1, count + (1l << (numVars - varStart - 1)), vc);
         }
     }
 
@@ -1637,7 +1637,7 @@ public class CSGModelChecker extends NonProbModelChecker
                     miniActionsList.add(mask & miniMask);
                 }
             }
-        }, 0);
+        });
 
         Collections.sort(maxiActionsList);
         Collections.sort(miniActionsList);
@@ -1676,7 +1676,7 @@ public class CSGModelChecker extends NonProbModelChecker
                 assert mgame.get(row).get(col) == 0.0 : "Matrix game entry should be empty";
                 mgame.get(row).set(col, value);
             }
-        }, 0);
+        });
 
         // for (int i = 0; i < nrows; i++) {
         //     System.out.println("Row " + i + ": " + mgame.get(i));

@@ -155,9 +155,8 @@ def run_benchmark(
     error: Optional[str] = None
 
     for run_num in range(config.runs):
-        if verbose and config.runs > 1:
+        if verbose:
             print(f"  Run {run_num + 1}/{config.runs}...", end="", flush=True)
-
         try:
             proc = subprocess.run(
                 cmd, shell=True, capture_output=True, text=True, timeout=timeout
@@ -193,7 +192,7 @@ def run_benchmark(
             if metrics.get("max_memory_kb") is not None:
                 memory_usages.append(metrics["max_memory_kb"])
 
-            if verbose and config.runs > 1:
+            if verbose:
                 t_check = metrics.get("model_check_time", "?")
                 t_constr = metrics.get("construction_time", "?")
 
@@ -211,7 +210,7 @@ def run_benchmark(
                 print(f" done ({total_t}s{mem_str})")
 
         except subprocess.TimeoutExpired:
-            error = "Command timed out (300s)"
+            error = f"Command timed out ({timeout}s)"
             if verbose:
                 print(" TIMEOUT")
             break
