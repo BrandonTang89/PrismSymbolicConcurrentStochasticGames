@@ -1924,7 +1924,7 @@ For each profiled property, we choose arguments that make the algorithm run for 
 @flame_graph_symbolic_jamming6p2 is a flame graph of the symbolic model checking algorithm for the second property of "Jamming 6", `<<user>> R{"rew"}max=? [ F t=slots+1 ]`.
 
 #figure(caption: "Flame Graph for Symbolic Model Checking of Jamming 6 Property 2")[
-  #image("img/annotated_jamming6p2_mtbdd.png")
+  #image("img/AnnotatedFlamegraphJamming6Prop2_MTBDD.png")
 ] <flame_graph_symbolic_jamming6p2>
 
 We can roughly divide the flame graph into 5 significant sections.
@@ -1945,13 +1945,13 @@ We can roughly divide the flame graph into 5 significant sections.
     table.header([*Section*], table.cell(align: center)[*Description*]),
     [A], [Time spent outside the main thread, particularly on garbage collection.],
     [B],
-    [Time spent doing ADD operations like `MVMult` and `Apply`, which are used to construct `Z` symbolically for all states at once.],
+    [Time spent doing symbolic operations like `MVMult` and `ReplaceVars`, which are used to construct `Z` symbolically for all states.],
 
     [C],
-    [Time to build each matrix game for each state out of `Z` within the hybrid `val`, and time taken to rebuild the ADD after solving the matrix game.],
+    [Time within hybrid `Val` not doing LP solving: pre-processing, building each matrix game for each state out of `Z` and rebuilding the ADD after solving the matrix game.],
 
     [D], [Time spent to build the linear program for each matrix game and to solve it with the LP solver.],
-    [E], [The rest of the time, including model construction],
+    [Unlabelled], [The rest of the time, including model construction],
   )
 ]
 
@@ -1960,10 +1960,10 @@ Here, execution time is roughly equally split between ADD operations and linear 
 Conversely, @flame_graph_symbolic_aloha3p1, the flame graph for the symbolic algorithm on the first property of 'Aloha Backoff 3' (`<<usr1>>R{"time"}min=?[F s1=3]`), shows a very different picture.
 
 #figure(caption: "Flame Graph for Symbolic Model Checking of Aloha Backoff 3 Property 1")[
-  #image("img/annotated_alohabackoff3p1_mtbdd.png")
+  #image("img/AnnotatedAlohaBackoff3Prop1_MTBDD.png")
 ] <flame_graph_symbolic_aloha3p1>
 
-In this case, the vast majority of the time is spent on ADD operations (and `MVMult` in particular accounts for about 50% of the total time). On the other hand, the time taken to solve the linear programming problems is too small to be viewed without zooming into the `val` method in the flame graph (it is counted as part of section D in @flame_graph_symbolic_aloha3p1). This property is one where the symbolic implementation performs significantly worse than the explicit version. This is likely because the ADDs are much larger and more complex here, increasing the cost of symbolic operations.
+In this case, the vast majority of the time is spent on ADD operations. On the other hand, the time taken to solve the linear programming problems is too small to be viewed without zooming into the `val` method in the flame graph. This property is one where the symbolic implementation performs significantly worse than the explicit version. This is likely because the ADDs are much larger and more complex here, increasing the cost of symbolic operations.
 
 These results indicate that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases. This suggests that any performance issue on the symbolic version is likely intrinsic to using our symbolic representations and the ADD operations we describe in @symbolicModelCheckingCSGs rather than in the hybrid approach to do `Val`.
 
