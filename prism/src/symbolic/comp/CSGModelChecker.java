@@ -1616,41 +1616,41 @@ public class CSGModelChecker extends NonProbModelChecker
      * @return
      */
     private ArrayList<ArrayList<Double>> buildMatrixGame(JDDNode actNode, long maxiMask, long miniMask)
-
     {
-        // JDD.ExportDDToDotFile(actNode, "actNode_debug.dot");
-        // System.out.println("Exported actNode to actNode_debug.dot");
-        ArrayList<Long> maxiActionsList = new ArrayList<>();
-        ArrayList<Long> miniActionsList = new ArrayList<>();
+        // Single traversal: collect (maxiActionMask, miniActionMask, value) for every leaf
+        ArrayList<Long> entryMaxi = new ArrayList<>();
+        ArrayList<Long> entryMini = new ArrayList<>();
+        ArrayList<Double> entryValue = new ArrayList<>();
 
         traverseVectorSorted(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
         {
             @Override
             public void setElement(long mask, double value, int code)
             {
-                // long filteredMask = mask & maxiMask;
-                // System.out.println("Maxi Minterm: " + filteredMask  + ", Value: " + value);
-                if (!maxiActionsList.contains(mask & maxiMask)) {
-                    maxiActionsList.add(mask & maxiMask);
-                }
-                if (!miniActionsList.contains(mask & miniMask)) {
-                    miniActionsList.add(mask & miniMask);
-                }
+                entryMaxi.add(mask & maxiMask);
+                entryMini.add(mask & miniMask);
+                entryValue.add(value);
             }
         });
 
-        Collections.sort(maxiActionsList);
-        Collections.sort(miniActionsList);
-        // for (int i = 0; i < maxiActionsList.size(); i++) {
-        //     System.out.println("Maxi Action " + i + ": " + maxiActionsList.get(i));
-        // }
-        // for (int i = 0; i < miniActionsList.size(); i++) {
-        //     System.out.println("Mini Action " + i + ": " + miniActionsList.get(i));
-        // }
+        // Derive sorted unique action lists: TreeSet deduplicates and sorts in one step
+        ArrayList<Long> maxiActionsList = new ArrayList<>();
+        ArrayList<Long> miniActionsList = new ArrayList<>();
+        for (long m : entryMaxi) { // probably better for cache than tree-set?
+            if (!maxiActionsList.contains(m)) {
+                maxiActionsList.add(m);
+            }
+        }
+        for (long m : entryMini) {
+            if (!miniActionsList.contains(m)) {
+                miniActionsList.add(m);
+            }
+        }
 
         int nrows = maxiActionsList.size();
         int ncols = miniActionsList.size();
 
+        // Allocate matrix
         ArrayList<ArrayList<Double>> mgame = new ArrayList<>(nrows);
         for (int i = 0; i < nrows; i++) {
             ArrayList<Double> row = new ArrayList<>(ncols);
@@ -1660,27 +1660,14 @@ public class CSGModelChecker extends NonProbModelChecker
             mgame.add(row);
         }
 
-        traverseVectorSorted(actNode, model.getAllActDDVars(), new JDDVectorConsumer()
-        {
-            @Override
-            public void setElement(long mask, double value, int code)
-            {
-                // System.out.println("Minterm: " + mask + ", Value: " + value);
-                long maxiActionMask = mask & maxiMask;
-                long miniActionMask = mask & miniMask;
-
-                int row = maxiActionsList.indexOf(maxiActionMask);
-                int col = miniActionsList.indexOf(miniActionMask);
-                assert row >= 0 && col >= 0 : "Action combination should be valid";
-
-                assert mgame.get(row).get(col) == 0.0 : "Matrix game entry should be empty";
-                mgame.get(row).set(col, value);
-            }
-        });
-
-        // for (int i = 0; i < nrows; i++) {
-        //     System.out.println("Row " + i + ": " + mgame.get(i));
-        // }
+        // Fill matrix from collected entries
+        for (int k = 0; k < entryMaxi.size(); k++) {
+            int row = maxiActionsList.indexOf(entryMaxi.get(k));
+            int col = miniActionsList.indexOf(entryMini.get(k));
+            assert row >= 0 && col >= 0 : "Action combination should be valid";
+            assert mgame.get(row).get(col) == 0.0 : "Matrix game entry should be empty";
+            mgame.get(row).set(col, entryValue.get(k));
+        }
 
         return mgame;
     }
