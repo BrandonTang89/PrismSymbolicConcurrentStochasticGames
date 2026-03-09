@@ -748,8 +748,6 @@ public class CSGModelChecker extends NonProbModelChecker
     }
 
     // ==== Individual Path Operator Methods ====
-    // compute probabilities for next
-
     /**
      * Compute next-
      * state probabilities.

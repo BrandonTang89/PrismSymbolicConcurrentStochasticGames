@@ -1684,46 +1684,59 @@ For larger instances, either implementation may run out of memory (denoted as me
     ),
 
     table.cell(rowspan: 3)[Jam4],
-    [10], [1195], [3697], [*0.02*], [*139.3*], [0.49], [326.1],
-    [25], [5965], [8559], [*0.02*], [*138.7*], [1.60], [498.0],
-    [50], [21915], [17031], [*0.02*], [*140.3*], [5.45], [743.9],
+    [25], [5965], [8559], [*0.02*], [*138.4*], [1.51], [485.1],
+    [50], [21915], [17031], [*0.02*], [*138.7*], [5.05], [758.4],
+    [75], [47865], [28070], [*0.03*], [*139.5*], [11.89], [1220.3],
     table.cell(rowspan: 3)[Aloha],
-    [5,3,0.8], [51200], [27970], [*0.11*], [*151.5*], [0.65], [340.4],
-    [5,4,0.8], [227243], [41968], [*0.15*], [*155.8*], [2.24], [626.3],
+    [5,3,0.8], [51200], [27970], [*0.09*], [*153.5*], [0.58], [352.7],
+    [5,4,0.8], [227243], [41968], [*0.12*], [*155.8*], [1.99], [620.5],
     [5,6,0.8],
     [3725898],
     [63500],
-    [*0.26*],
-    [*167.6*],
+    [*0.22*],
+    [*171.4*],
     [#text(hyphenate: false)[memout]],
     [#text(hyphenate: false)[memout]],
     table.cell(rowspan: 3)[Pow],
-    [25,0.1,25], [8047], [3950], [*0.03*], [*141.7*], [0.26], [252.7],
-    [50,0.1,50], [69386], [12642], [*0.09*], [*144.9*], [0.94], [509.4],
-    [75,0.1,75], [245979], [25417], [*0.24*], [*154.2*], [2.81], [1041.1],
+    [50,0.1,50], [69386], [12642], [*0.10*], [*144.4*], [0.90], [517.9],
+    [75,0.1,75], [245979], [25417], [*0.21*], [*154.3*], [2.79], [1072.3],
+    [100,0.1,100],
+    [604880],
+    [39361],
+    [*0.41*],
+    [*157.7*],
+    [#text(hyphenate: false)[memout]],
+    [#text(hyphenate: false)[memout]],
     table.cell(rowspan: 3)[IDS],
-    [2500,2500], [5001], [119], [0.20], [*142.0*], [*0.17*], [226.6],
-    [5000,5000], [10001], [128], [0.61], [*144.3*], [*0.28*], [295.7],
-    [10000,10000], [20001], [137], [2.13], [*148.4*], [*0.43*], [349.0],
+    [5000,5000], [10001], [128], [0.59], [*144.8*], [*0.25*], [275.3],
+    [10000,10000], [20001], [137], [1.92], [*150.2*], [*0.37*], [315.0],
+    [20000,20000], [40001], [146], [7.12], [*166.7*], [*0.60*], [431.7],
     table.cell(rowspan: 2)[Robot],
-    [10,0.1], [9802], [2149], [*0.02*], [*139.2*], [0.55], [332.5],
+    [10,0.1], [9802], [2149], [*0.02*], [*137.6*], [0.51], [337.0],
     [20,0.1],
     [159202],
     [2728],
     [*0.02*],
-    [*139.5*],
+    [*138.8*],
     [#text(hyphenate: false)[memout]],
     [#text(hyphenate: false)[memout]],
-    table.cell(rowspan: 2)[PubGood],
-    [5,5,1,5], [1005], [13297], [*0.03*], [*141.6*], [0.31], [243.4],
-    [10,10,1,10], [11457], [106657], [*0.19*], [*158.5*], [1.58], [480.3],
+    table.cell(rowspan: 3)[PubGood],
+    [5,5,1,5], [1005], [13297], [*0.03*], [*140.0*], [0.29], [253.4],
+    [10,10,1,10], [11457], [106657], [*0.15*], [*158.5*], [1.48], [465.0],
+    [20,20,1,20],
+    [112538],
+    [759373],
+    [*6.54*],
+    [*314.4*],
+    [#text(hyphenate: false)[memout]],
+    [#text(hyphenate: false)[memout]],
     table.cell(rowspan: 2)[UserCent],
-    [1,1], [1409], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.11*], [*204.4*],
-    [2,2], [7825], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.34*], [*280.8*],
+    [1,1], [1409], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.10*], [*200.2*],
+    [2,2], [7825], [NA], [#text(hyphenate: false)[memout]], [#text(hyphenate: false)[memout]], [*0.28*], [*259.1*],
   )
 ] <model_creation_results>
 
-@model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behaviour is consistent with prior results for MDPs and TSGs @symbolicVerificationTurnBasedStochasticGames. The one case where the symbolic version doesn't have a memory advantage is the User-Centric case study, which we believe to be ill-suited for ADD representation due to the wide variety of probability values that are computed as complex functions of the state, resulting in sparse ADDs with little sharing.
+@model_creation_results shows that symbolic model construction is consistently faster than the explicit approach and, in almost all cases, significantly more memory efficient. This behaviour is consistent with prior results for symbolic model checking of MDPs @DaveThesis and TSGs @symbolicVerificationTurnBasedStochasticGames. The one case where the symbolic version doesn't have a memory advantage is the User-Centric case study, which we believe to be ill-suited for ADD representation due to the wide variety of probability values that are computed as complex functions of the state, resulting in sparse ADDs with little sharing.
 
 The primary reason for the improved speed is that symbolic construction builds the transition system in a compositional manner using ADD operations, avoiding explicit enumeration of the state space. In addition, symbolic reachability extends the set of reachable states simultaneously across all states, whereas the explicit approach must iterate over states individually. The memory efficiency can be explained by the more compact representation of the transition system and sets used during reachability.
 
@@ -1915,9 +1928,9 @@ Profiling of the hybrid symbolic model checking algorithm across multiple case s
 
 We use "async-profiler" @asyncProfiler, a sampling profiler that tracks both Java and native stack frames, accurately capturing time spent in both Java and native CUDD code. We analyse the flame graph output of async-profiler, which gives a visual representation of the call stack and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
 
-While this section is presented after the methodology and experimental results, profiling was used to guide the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. The flame graphs presented here reflect the final, optimised implementation.
+While this section is presented after the methodology and experimental results, profiling was used to guide optimistaion of the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. The flame graphs presented here reflect the final implementation.
 
-The @flame_graph_symbolic_aloha3p1 and @flame_graph_symbolic_robot3p3 are flame graphs form model checking the largest parameters of the 2 worst properties from @model_checking_total_time_and_memory. These are the first property of 'Aloha Backoff 3' (`<<usr1>>R{"time"}min=?[F s1=3]`) and the third property of 'Robot Coordination 2' (`<<robot1>>R{"time1"}min=? [F "goal1"]`).
+The @flame_graph_symbolic_aloha3p1 and @flame_graph_symbolic_robot3p3 are flame graphs from model checking the largest parameters of the 2 worst properties from @model_checking_total_time_and_memory. These are the first property of 'Aloha Backoff 3' (`<<usr1>>R{"time"}min=?[F s1=3]`) and the third property of 'Robot Coordination 2' (`<<robot1>>R{"time1"}min=? [F "goal1"]`).
 
 #figure(caption: "Flame Graph for Symbolic Model Checking of Aloha Backoff 3 Property 1")[
   #image("img/AnnotatedAlohaBackoff3Prop1_MTBDD.png")
@@ -1957,7 +1970,7 @@ Each flame graph can be  divided into roughly 5 main parts.
 
 We can observe that in these cases, the ADD operations in region B as well as the `IfThenElse` pre-processing step for `Val` take up majority of the run time.
 
-These results indicate that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases.
+These results indicate that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck for these test cases, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases.
 
 To gain substantial performance improvements in these cases, we may need to address the issue of the expensive ADD operations, possibly by using a different variable ordering and coming up with a new method to do `Val` without relying on the action variables being at the bottom of the ADDs.
 
