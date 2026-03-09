@@ -219,13 +219,13 @@ We implement these techniques in PRISM-games and evaluate them on several case s
 
 // Start of Report
 = Introduction
-Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @stochasticGames @MarkovGamesForMARL (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
+Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @shapelyCSGs @MarkovGamesForMARL (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
 
 Verification of CSGs enables one to rigorously establish that a system satisfies quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with probability at least 0.99, regardless of the actions of other processes. Probabilistic model checkers can both verify such properties and synthesize strategies that guarantee them.
 
 Substantial theoretical work has been carried out on probabilistic model checking for CSGs, including both zero-sum @strategyImprovementForCSGs @quantitativeSolutionOmegaRegularGames and general-sum properties @equilibriaBasedPMCForCSGs @correlatedEquilibriaAndFairnessInCSGs. Tool support has also been available for several years through PRISM-games @prismGames. However, scalability remains a major challenge. Existing implementations rely primarily on explicit-state techniques, representing sets of states using bitmaps and matrices and vectors as arrays, which limits the size of systems that can be analysed.
 
-Symbolic model checking has achieved considerable success in formal verification, both for non-probabilistic models @originalSymbolicModelChecking and for probabilistic models such as Markov decision processes (MDPs) @DaveThesis and turn-based stochastic games (TSGs) @symbolicVerificationTurnBasedStochasticGames. These approaches represent sets of states and transition relations compactly using decision diagrams, such as Binary Decision Diagrams (BDDs) @bddSurvey and Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams.
+Symbolic model checking has achieved considerable success in formal verification, both for non-probabilistic models @originalSymbolicModelChecking and for probabilistic models such as Markov Decision Processes (MDPs) @DaveThesis and turn-based stochastic games (TSGs) @symbolicVerificationTurnBasedStochasticGames. These approaches represent sets of states and transition relations compactly using decision diagrams, such as Binary Decision Diagrams (BDDs) @bddSurvey and Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams.
 
 Although existing symbolic techniques are not directly applicable to CSG model checking, this work overcomes these obstacles and brings symbolic verification to CSGs via ADDs. We develop the underlying theory and implement, within PRISM-games, novel symbolic algorithms for constructing and verifying CSGs against a range of two-coalition zero-sum properties.
 
@@ -246,7 +246,21 @@ These symbolic algorithms require, as a subroutine, the computation of minimax v
 We implement the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage compared to existing explicit-state approaches, and competitive verification times, particularly for checking probability-based properties.
 
 = Related Work
-Much work has done on modelling with CSGs and proving properties on them. CSGs were first introduced by Shapley @stochasticGames as a generalisation of MDPs where multiple players make a decision simultaneously at each state and the outcome depends stochastically on the joint decisions of the players. This is in constrast to the simpler but generally less realistic TSG model @TSGPaper2011, where each player controls a mutually exclusive and mutually exhaustive set of states and thus functions more similarly to a traditional MDP. The agents are able to coordinate and compete with each other, each with their own goals and objective functions that they seek to optimise.
+
+== Modelling with Concurrent Stochastic Games
+Modelling stochastic processes with probabilistic models is a well established technique in the field of probabilistic formal verification. Initial work focused on Markov chains @SuhovKelbert2008, which are purely stochastic models, and MDPs @Puterman1994, which extend Markov chains with non-deterministic choices. These models are suitable for modelling single-agent systems or systems where the environment is not explicitly modelled as an adversarial agent. Probabilistic properties are written in Probabilistic Computation Tree Logic (PCTL) @PCTL and model checking algorithms for these models have been well studied @PMCSurveyMDPs.
+
+To model multi-agent systems efficiently, stochastic games were introduced. These can be divided into TSGs @TSGPaper2011 and CSGs @shapelyCSGs. TSGs are an extension of MDPs where the state space is partitioned into mutually exclusive and exhaustive sets of states, each controlled by a different player. This allows for the modelling of multiple agents, but with the restriction that exactly one agent makes a decision at any given state. CSGs, by contrast, impose no such restriction, allowing for the modelling of systems where multiple agents make decisions simultaneously and independently at each stage. 
+
+Historically, many tools and algorithms first targeted turn-based models @prismGamesOne due to its relative simplicity, but CSGs have become increasingly important for modelling real-world systems where multiple agents interact concurrently and thus have been the focus of more recent work @prismGames.
+
+Properties of TSGs and CSGs are expressed in an extension of Alternating-time Temporal Logic called Probabilistic Alternating-Time Temporal Logic (PATL) @PATL and its reward-extended version rPATL @TSGPaper2011. These originally focused on zero-sum properties, where the players are divided into two coalitions and the goal of one coalition is to maximise the probability of reaching some set of states or to maximise the long-run expected reward. 
+
+Checking of these zero-sum properties typically relies on value iteration for both TSGs @Tripathi2010 @K_et_nsk__2020 and CSGs @quantitativeSolutionOmegaRegularGames @deAlfaro2007 @KNPS18, with a convergence criteria to approximate/compute values for all relevant states of the game. With TSGs, each value iteration is done with a simple maximisation or minimisation over the actions of the single player controlling each state. With CSGs, the computation is more complex, requiring the solving of a 2-player zero-sum matrix game, often using linear programming @MultiAgentVerificationAndControlWithPMC. For infinite horizon properties, this can be sped-up with qualitative pre-computation algorithms to find states that we can prove to be reachable with probability 1 or 0. This is done with (nested) fixed-point computations, finding the states that are "almost-surely reachable" @AlternatingTimeLogic @concurrentOmegaRegularGames.
+
+rPATL has been also extended with features like multi-objective properties @LITTMAN1994157 as well as equilibria-based properties to describe general-sum behaviour @equilibriaBasedPMCForCSGs. These provide a richer language for describing properties as coalitions can have more complex objectives that aren't necessarily directly opposing. However, we will be focusing on zero-sum properties in this work as they lay the foundation for the more complex general-sum properties and are still widely used in practice. 
+
+== Symbolic Probabilistic Model Checking
 
 
 = Preliminaries
@@ -343,7 +357,7 @@ $
 
 The satisfaction of path formulae $tau ent psi$ and the random variable $rew(r, rho)(tau)$ for a random trace $tau = s_0, arrow(a)_1, s_1, arrow(a)_2, ...$ are defined inductively on the structure of $psi$ and $rho$ respectively.
 
-A path formula $phi$ can include the next operator $next phi$, the bounded until operator $phi_1 until(k) phi_2$ and the unbounded until operator $phi_1 until() phi_2$. These have the usual semantics as in Probabilistic Computation Tree Logic (PCTL) @PCTL and thus are satisfied in the typical way.
+A path formula $phi$ can include the next operator $next phi$, the bounded until operator $phi_1 until(k) phi_2$ and the unbounded until operator $phi_1 until() phi_2$. These have the usual semantics as in PCTL @PCTL and thus are satisfied in the typical way.
 
 $
                 tau ent next phi & <=> s_1 ent phi \
@@ -1740,7 +1754,7 @@ For larger instances, either implementation may run out of memory (denoted as me
 
 The primary reason for the improved speed is that symbolic construction builds the transition system in a compositional manner using ADD operations, avoiding explicit enumeration of the state space. In addition, symbolic reachability extends the set of reachable states simultaneously across all states, whereas the explicit approach must iterate over states individually. The memory efficiency can be explained by the more compact representation of the transition system and sets used during reachability.
 
-As expected, variable ordering has a substantial impact on performance. In particular, ordering action variables before state variables can potentially result in substiantially reduced memory usage compared, allowing some models to be constructed symbolically that otherwise fail due to memory constraints.
+As expected, variable ordering has a substantial impact on performance. In particular, ordering action variables before state variables can potentially result in substantially reduced memory usage compared, allowing some models to be constructed symbolically that otherwise fail due to memory constraints.
 
 For the User-Centric case study, further testing showed that an action-first variable ordering allowed construction with about 1.5Gb of total memory usage, whereas the state-first ordering takes about 23Gb of memory.
 
@@ -1928,7 +1942,7 @@ Profiling of the hybrid symbolic model checking algorithm across multiple case s
 
 We use "async-profiler" @asyncProfiler, a sampling profiler that tracks both Java and native stack frames, accurately capturing time spent in both Java and native CUDD code. We analyse the flame graph output of async-profiler, which gives a visual representation of the call stack and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
 
-While this section is presented after the methodology and experimental results, profiling was used to guide optimistaion of the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. The flame graphs presented here reflect the final implementation.
+While this section is presented after the methodology and experimental results, profiling was used to guide optimisation of the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. The flame graphs presented here reflect the final implementation.
 
 The @flame_graph_symbolic_aloha3p1 and @flame_graph_symbolic_robot3p3 are flame graphs from model checking the largest parameters of the 2 worst properties from @model_checking_total_time_and_memory. These are the first property of 'Aloha Backoff 3' (`<<usr1>>R{"time"}min=?[F s1=3]`) and the third property of 'Robot Coordination 2' (`<<robot1>>R{"time1"}min=? [F "goal1"]`).
 
