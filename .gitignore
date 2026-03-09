@@ -38,8 +38,8 @@ prism/lib/prism-sources.jar
 cudd/include/*.h
 
 # Eclipse project files (should not be versioned)
-\.project
-prism/\.project
+# \.project
+# prism/\.project
 # Eclipse project custom settings
 \.settings/
 prism/\.settings/
@@ -49,7 +49,6 @@ out.dot
 out.pdf
 prism/out.dot
 prism/out.pdf
-# Python / uv
 .venv/
 
 # direnv

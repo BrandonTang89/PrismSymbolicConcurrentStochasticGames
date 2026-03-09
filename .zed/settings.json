@@ -1,0 +1,68 @@
+{
+  "lsp": {
+    "jdtls": {
+      "settings": {
+        // Raise heap to avoid OOM on this large workspace (mirrors VSCode config)
+        "vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx8G -Xms100m -Xlog:disable",
+      },
+      // initialization_options must be a sibling of "settings", NOT nested inside it.
+      // The Zed Java extension reads lsp.jdtls.initialization_options directly.
+      "initialization_options": {
+        // Point jdtls at the repo root so it picks up the root-level .classpath
+        // (the prism/.classpath has stale absolute paths from another developer's machine)
+        "workspaceFolders": [
+          "file:///home/brandon/playspace/prism-games",
+        ],
+        "settings": {
+          "java": {
+            "project": {
+              "sourcePaths": ["prism/src", "prism/unit-tests"],
+              "referencedLibraries": [
+                "prism/lib/colt.jar",
+                "prism/lib/com.microsoft.z3.jar",
+                "prism/lib/commons-math3-3.3.jar",
+                "prism/lib/ejml-core-0.43.jar",
+                "prism/lib/ejml-ddense-0.43.jar",
+                "prism/lib/ejml-simple-0.43.jar",
+                "prism/lib/epsgraphics.jar",
+                "prism/lib/jas.jar",
+                "prism/lib/jcommon.jar",
+                "prism/lib/jfreechart.jar",
+                "prism/lib/jhoafparser.jar",
+                "prism/lib/junit-platform-console-standalone.jar",
+                "prism/lib/log4j-api.jar",
+                "prism/lib/log4j-core.jar",
+                "prism/lib/lpsolve55j.jar",
+                "prism/lib/nailgun-server.jar",
+                "prism/lib/pepa.zip",
+                "prism/lib/ppl_java.jar",
+                "prism/lib/yices.jar",
+              ],
+            },
+            "import": {
+              "exclusions": [
+                "**/node_modules/**",
+                "**/.metadata/**",
+                "**/archetype-resources/**",
+                "**/META-INF/maven/**",
+                "cudd/**",
+                "prism/obj/**",
+                "prism/classes/**",
+                "csgBenchmarks/**",
+                "csgProfiling/**",
+                "csgTests/**",
+                "prism-examples/**",
+                "prism-tests/**",
+              ],
+            },
+            "errors": {
+              "incompleteClasspath": {
+                "severity": "warning",
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+}
