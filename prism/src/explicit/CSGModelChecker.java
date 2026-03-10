@@ -31,7 +31,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -39,11 +38,9 @@ import java.util.Map;
 import java.util.Vector;
 import java.util.stream.Collectors;
 
-import explicit.rewards.STPGRewards;
 import org.apache.commons.math3.util.Precision;
 import org.ejml.simple.SimpleMatrix;
 import org.ejml.simple.SimpleOperations;
-import org.ejml.simple.SimpleOperations.ElementOpReal;
 
 import acceptance.AcceptanceRabin;
 import acceptance.AcceptanceRabin.RabinPair;
