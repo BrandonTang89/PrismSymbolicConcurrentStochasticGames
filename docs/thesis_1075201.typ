@@ -225,16 +225,14 @@ Verification of CSGs enables one to rigorously establish that a system satisfies
 
 Substantial theoretical work has been carried out on probabilistic model checking for CSGs, including both zero-sum @strategyImprovementForCSGs @quantitativeSolutionOmegaRegularGames and general-sum properties @equilibriaBasedPMCForCSGs @correlatedEquilibriaAndFairnessInCSGs. Tool support has also been available for several years through PRISM-games @prismGames. However, scalability remains a major challenge. Existing implementations rely primarily on explicit-state techniques, representing sets of states using bitmaps and matrices and vectors as arrays, which limits the size of systems that can be analysed.
 
-Symbolic model checking has achieved considerable success in formal verification, both for non-probabilistic models @originalSymbolicModelChecking and for probabilistic models such as Markov Decision Processes (MDPs) @DaveThesis and turn-based stochastic games (TSGs) @symbolicVerificationTurnBasedStochasticGames. These approaches represent sets of states and transition relations compactly using decision diagrams, such as Binary Decision Diagrams (BDDs) @bddSurvey and Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams.
-
-Although existing symbolic techniques are not directly applicable to CSG model checking, this work overcomes these obstacles and brings symbolic verification to CSGs via ADDs. We develop the underlying theory and implement, within PRISM-games, novel symbolic algorithms for constructing and verifying CSGs against a range of two-coalition zero-sum properties.
+Symbolic model checking has achieved considerable success for non-probabilistic systems @originalSymbolicModelChecking and for probabilistic models such as MDPs @DaveThesis and turn-based stochastic games (TSGs) @symbolicTSGs, where decision-diagram representations can compactly encode state sets and transition relations. However, existing symbolic techniques do not directly extend to CSGs because model checking requires solving a matrix game at each state, which is difficult to implement efficiently using decision-diagram operations.
 
 == Challenges
 The problem can be decomposed into two largely independent components: the symbolic construction of CSGs and the symbolic model checking of CSG properties.
 
 While much of the existing theory and algorithms used in PRISM-games for other probabilistic models could, in principle, be reused, the modelling language for CSGs differs substantially from that of MDPs and TSGs. In particular, action labels define concurrent player actions rather than module synchronization, and transitions may reference primed variables to enable coordinated updates across modules. These features necessitate the development of new algorithms for symbolic construction.
 
-Standard CSG model checking algorithms rely on value iteration combined with the construction and solution of a matrix game at each state. In explicit implementations, these matrix games are typically solved using linear programming. However, classical linear programming methods such as the Simplex algorithm, along with subroutines such as LU decomposition and Gaussian elimination, are known not to work well with ADDs @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses. This motivates the development of new symbolic minimax algorithms, or alternatively hybrid approaches that combine symbolic model construction with explicit linear programming.
+Standard CSG model checking algorithms rely on value iteration combined with the construction and solution of a matrix game at each state. In explicit implementations, these matrix games are typically solved using linear programming. However, classical linear programming methods such as the Simplex algorithm, along with subroutines such as LU decomposition and Gaussian elimination, are known not to work well with ADDs as they use operations that permute the structure of the matrices @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses. This motivates the development of new symbolic minimax algorithms, or alternatively hybrid approaches that combine symbolic model construction with explicit linear programming.
 
 == Contributions
 In @symbolicConstructionCSGs, we present a systematic procedure for transforming CSGs defined in the PRISM-games @prismGames language into a fully symbolic representation based on Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams. This includes the symbolic encoding of transition relations, action availability, and reward structures, while supporting features specific to PRISM-games CSG models such as idle actions and primed variables.
@@ -246,24 +244,37 @@ These symbolic algorithms require, as a subroutine, the computation of minimax v
 We implement the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage compared to existing explicit-state approaches, and competitive verification times, particularly for checking probability-based properties.
 
 = Related Work
+We review explicit CSG model checking and symbolic verification for other stochastic models. Formal definitions of CSGs, rPATL, and model checking algorithms are deferred to @prelimsChapter.
 
 == Modelling with Concurrent Stochastic Games
 Modelling stochastic processes with probabilistic models is a well established technique in the field of probabilistic formal verification. Initial work focused on Markov chains @SuhovKelbert2008, which are purely stochastic models, and MDPs @Puterman1994, which extend Markov chains with non-deterministic choices. These models are suitable for modelling single-agent systems or systems where the environment is not explicitly modelled as an adversarial agent. Probabilistic properties are written in Probabilistic Computation Tree Logic (PCTL) @PCTL and model checking algorithms for these models have been well studied @PMCSurveyMDPs.
 
-To model multi-agent systems efficiently, stochastic games were introduced. These can be divided into TSGs @TSGPaper2011 and CSGs @shapelyCSGs. TSGs are an extension of MDPs where the state space is partitioned into mutually exclusive and exhaustive sets of states, each controlled by a different player. This allows for the modelling of multiple agents, but with the restriction that exactly one agent makes a decision at any given state. CSGs, by contrast, impose no such restriction, allowing for the modelling of systems where multiple agents make decisions simultaneously and independently at each stage. 
+To model multi-agent systems efficiently, stochastic games were introduced. These can be divided into TSGs @TSGPaper2011 and CSGs @shapelyCSGs. TSGs are an extension of MDPs where the state space is partitioned into mutually exclusive and exhaustive sets of states, each controlled by a different player. This allows for the modelling of multiple agents, but with the restriction that exactly one agent makes a decision at any given state. CSGs, by contrast, impose no such restriction, allowing for the modelling of systems where multiple agents make decisions simultaneously and independently at each stage.
 
 Historically, many tools and algorithms first targeted turn-based models @prismGamesOne due to its relative simplicity, but CSGs have become increasingly important for modelling real-world systems where multiple agents interact concurrently and thus have been the focus of more recent work @prismGames.
 
-Properties of TSGs and CSGs are expressed in an extension of Alternating-time Temporal Logic called Probabilistic Alternating-Time Temporal Logic (PATL) @PATL and its reward-extended version rPATL @TSGPaper2011. These originally focused on zero-sum properties, where the players are divided into two coalitions and the goal of one coalition is to maximise the probability of reaching some set of states or to maximise the long-run expected reward. 
+Properties of TSGs and CSGs are expressed in an extension of Alternating-time Temporal Logic called Probabilistic Alternating-Time Temporal Logic (PATL) @PATL and its reward-extended version rPATL @TSGPaper2011. These originally focused on zero-sum properties, where the players are divided into two coalitions and the goal of one coalition is to maximise the probability of reaching some set of states or to maximise the long-run expected reward.
 
 Checking of these zero-sum properties typically relies on value iteration for both TSGs @Tripathi2010 @K_et_nsk__2020 and CSGs @quantitativeSolutionOmegaRegularGames @deAlfaro2007 @KNPS18, with a convergence criteria to approximate/compute values for all relevant states of the game. With TSGs, each value iteration is done with a simple maximisation or minimisation over the actions of the single player controlling each state. With CSGs, the computation is more complex, requiring the solving of a 2-player zero-sum matrix game, often using linear programming @MultiAgentVerificationAndControlWithPMC. For infinite horizon properties, this can be sped-up with qualitative pre-computation algorithms to find states that we can prove to be reachable with probability 1 or 0. This is done with (nested) fixed-point computations, finding the states that are "almost-surely reachable" @AlternatingTimeLogic @concurrentOmegaRegularGames.
 
-rPATL has been also extended with features like multi-objective properties @LITTMAN1994157 as well as equilibria-based properties to describe general-sum behaviour @equilibriaBasedPMCForCSGs. These provide a richer language for describing properties as coalitions can have more complex objectives that aren't necessarily directly opposing. However, we will be focusing on zero-sum properties in this work as they lay the foundation for the more complex general-sum properties and are still widely used in practice. 
+rPATL has been also extended with features like multi-objective properties @Kwi16 as well as equilibria-based properties to describe general-sum behaviour @equilibriaBasedPMCForCSGs. These provide a richer language for describing properties as coalitions can have more complex objectives that aren't necessarily directly opposing. However, we will be focusing on zero-sum properties in this work as they lay the foundation for the more complex general-sum properties and are still widely used in practice.
+
+PRISM-games @prismGames has been developed as an extension to the PRISM model checker @prism4, with the capabilities of modelling multi-agent systems. It supports both TSGs and CSG model checking with zero-sum and general-sum properties.
 
 == Symbolic Probabilistic Model Checking
+Symbolic model checking @originalSymbolicModelChecking is a technique for verifying properties of systems with large state spaces by representing sets of states and transition relations compactly using decision diagrams.
 
+BDDs @bddSurvey are a compact form for representing boolean functions. When these BDDs have their variables in a fixed order and are maximally reduced, they form a canonical representation such functions. Common logical operations on boolean functions can be performed very efficiently on BDDs. As such BDDs have been used extensively in non-probabilistic model checking.
 
-= Preliminaries
+ADDs @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams are a generalization of BDDs to represent functions mapping boolean variables to any algebraic set. ADDs are used to do symbolic model checking of stochastic systems where we set the terminals to real numbers in order to represent probabilities and rewards. Robust software implementations of ADDs are readily available with a variety of operations and numerous optimisations @vanDijk2015.
+
+Symbolic probabilistic model checking was first introduced for single-agent probabilistic models like DTMCs and MDPs @deAlfaro2000 @DaveThesis with great success. Each implementation comprised of two main parts, constructing a symbolic representation of the stochastic model in a modular manner, and adapting the model checking algorithms to operate on the symbolic representation with ADD operations.
+
+Later, this same framework as brought to TSGs @symbolicVerificationTurnBasedStochasticGames, with the main adaptation being the incorporation of state ownership into the symbolic representation of the transition function and applying different min/max operations symbolically depending on the owner of each state. This work has been implemented in the PRISM-games model checker and has shown improvements in scalability for TSGs.
+
+However, there has yet been any further work on bringing symbolic verification to the more complex setting of concurrent stochastic games. While doing min/max operations on various states in parallel neatly map to ADD abstraction, value iteration for CSGs requires the solving of matrix games, which is not straightforward to do symbolically. The typical method for solving matrix games is to use linear programming, but typical methods to use LP (such as simplex) have have control flow that is dependent on the input data and tend to heavily alter the structure of the matrix during its operations, making it less suitable for symbolic computation @algebraicDecisionDiagrams. This work addresses this gap and brings symbolic verification to CSGs.
+
+= Preliminaries <prelimsChapter>
 == Concurrent Stochastic Games <csgDefinitionSection>
 A concurrent stochastic game is an 8-tuple @automaticVerificationOfConcurrentStochasticSystems
 $ G = (N, S, overline(S), A, Delta, delta, AP, L) $
@@ -271,9 +282,9 @@ where:
 - $N = {1,...,n}$ is a finite set of players
 - $S$ is a finite set of states that the game can be in
 - $overline(S) subset.eq S$ is the set of initial states
-- $A = (A_1 union {bot}) times ... times (A_n union {bot})$ where
+- $A = A_1 times ... times A_n$ where
   - $A_p$ is a finite set of actions of player $p in N$ with $A_i inter A_j = emptyset$ for all $i != j$
-  - and $bot$ is an idle action, with $bot in.not A_p$ for any $p in N$
+  - and $bot$ is an idle action, with $bot in A_p$ for every $p in N$
 - $Delta subset.eq S times union_(i=1)^n A_i$ is a set defining available actions, where $a_i$ is enabled in state $s$ iff $(s, a_i) in Delta$
 - $delta: S times A -> Dist(S)$ is a probabilistic transition function, i.e. $delta(s, arrow(a))(s') in [0, 1]$ represents the probability of transitioning to $s'$ from $s$ when $arrow(a)$ is taken
 - $AP$ is a set of atomic propositions
@@ -296,8 +307,6 @@ $
 $
 
 The state reward function $r_state^r (s)$ gives the reward obtained when the game is in state $s$, while the transition reward function $r_trans^r (s, arrow(a))$ gives the reward obtained when the players select action tuple $arrow(a)$ at state $s$.
-
-We allow both positive and negative rewards, subject to standard conditions ensuring the convergence of our infinite horizon model checking algorithms @automaticVerificationOfConcurrentStochasticSystems.
 
 We can define several reward structures in a CSG but they are used independently in properties and model checking.
 
@@ -326,7 +335,7 @@ $
 
 === Semantics
 ==== State Formulae
-The syntax of rPATL distinguishes between state formulae ($phi$), path formulae ($psi$) and reward formulae ($rho$). State formulae are evaluated over states $S$ in the game, while path and reward formulae are evaluated over infinite traces in the game. An infinite trace $tau$ is an infinite alternating sequence of states and action tuples, i.e. $tau := s_0, arrow(a)_0, s_1, arrow(a)_1, ...$. This corresponds to the game starting in state $s_0$, then action tuple $arrow(a)_0$ being taken, resulting in a transition to state $s_1$, and so on.
+The syntax of rPATL distinguishes between state formulae ($phi$), path formulae ($psi$) and reward formulae ($rho$). State formulae are evaluated over states $S$ in the game, while path and reward formulae are evaluated over infinite traces in the game. An infinite trace $tau$ is an infinite alternating sequence of states and action tuples, i.e. $tau := s_0, arrow(a)_1, s_1, arrow(a)_2, ...$. This corresponds to the game starting in state $s_0$, then action tuple $arrow(a)_1$ being taken, resulting in a transition to state $s_1$, and so on.
 
 The satisfaction relation $ent$ of states over state formulae $phi$ is defined inductively over the structure of $phi$. The propositional logic fragments $(tru, a, not, and)$ are defined in their usual way.
 
@@ -370,9 +379,11 @@ A reward formula $rho$ can include the instantaneous reward operator $mono(I)^(=
 
 $
   rew(r, tau)(mono(I)^(=k)) & := r^r_state (s_k) \
-  rew(r, tau) (mono(C)^(<=k)) & := r(tau(. .k)) = sum_(i=1)^k (r^r_state (s_i) + r^r_trans (s_(i-1), arrow(a)_i)) \
+  rew(r, tau) (mono(C)^(<=k)) & := r(tau(. .k)) = sum_(i=1)^k (r^r_state (s_i) + r^r_trans (s_(i-1), arrow(a)_i))\
   rew(r, tau) (mono(F) phi) & := cases((tau(. .k)) "where" s_k ent phi "and" forall i < k space (s_i nent phi) &"if" exists k "s.t." s_k ent phi, infinity &"otherwise") \
 $
+
+We note that $mono(C)^(<=k)$ and $mono(F) phi$ intentionally do not include $r^r_state (s_0)$.
 
 === Quantitative Queries <quantitativeQueries>
 In addition to the above properties that have a boolean satisfaction relation, we also have quantitative queries that ask for the maximum/minimum probability or expected reward a coalition can achieve.
@@ -465,6 +476,7 @@ $
 $
 
 *Expected Reachability*
+While we allow both positive and negative rewards, these need to meet standard conditions @automaticVerificationOfConcurrentStochasticSystems ensuring the convergence of the following value iteration algorithm for computing $V(cl C cr R^(r)_(max=?)[F phi])$.
 
 We need to use value iteration twice to compute $V(cl C cr R^(r)_(max=?)[F phi])$. We first start by finding the set of states for which the reward is infinite $S^rho_infinity$. This is exactly the set of states where $cl C cr P_(<1) [F phi]$ as at these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl N\\C cr P_(max=1) [F phi]$ which we can use the pre-computation algorithm for unbounded until in probabilistic properties to find.
 
@@ -502,10 +514,7 @@ $
 $
 
 == Algebraic Decision Diagrams
-
-Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams are a generalization of (reduced ordered) Binary Decision Diagrams (BDDs) @bddSurvey where terminal nodes can take values from any algebraic set rather than being restricted to {0, 1}.
-
-BDDs were popularised by the success of symbolic model checking, where they can be used to compactly represent sets and 0-1 matrices. Many common operations such as set union/intersection and predecessor computations can be performed efficiently using BDDs without having to explicitly enumerate the states of the system. As we are dealing with probabilistic systems, we use ADDs instead of BDDs, with the terminals having values from $RR$, to represent functions of the form $f: {0, 1}^n -> RR$.
+Symbolic probabilistic model checking uses ADDs @algebraicDecisionDiagrams and their operations to efficiently perform formal verification. As we are dealing with probabilistic systems, we use ADDs instead of BDDs, with the terminals having values from $RR$, to represent functions of the form $f: {0, 1}^n -> RR$.
 
 Many standard operations on BDDs have been generalised to ADDs. We summarise the main operations that we will be using below:
 
@@ -520,7 +529,7 @@ $Constant(r)$ creates an ADD that represents the constant function $f(s) = r$ fo
 $IfThenElse(B_"cond", B_"true", B_"false")$ takes a BDD $B_"cond"$ and 2 ADDs $B_"true"$ and $B_"false"$ and returns the ADD that represents the function $ f(s) = cases(B_"true" (s) "if" B_"cond" (s) = 1, B_"false" (s) "otherwise") $
 
 $Restrict(B, B_"care")$ takes an ADD $B$ and a BDD $B_"care"$ and returns an ADD that represents the function
-$ f(s) = cases(B(s) &"if" B_"care"(s) = 1, "anything" & "otherwise") $
+$ f(s) = cases(B(s) &"if" B_"care" (s) = 1, "anything" & "otherwise") $
 
 This is used to reduce the size of $B$ while maintaining its correctness within a domain that we care about, its implementation is described in @ADDRestrictPaper.
 

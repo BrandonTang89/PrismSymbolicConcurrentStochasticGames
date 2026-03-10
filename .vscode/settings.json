@@ -54,6 +54,8 @@
     "constr",
     "CSGs",
     "CUDD",
+    "Dijk",
+    "DTMCs",
     "einit",
     "emax",
     "endmodule",
