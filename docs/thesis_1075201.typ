@@ -132,6 +132,15 @@
   spacing: 2.0em,
 )
 #set page(numbering: "1")
+#show ref: it => {
+  let el = it.element
+  if el != none and el.func() == heading and el.level == 1 {
+    let num = numbering("1", ..counter(heading).at(el.location()))
+    [Chapter #num]
+  } else {
+    it
+  }
+}
 #show heading.where(level: 1): set block(below: 2em)
 #show heading.where(level: 1): set text(size: 20pt)
 #show heading.where(level: 2): set block(below: 1em)
@@ -156,7 +165,7 @@ We implement these techniques in PRISM-games and evaluate them on several case s
 
   *Coding*: I used GitHub Copilot while writing Python scripts to test the correctness of my implementation and to run benchmarks.
 
-  *Plotting and formatting*: I used GitHub Copilot while writing Python scripts to format the results of my benchmarks into tables @experimentalEvaluation.
+  *Plotting and formatting*: I used GitHub Copilot while writing Python scripts to format the results of my benchmarks into tables @evaluationChapter.
 
   *Spelling and grammar*: I used ChatGPT to help address issues with grammar or clarity within parts of the thesis which felt verbose or awkward.
 
@@ -166,8 +175,6 @@ We implement these techniques in PRISM-games and evaluate them on several case s
   I would like to express my sincere gratitude to my supervisor, Professor David Parker, for his guidance, insight, and continued support throughout this project. I am also grateful to my friends for their encouragement and support during my studies, which made this journey far more manageable and enjoyable.
 ]
 #pagebreak()
-
-
 
 // Content Page
 #show outline.entry: it => link(
@@ -216,7 +223,6 @@ We implement these techniques in PRISM-games and evaluate them on several case s
   }
 }
 
-
 // Start of Report
 = Introduction
 Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @shapelyCSGs @MarkovGamesForMARL (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
@@ -243,36 +249,31 @@ These symbolic algorithms require, as a subroutine, the computation of minimax v
 
 We implement the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage compared to existing explicit-state approaches, and competitive verification times, particularly for checking probability-based properties.
 
-= Related Work
-We review explicit CSG model checking and symbolic verification for other stochastic models. Formal definitions of CSGs, rPATL, and model checking algorithms are deferred to @prelimsChapter.
+== Outline
+@relatedWorkChapter positions this work relative to explicit-state CSG model checking and existing symbolic verification techniques. @prelimsChapter introduces the formal preliminaries used throughout, including CSGs, the rPATL fragment considered, and the baseline explicit algorithms. @symbolicConstructionCSGs presents our symbolic ADD-based representation and construction procedure for PRISM-games CSG models, including reachability filtering and reward encoding. @symbolicModelCheckingCSGs adapts the verification algorithms to operate symbolically and isolates minimax computation into a single operator `Val`. @symbolicRegretMatching and @hybridVal provide two alternative implementations of Val: a fully symbolic approach via discounted regret matching and an efficient hybrid approach via linear programming. @evaluationChapter evaluates these techniques experimentally and analyses bottlenecks via profiling.
 
-== Modelling with Concurrent Stochastic Games
-Modelling stochastic processes with probabilistic models is a well established technique in the field of probabilistic formal verification. Initial work focused on Markov chains @SuhovKelbert2008, which are purely stochastic models, and MDPs @Puterman1994, which extend Markov chains with non-deterministic choices. These models are suitable for modelling single-agent systems or systems where the environment is not explicitly modelled as an adversarial agent. Probabilistic properties are written in Probabilistic Computation Tree Logic (PCTL) @PCTL and model checking algorithms for these models have been well studied @PMCSurveyMDPs.
+= Related Work <relatedWorkChapter>
+This chapter positions our work relative to (i) explicit-state model checking for concurrent stochastic games (CSGs) and (ii) symbolic probabilistic verification for other stochastic models. Formal definitions of CSGs, rPATL and the model checking algorithms are deferred to @prelimsChapter.
 
-To model multi-agent systems efficiently, stochastic games were introduced. These can be divided into TSGs @TSGPaper2011 and CSGs @shapelyCSGs. TSGs are an extension of MDPs where the state space is partitioned into mutually exclusive and exhaustive sets of states, each controlled by a different player. This allows for the modelling of multiple agents, but with the restriction that exactly one agent makes a decision at any given state. CSGs, by contrast, impose no such restriction, allowing for the modelling of systems where multiple agents make decisions simultaneously and independently at each stage.
+== Explicit Model Checking for CSGs
+Probabilistic model checking has been extensively studied for Markov decision processes and stochastic games, with a mature body of algorithms for reachability and reward objectives @PMCSurveyMDPs. For multi-agent systems, tool support has historically focused on TSGs due to their relatively simpler optimisation structure @prismGamesOne, but CSGs have become increasingly important as a modelling framework for systems with simultaneous decisions @prismGames.
 
-Historically, many tools and algorithms first targeted turn-based models @prismGamesOne due to its relative simplicity, but CSGs have become increasingly important for modelling real-world systems where multiple agents interact concurrently and thus have been the focus of more recent work @prismGames.
+For two-coalition zero-sum objectives (as used in this thesis), the standard approach is value iteration where each iteration requires computing the minimax value of a two-player normal-form game induced at each state @deAlfaro2007 @quantitativeSolutionOmegaRegularGames @KNPS18. In practice, explicit implementations typically solve these matrix games via linear programming @MultiAgentVerificationAndControlWithPMC. For infinite-horizon objectives, qualitative pre-computation based on (nested) fixed-point computations can accelerate convergence by identifying states with value 0 or 1 a priori @AlternatingTimeLogic @concurrentOmegaRegularGames.
 
-Properties of TSGs and CSGs are expressed in an extension of Alternating-time Temporal Logic called Probabilistic Alternating-Time Temporal Logic (PATL) @PATL and its reward-extended version rPATL @TSGPaper2011. These originally focused on zero-sum properties, where the players are divided into two coalitions and the goal of one coalition is to maximise the probability of reaching some set of states or to maximise the long-run expected reward.
+PRISM-games provides a widely used implementation of these techniques, supporting CSG modelling and verification for both zero-sum and more general solution concepts @prismGames. Despite these advances, explicit-state representations (bitsets for state sets; arrays/matrices for vectors and transitions) remain a limiting factor for scalability on large models.
 
-Checking of these zero-sum properties typically relies on value iteration for both TSGs @Tripathi2010 @K_et_nsk__2020 and CSGs @quantitativeSolutionOmegaRegularGames @deAlfaro2007 @KNPS18, with a convergence criteria to approximate/compute values for all relevant states of the game. With TSGs, each value iteration is done with a simple maximisation or minimisation over the actions of the single player controlling each state. With CSGs, the computation is more complex, requiring the solving of a 2-player zero-sum matrix game, often using linear programming @MultiAgentVerificationAndControlWithPMC. For infinite horizon properties, this can be sped-up with qualitative pre-computation algorithms to find states that we can prove to be reachable with probability 1 or 0. This is done with (nested) fixed-point computations, finding the states that are "almost-surely reachable" @AlternatingTimeLogic @concurrentOmegaRegularGames.
+== Symbolic Verification for DTMCs, MDPs and TSGs
+Symbolic model checking represents large state spaces and transition relations compactly using decision diagrams @originalSymbolicModelChecking. For probabilistic systems, symbolic approaches based on algebraic decision diagrams have been particularly successful for DTMCs and MDPs, combining symbolic model construction with verification algorithms expressed as decision-diagram operations (e.g., abstraction and matrix-vector multiplication) @deAlfaro2000 @DaveThesis.
 
-rPATL has been also extended with features like multi-objective properties @Kwi16 as well as equilibria-based properties to describe general-sum behaviour @equilibriaBasedPMCForCSGs. These provide a richer language for describing properties as coalitions can have more complex objectives that aren't necessarily directly opposing. However, we will be focusing on zero-sum properties in this work as they lay the foundation for the more complex general-sum properties and are still widely used in practice.
+This framework has also been extended to TSGs by incorporating state ownership into the symbolic transition representation and applying min/max operations according to the controlling player @symbolicVerificationTurnBasedStochasticGames. These results demonstrate that symbolic representations can substantially reduce memory consumption and enable verification of models beyond the reach of explicit-state engines.
 
-PRISM-games @prismGames has been developed as an extension to the PRISM model checker @prism4, with the capabilities of modelling multi-agent systems. It supports both TSGs and CSG model checking with zero-sum and general-sum properties.
+== Issues with Extending Symbolic Verification to CSGs
+The key obstacle in extending symbolic verification from TSGs to CSGs is the optimisation structure of the value iteration. In TSGs, the iteration reduces to a pointwise minimum or maximum over the enabled actions of a single player for each state, which maps naturally to symbolic abstraction. In CSGs, each iteration requires computing the minimax value of a normal-form game induced by the joint action choices of two coalitions @deAlfaro2007 @MultiAgentVerificationAndControlWithPMC.
 
-== Symbolic Probabilistic Model Checking
-Symbolic model checking @originalSymbolicModelChecking is a technique for verifying properties of systems with large state spaces by representing sets of states and transition relations compactly using decision diagrams.
+The standard method for computing minimax values uses linear programming; however, classical LP solvers (e.g., simplex) rely on pivoting and other data-dependent control flow that alters matrix structure in ways that do not align well with ADD-based symbolic computation @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses. As a result, existing symbolic techniques for probabilistic verification do not immediately yield scalable symbolic CSG model checking.
 
-BDDs @bddSurvey are a compact form for representing boolean functions. When these BDDs have their variables in a fixed order and are maximally reduced, they form a canonical representation such functions. Common logical operations on boolean functions can be performed very efficiently on BDDs. As such BDDs have been used extensively in non-probabilistic model checking.
-
-ADDs @algebraicDecisionDiagrams or Multi-Terminal Binary Decision Diagrams are a generalization of BDDs to represent functions mapping boolean variables to any algebraic set. ADDs are used to do symbolic model checking of stochastic systems where we set the terminals to real numbers in order to represent probabilities and rewards. Robust software implementations of ADDs are readily available with a variety of operations and numerous optimisations @vanDijk2015.
-
-Symbolic probabilistic model checking was first introduced for single-agent probabilistic models like DTMCs and MDPs @deAlfaro2000 @DaveThesis with great success. Each implementation comprised of two main parts, constructing a symbolic representation of the stochastic model in a modular manner, and adapting the model checking algorithms to operate on the symbolic representation with ADD operations.
-
-Later, this same framework as brought to TSGs @symbolicVerificationTurnBasedStochasticGames, with the main adaptation being the incorporation of state ownership into the symbolic representation of the transition function and applying different min/max operations symbolically depending on the owner of each state. This work has been implemented in the PRISM-games model checker and has shown improvements in scalability for TSGs.
-
-However, there has yet been any further work on bringing symbolic verification to the more complex setting of concurrent stochastic games. While doing min/max operations on various states in parallel neatly map to ADD abstraction, value iteration for CSGs requires the solving of matrix games, which is not straightforward to do symbolically. The typical method for solving matrix games is to use linear programming, but typical methods to use LP (such as simplex) have have control flow that is dependent on the input data and tend to heavily alter the structure of the matrix during its operations, making it less suitable for symbolic computation @algebraicDecisionDiagrams. This work addresses this gap and brings symbolic verification to CSGs.
+== Summary
+Overall, explicit CSG model checking is well established but limited by explicit-state representations, while symbolic techniques scale successfully for DTMCs/MDPs/TSGs but do not directly address the matrix-game bottleneck of CSGs. This thesis addresses this gap by developing (i) symbolic construction procedures for PRISM-games CSG models and (ii) symbolic and hybrid methods for computing minimax values within value iteration, enabling symbolic verification for two-coalition zero-sum CSG properties.
 
 = Preliminaries <prelimsChapter>
 == Concurrent Stochastic Games <csgDefinitionSection>
@@ -539,7 +540,7 @@ Here, $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with ele
 == PRISM-Games
 PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, with our implementations extending it with symbolic CSG verification.
 
-It currently implements an explicit CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking. As we realise that there can be some savings from caching previously solved matrix games, we will also implement a version of the explicit model checker that uses caching to provide a more competitive point of comparison for benchmarking in @experimentalEvaluation.
+It currently implements an explicit CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking. As we realise that there can be some savings from caching previously solved matrix games, we will also implement a version of the explicit model checker that uses caching to provide a more competitive point of comparison for benchmarking in @evaluationChapter.
 
 Since there is existing code to lex and parse PRISM-games CSG models, when constructing a symbolic model, we can directly take as input the abstract syntax tree of the model.
 
@@ -1620,7 +1621,7 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 
 We will see in @profiling that the translation between symbolic and explicit representations is usually not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
 
-= Experimental Results and Analysis <experimentalEvaluation>
+= Experimental Results and Analysis <evaluationChapter>
 We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardised real-world case studies from the #link("https://www.prismmodelchecker.org/games/casestudies.php")[PRISM-games repository], described in @caseStudiesTable.
 
 All reported timings are wall-clock times measured by the PRISM tool split across model construction, pre-computation, and value iteration. Memory usage is reported as the maximum resident set size measured using the Unix `time` utility, capturing both Java heap usage and native memory consumption by the CUDD library.
