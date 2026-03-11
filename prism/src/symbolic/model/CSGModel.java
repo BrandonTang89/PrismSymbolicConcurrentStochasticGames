@@ -46,8 +46,22 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         }
         this.allActDDVars.sortByIndex();
 
-        // We set avail in case we don't do reachability
+        // We set avail in case we don't do reachability (but I suspect other things will break...)
         this.avail = JDD.ThereExists(this.trans01.copy(), allDDColVars);
+    }
+
+    // Dynamic variable reordering that ensures MinMaxHybridVal remains correct
+    public void reduceHeap(int heuristic)
+    {
+        JDD.ReduceHeap(heuristic, 0);
+        allActDDVars.sortByLevel();
+    }
+
+    // Return to original variable ordering
+    public void shuffleHeapToIdentityOrder()
+    {
+        JDD.ShuffleHeapToIdentityOrder();
+        allActDDVars.sortByIndex();
     }
 
     // Mutators

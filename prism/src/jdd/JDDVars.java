@@ -401,6 +401,21 @@ public class JDDVars implements Iterable<JDDNode>
 			}
 		});
 	}
+
+	/** Sort the variables in this container by their current BDD level (0 = top of variable order). */
+	public void sortByLevel()
+	{
+		if (arrayBuilt) DDV_FreeArray(array);
+		arrayBuilt = false;
+
+		Collections.sort(vars, new Comparator<JDDNode>() {
+			@Override
+			public int compare(JDDNode a, JDDNode b)
+			{
+				return Integer.valueOf(JDD.ReadPerm(a.getIndex())).compareTo(JDD.ReadPerm(b.getIndex()));
+			}
+		});
+	}
 }
 
 //------------------------------------------------------------------------------

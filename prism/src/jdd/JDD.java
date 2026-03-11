@@ -48,6 +48,10 @@ public class JDD
 	private static native void DD_AutodynEnable(int method);
 	private static native void DD_AutodynDisable();
 	private static native void DD_MakeTreeNode(int low, int size, int type);
+	private static native int DD_ReduceHeap(int heuristic, int minsize);
+	private static native int DD_ShuffleHeap(int[] permutation);
+	private static native int DD_ReadSize();
+	private static native int DD_ReadPerm(int index);
 	static native void DD_Ref(long dd);
 	static native void DD_Deref(long dd);
 	private static native void DD_PrintCacheInfo();
@@ -1931,6 +1935,54 @@ public class JDD
 	{
 		if (DD_GetErrorFlag())
 			throw new CuddOutOfMemoryException();
+	}
+
+	/**
+	 * Trigger dynamic variable reordering using the given heuristic.
+	 * Use one of the REORDER_* constants (e.g. {@link #REORDER_SIFT}) for {@code heuristic}.
+	 * {@code minsize} is the minimum number of BDD nodes required before reordering is attempted.
+	 * Returns 1 on success; 0 on failure.
+	 * <br>[ REFS: <i>none</i>, DEREFS: <i>none</i> ]
+	 */
+	public static int ReduceHeap(int heuristic, int minsize)
+	{
+		return DD_ReduceHeap(heuristic, minsize);
+	}
+
+	/**
+	 * Reorder variables according to the given permutation array.
+	 * {@code permutation[i]} must contain the index of the variable that should be placed at level i.
+	 * The array length must be at least equal to the number of variables currently in use.
+	 * Returns 1 on success; 0 on failure.
+	 * <br>[ REFS: <i>none</i>, DEREFS: <i>none</i> ]
+	 */
+	public static int ShuffleHeap(int[] permutation)
+	{
+		return DD_ShuffleHeap(permutation);
+	}
+
+	/**
+	 * Restores the variable ordering to the identity permutation, i.e. variable i at level i.
+	 * <br>[ REFS: <i>none</i>, DEREFS: <i>none</i> ]
+	 */
+	public static void ShuffleHeapToIdentityOrder()
+	{
+		int n = DD_ReadSize();
+		int[] perm = new int[n];
+		for (int i = 0; i < n; i++) {
+			perm[i] = i;
+		}
+		DD_ShuffleHeap(perm);
+	}
+
+	/**
+	 * Returns the current level (position in the variable order) of the variable with the given index.
+	 * Level 0 is the top of the BDD. Returns -1 if the index is out of range.
+	 * <br>[ REFS: <i>none</i>, DEREFS: <i>none</i> ]
+	 */
+	public static int ReadPerm(int index)
+	{
+		return DD_ReadPerm(index);
 	}
 
 }

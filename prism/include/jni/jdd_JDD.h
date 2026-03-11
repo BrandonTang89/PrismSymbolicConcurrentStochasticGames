@@ -193,6 +193,38 @@ JNIEXPORT void JNICALL Java_jdd_JDD_DD_1MakeTreeNode
 
 /*
  * Class:     jdd_JDD
+ * Method:    DD_ReduceHeap
+ * Signature: (II)I
+ */
+JNIEXPORT jint JNICALL Java_jdd_JDD_DD_1ReduceHeap
+  (JNIEnv *, jclass, jint, jint);
+
+/*
+ * Class:     jdd_JDD
+ * Method:    DD_ShuffleHeap
+ * Signature: ([I)I
+ */
+JNIEXPORT jint JNICALL Java_jdd_JDD_DD_1ShuffleHeap
+  (JNIEnv *, jclass, jintArray);
+
+/*
+ * Class:     jdd_JDD
+ * Method:    DD_ReadSize
+ * Signature: ()I
+ */
+JNIEXPORT jint JNICALL Java_jdd_JDD_DD_1ReadSize
+  (JNIEnv *, jclass);
+
+/*
+ * Class:     jdd_JDD
+ * Method:    DD_ReadPerm
+ * Signature: (I)I
+ */
+JNIEXPORT jint JNICALL Java_jdd_JDD_DD_1ReadPerm
+  (JNIEnv *, jclass, jint);
+
+/*
+ * Class:     jdd_JDD
  * Method:    DD_Ref
  * Signature: (J)V
  */

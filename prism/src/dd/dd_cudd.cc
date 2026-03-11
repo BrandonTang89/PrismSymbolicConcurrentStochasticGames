@@ -465,3 +465,25 @@ MtrNode *DD_MakeTreeNode(DdManager *ddman, unsigned int low, unsigned int size, 
 }
 
 //-----------------------------------------------------------------------------------
+
+// Main dynamic reordering routine.
+// heuristic: one of the Cudd_ReorderingType values (use JDD.REORDER_* constants)
+// minsize:   minimum number of nodes below which reordering is not attempted
+// Returns 1 on success, 0 on failure.
+int DD_ReduceHeap(DdManager *ddman, int heuristic, int minsize)
+{
+	return Cudd_ReduceHeap(ddman, (Cudd_ReorderingType) heuristic, minsize);
+}
+
+//-----------------------------------------------------------------------------------
+
+// Reorder variables according to the given permutation array.
+// permutation[i] is the variable index that should be moved to level i.
+// The array must be at least as long as the number of variables in use.
+// Returns 1 on success, 0 on failure.
+int DD_ShuffleHeap(DdManager *ddman, int *permutation)
+{
+	return Cudd_ShuffleHeap(ddman, permutation);
+}
+
+//-----------------------------------------------------------------------------------

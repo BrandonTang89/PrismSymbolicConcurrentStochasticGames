@@ -151,6 +151,37 @@ extern "C" JNIEXPORT void JNICALL Java_jdd_JDD_DD_1MakeTreeNode(JNIEnv *env, jcl
 	DD_MakeTreeNode(ddman, (unsigned int) low, (unsigned int) size, (unsigned int) type);
 }
 
+//------------------------------------------------------------------------------
+
+extern "C" JNIEXPORT jint JNICALL Java_jdd_JDD_DD_1ReduceHeap(JNIEnv *env, jclass cls, jint heuristic, jint minsize)
+{
+	return (jint) DD_ReduceHeap(ddman, (int) heuristic, (int) minsize);
+}
+
+//------------------------------------------------------------------------------
+
+extern "C" JNIEXPORT jint JNICALL Java_jdd_JDD_DD_1ShuffleHeap(JNIEnv *env, jclass cls, jintArray permutation)
+{
+	jint *perm = env->GetIntArrayElements(permutation, NULL);
+	jint result = (jint) DD_ShuffleHeap(ddman, (int *) perm);
+	env->ReleaseIntArrayElements(permutation, perm, JNI_ABORT);
+	return result;
+}
+
+//------------------------------------------------------------------------------
+
+extern "C" JNIEXPORT jint JNICALL Java_jdd_JDD_DD_1ReadSize(JNIEnv *env, jclass cls)
+{
+	return (jint) Cudd_ReadSize(ddman);
+}
+
+//------------------------------------------------------------------------------
+
+extern "C" JNIEXPORT jint JNICALL Java_jdd_JDD_DD_1ReadPerm(JNIEnv *env, jclass cls, jint index)
+{
+	return (jint) Cudd_ReadPerm(ddman, (int) index);
+}
+
 
 //==============================================================================
 //

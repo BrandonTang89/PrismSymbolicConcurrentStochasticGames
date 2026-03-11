@@ -90,7 +90,21 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // <<>> or [[]] operator
         if (expr instanceof ExpressionStrategy) {
+            // We wrap the checkExpressionStrategy in ReduceHeap
+            // Not trivial to expand this scope because other types of expressions use functions that assume index == level..
+            // E.g. StateValuesDV.firstFromBDD()
+            // model.reduceHeap() calls JDD.ReduceHeap and then sorts allActDDVars by level,
+            // which is required by traverseVectorSorted and the mask computation in valMinMaxHybrid.\
+
+            if (useRegretMatching){
+                JDD.AutodynEnable(JDD.REORDER_SIFT);
+            }
+            else{
+                model.reduceHeap(JDD.REORDER_SYMM_SIFT_CONV);
+            }
             res = checkExpressionStrategy((ExpressionStrategy) expr, statesOfInterest);
+            JDD.AutodynDisable();
+            model.shuffleHeapToIdentityOrder();
         }
         // // P operator
         // else if (expr instanceof ExpressionProb) {
@@ -1455,9 +1469,9 @@ public class CSGModelChecker extends NonProbModelChecker
         int numNodesZ = JDD.GetNumNodes(Z);
         HashSet<JDDNode> visited = new HashSet<>(numNodesZ); // initial capacity to avoid rehashing
 
-        JDDVars actVars = model.getAllActDDVars();
-        for (int v = 0; v < actVars.n(); v++) {
-            actVariableIndices.add(actVars.getVar(v).getIndex());
+        JDDVars allActVars = model.getAllActDDVars();
+        for (int v = 0; v < allActVars.n(); v++) {
+            actVariableIndices.add(allActVars.getVar(v).getIndex());
         }
 
         Map<JDDNode, Double> vals = new HashMap<>(); // map from top of action subgraphs to computed values
@@ -1480,7 +1494,6 @@ public class CSGModelChecker extends NonProbModelChecker
             // System.out.println("Mini Var: " + var.getIndex());
             miniNodes.add(var);
         }
-        JDDVars allActVars = model.getAllActDDVars();
         for (int v = 0; v < allActVars.n(); v++) {
             JDDNode var = allActVars.getVar(v);
             if (maxiNodes.contains(var)) {
@@ -1829,6 +1842,8 @@ public class CSGModelChecker extends NonProbModelChecker
                 c2ActVars.mergeVarsFrom(model.getActDDVarsForPlayer(p));
             }
         }
+        c1ActVars.sortByLevel();
+        c2ActVars.sortByLevel();
     }
 
 }

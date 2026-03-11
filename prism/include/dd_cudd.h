@@ -45,5 +45,7 @@ void DD_AutodynDisable(DdManager *ddman);
 bool DD_GetErrorFlag(DdManager *ddman);
 void DD_SetErrorFlag();
 MtrNode *DD_MakeTreeNode(DdManager *ddman, unsigned int low, unsigned int size, unsigned int type);
+int DD_ReduceHeap(DdManager *ddman, int heuristic, int minsize);
+int DD_ShuffleHeap(DdManager *ddman, int *permutation);
 
 //------------------------------------------------------------------------------

@@ -787,15 +787,31 @@ public class Modules2MTBDD
 					System.out.println(playerActionVars[player].getVar(v).getIndex());
 				}
 			}
-			// Set up CUDD dynamic variable reordering for CSG models.
-			// Only enabled for regret matching mode — the regret code path is reorder-safe
-			// and benefits from CUDD symmetric sifting.
-			// NOTE: HybridVal mode (non-regret) does NOT enable dynamic reordering.
-			// Testing showed that reordering (even unconstrained) produces wrong results
-			// in the HybridVal code path — likely due to ODD structures or level-based
-			// operations that assume a fixed variable ordering.
-			if (prism.getSettings().getBoolean(PrismSettings.PRISM_CSG_REGRET)) {
-				JDD.AutodynEnable(JDD.REORDER_SYMM_SIFT);
+
+			// Set up CUDD for variable reordering for CSG models.
+			int firstActIdx = playerActionVars[0].getVar(0).getIndex();
+			int totalActVars = 0;
+			for (int player = 0; player < numPlayers; player++) {
+				totalActVars += playerActionVars[player].n();
+			}
+			int totalVars = firstActIdx + totalActVars;
+
+			boolean useRegret = prism.getSettings().getBoolean(PrismSettings.PRISM_CSG_REGRET);
+			if (!useRegret) {
+				// Hybrid Mode: Group nodes to prevent mixing during reordering
+				//
+				// Group tree structure:
+				//   Root (MTR_FIXED) — freezes relative order of children
+				//     ├── State vars [0 .. firstActIdx-1]        (MTR_DEFAULT — reorderable)
+				//     └── Action vars [firstActIdx .. totalVars-1] (MTR_FIXED — frozen)
+				//
+				if (firstActIdx > 0) {
+					JDD.MakeTreeNode(0, firstActIdx, JDD.MTR_DEFAULT);
+				}
+				if (totalActVars > 0) {
+					JDD.MakeTreeNode(firstActIdx, totalActVars, JDD.MTR_DEFAULT);
+				}
+				JDD.MakeTreeNode(0, totalVars, JDD.MTR_FIXED);
 			}
 		}
 
@@ -2876,8 +2892,7 @@ public class Modules2MTBDD
 					// insert swapped block
 					JDD.Ref(nonSymms[j]);
 					JDD.Ref(tmp);
-					transRewards[k] = JDD.ITE(JDD.PermuteVariables(nonSymms[j], allDDRowVars, allDDColVars), JDD.Constant(0),
-							JDD.Plus(transRewards[k], tmp));
+					transRewards[k] = JDD.ITE(JDD.PermuteVariables(nonSymms[j], allDDRowVars, allDDColVars), JDD.Constant(0), JDD.Plus(transRewards[k], tmp));
 					//mainLog.print("transrew["+k+"] (symm): ");
 					//mainLog.println(JDD.GetInfoString(transRewards[k], (type==ModulesFile.NONDETERMINISTIC)?(allDDRowVars.n()*2+allDDNondetVars.n()):(allDDRowVars.n()*2)));
 					JDD.Deref(tmp);
