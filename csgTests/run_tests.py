@@ -12,6 +12,7 @@ from networkx.algorithms import isomorphism
 from csgTests.test_classes import Test, RegexCheck, FileComparisonCheck
 import csgTests.tests_def
 import csgTests.tests_regret_def
+import csgTests.tests_construction_def
 
 # also requires pygraphviz for DOT file reading
 
@@ -297,6 +298,9 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Run the regret tests instead of the default ones",
     )
+    parser.add_argument(
+        "--construct", action="store_true", help="Run model construction tests instead"
+    )
     return parser.parse_args()
 
 
@@ -356,7 +360,9 @@ def main():
         )
         input("Press Enter to continue...")
 
-    if args.regret:
+    if args.construct:
+        tests_dict = csgTests.tests_construction_def.tests
+    elif args.regret:
         tests_dict = csgTests.tests_regret_def.tests
     else:
         tests_dict = csgTests.tests_def.tests
