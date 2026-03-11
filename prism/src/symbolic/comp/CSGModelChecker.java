@@ -100,7 +100,7 @@ public class CSGModelChecker extends NonProbModelChecker
                 JDD.AutodynEnable(JDD.REORDER_SIFT);
             }
             else{
-                model.reduceHeap(JDD.REORDER_SYMM_SIFT_CONV);
+                model.reduceHeap(JDD.REORDER_SYMM_SIFT);
             }
             res = checkExpressionStrategy((ExpressionStrategy) expr, statesOfInterest);
             JDD.AutodynDisable();

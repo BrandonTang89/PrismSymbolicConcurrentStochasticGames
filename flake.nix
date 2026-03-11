@@ -17,12 +17,19 @@
         dos2unix prism/bin/*
       '';
 
+      benchmarkScript = pkgs.writeShellScriptBin "benchmark" ''
+        make -C prism -j 8
+        python3 -m csgBenchmarks.bench_csg_model_check -v --csv default
+        python3 -m csgBenchmarks.bench_csg_model_check -v --csv regret --regret
+      '';
+
       cleanTempScript = pkgs.writeShellScriptBin "clean-temp" ''
         rm out.pdf
         rm prism/out.dot
         rm prism/out.pdf
         rm .attach_pid*
       '';
+
     in {
       default = pkgs.mkShell {
         buildInputs = [
@@ -37,6 +44,7 @@
           pkgs.time
           buildScript
           cleanTempScript
+          benchmarkScript
         ];
         NIX_LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
           pkgs.stdenv.cc.cc

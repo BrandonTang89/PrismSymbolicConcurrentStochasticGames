@@ -4,11 +4,11 @@ tests = {
     "RegretPropertyChecks": [
         Test(
             name="Jamming 4 Regret Until",
-            command=f"{prism} {example_folder}/jamming/jamming4.prism {example_folder}/jamming/jamming.props 2>&1 -prop 1 -const slots=1 {mode} | grep '^Result:'",
+            command=f"{prism} {example_folder}/jamming/jamming4.prism {example_folder}/jamming/jamming.props 2>&1 -prop 1 -const slots=5 {mode} | grep '^Result:'",
             checks=[
                 RegexCheck(
                     pattern=result_pattern(1),
-                    matching_groups=[0.75],
+                    matching_groups=[0.6322546459187921],
                 )
             ],
         ),
@@ -24,11 +24,11 @@ tests = {
         ),
         Test(
             name="Jamming 6 Regret Reach Reward",
-            command=f"{prism} {example_folder}/jamming/jamming6.prism {example_folder}/jamming/jamming.props 2>&1 -prop 2 -const slots=1 {mode} | grep '^Result:'",
+            command=f"{prism} {example_folder}/jamming/jamming6.prism {example_folder}/jamming/jamming.props 2>&1 -prop 2 -const slots=5 {mode} | grep '^Result:'",
             checks=[
                 RegexCheck(
                     pattern=result_pattern(1),
-                    matching_groups=[0.75],
+                    matching_groups=[2.72603958044609],
                 )
             ],
         ),

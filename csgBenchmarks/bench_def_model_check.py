@@ -128,12 +128,3 @@ BENCHMARKS = [
         constants={"rounds": 500, "K": 500},
     ),
 ]
-
-
-# ModelCheckBenchmarkConfig(  # LP fails to solve
-#     name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (large)",
-#     model_file="prism-examples/csgs/jamming/jamming6.prism",
-#     props_file="prism-examples/csgs/jamming/jamming.props",
-#     prop_index=1,
-#     constants={"slots": 24},
-# ),

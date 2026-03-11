@@ -14,7 +14,7 @@ REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
         model_file="prism-examples/csgs/jamming/jamming4.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
         prop_index=1,
-        constants={"slots": 23},
+        constants={"slots": 20},
     ),
     ModelCheckBenchmarkConfig(
         name="Jamming 6: <<user>> Pmax=? [ F sent>=slots/2 ] (small)",
@@ -28,7 +28,7 @@ REGRET_BENCHMARKS: list[ModelCheckBenchmarkConfig] = [
         model_file="prism-examples/csgs/jamming/jamming6.prism",
         props_file="prism-examples/csgs/jamming/jamming.props",
         prop_index=1,
-        constants={"slots": 23},
+        constants={"slots": 20},
     ),
     ModelCheckBenchmarkConfig(
         name='Jamming 6:<<user>> R{"rew"}max=? [ F t=slots+1 ] (small)',
