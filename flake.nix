@@ -20,7 +20,7 @@
       benchmarkScript = pkgs.writeShellScriptBin "benchmark" ''
         make -C prism -j 8
         python3 -m csgBenchmarks.bench_csg_model_check -v --csv default
-        python3 -m csgBenchmarks.bench_csg_model_check -v --csv regret --regret
+        python3 -m csgBenchmarks.bench_csg_model_check -v --csv default --regret
       '';
 
       cleanTempScript = pkgs.writeShellScriptBin "clean-temp" ''
