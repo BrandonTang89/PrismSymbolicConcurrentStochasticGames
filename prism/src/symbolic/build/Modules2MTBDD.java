@@ -787,6 +787,16 @@ public class Modules2MTBDD
 					System.out.println(playerActionVars[player].getVar(v).getIndex());
 				}
 			}
+			// Set up CUDD dynamic variable reordering for CSG models.
+			// Only enabled for regret matching mode — the regret code path is reorder-safe
+			// and benefits from CUDD symmetric sifting.
+			// NOTE: HybridVal mode (non-regret) does NOT enable dynamic reordering.
+			// Testing showed that reordering (even unconstrained) produces wrong results
+			// in the HybridVal code path — likely due to ODD structures or level-based
+			// operations that assume a fixed variable ordering.
+			if (prism.getSettings().getBoolean(PrismSettings.PRISM_CSG_REGRET)) {
+				JDD.AutodynEnable(JDD.REORDER_SYMM_SIFT);
+			}
 		}
 
 		// print out all mtbdd variables allocated

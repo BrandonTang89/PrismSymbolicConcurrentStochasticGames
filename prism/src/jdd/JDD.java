@@ -47,6 +47,7 @@ public class JDD
 	private static native void DD_CloseDownCUDD(boolean check);
 	private static native void DD_AutodynEnable(int method);
 	private static native void DD_AutodynDisable();
+	private static native void DD_MakeTreeNode(int low, int size, int type);
 	static native void DD_Ref(long dd);
 	static native void DD_Deref(long dd);
 	private static native void DD_PrintCacheInfo();
@@ -440,7 +441,30 @@ public class JDD
 	{
 		DD_AutodynDisable();
 	}
-	
+
+	/**
+	 * Register a variable group for dynamic reordering.
+	 * Variables with indices [low, low+size) are treated as a group by CUDD's sifting algorithm:
+	 * the group moves as a unit and, if type is MTR_DEFAULT (0), its members may be reordered
+	 * internally; if type is MTR_FIXED (4), the internal order is frozen.
+	 * Must be called after all BDD variables have been allocated and before reordering starts.
+	 * <br>[ REFS: <i>none</i>, DEREFS: <i>none</i> ]
+	 *
+	 * @param low  first variable index of the group
+	 * @param size number of variables in the group
+	 * @param type MTR_DEFAULT (0) or MTR_FIXED (4)
+	 */
+	public static void MakeTreeNode(int low, int size, int type)
+	{
+		DD_MakeTreeNode(low, size, type);
+	}
+
+	// MTR type constants for MakeTreeNode
+	/** Allow internal reordering within a variable group (default). */
+	public static final int MTR_DEFAULT = 0x00000000;
+	/** Freeze the internal order of a variable group. */
+	public static final int MTR_FIXED   = 0x00000004;
+
 	// wrapper methods for dd_basics
 
 	/**

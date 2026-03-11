@@ -26,6 +26,7 @@
 
 #include <util.h>
 #include <cudd.h>
+#include <mtr.h>
 #include <map>
 
 //------------------------------------------------------------------------------
@@ -43,5 +44,6 @@ void DD_AutodynEnable(DdManager *ddman, int method);
 void DD_AutodynDisable(DdManager *ddman);
 bool DD_GetErrorFlag(DdManager *ddman);
 void DD_SetErrorFlag();
+MtrNode *DD_MakeTreeNode(DdManager *ddman, unsigned int low, unsigned int size, unsigned int type);
 
 //------------------------------------------------------------------------------

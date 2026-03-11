@@ -99,6 +99,10 @@ extern "C" {
 #define jdd_JDD_REORDER_LAZY_SIFT 20L
 #undef jdd_JDD_REORDER_EXACT
 #define jdd_JDD_REORDER_EXACT 21L
+#undef jdd_JDD_MTR_DEFAULT
+#define jdd_JDD_MTR_DEFAULT 0L
+#undef jdd_JDD_MTR_FIXED
+#define jdd_JDD_MTR_FIXED 4L
 /*
  * Class:     jdd_JDD
  * Method:    GetCUDDManager
@@ -178,6 +182,14 @@ JNIEXPORT void JNICALL Java_jdd_JDD_DD_1AutodynEnable
  */
 JNIEXPORT void JNICALL Java_jdd_JDD_DD_1AutodynDisable
   (JNIEnv *, jclass);
+
+/*
+ * Class:     jdd_JDD
+ * Method:    DD_MakeTreeNode
+ * Signature: (III)V
+ */
+JNIEXPORT void JNICALL Java_jdd_JDD_DD_1MakeTreeNode
+  (JNIEnv *, jclass, jint, jint, jint);
 
 /*
  * Class:     jdd_JDD

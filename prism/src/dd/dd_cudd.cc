@@ -454,3 +454,14 @@ void DD_SetErrorFlag()
 //-----------------------------------------------------------------------------------
 
 
+
+// Create a variable group for dynamic reordering.
+// low:  first variable index in the group
+// size: number of variables in the group
+// type: MTR_DEFAULT (0) allows internal reordering; MTR_FIXED (4) freezes internal order
+MtrNode *DD_MakeTreeNode(DdManager *ddman, unsigned int low, unsigned int size, unsigned int type)
+{
+	return Cudd_MakeTreeNode(ddman, low, size, type);
+}
+
+//-----------------------------------------------------------------------------------

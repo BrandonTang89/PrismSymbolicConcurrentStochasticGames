@@ -76,13 +76,10 @@ public class CSGModelChecker extends NonProbModelChecker
         }
         this.model = (CSGModel) m;
         maxIters = prism.getMaxIters();
-
-        // Enable CUDD symmetric sifting for dynamic variable reordering when
-        // using regret matching — the iterative regret computation benefits
-        // significantly from reordering the BDD variables to exploit symmetries.
-        if (useRegretMatching) {
-            JDD.AutodynEnable(JDD.REORDER_SYMM_SIFT);
-        }
+        // Dynamic variable reordering is now enabled in Modules2MTBDD after
+        // CSG action variables are allocated. In regret mode, reordering is
+        // unconstrained; in HybridVal mode, a two-level group tree keeps
+        // action vars below state vars.
     }
 
     // Model Checking Functions

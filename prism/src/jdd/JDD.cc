@@ -144,6 +144,14 @@ JNIEXPORT void JNICALL Java_jdd_JDD_DD_1AutodynDisable(JNIEnv *env, jclass cls)
 	DD_AutodynDisable(ddman);
 }
 
+//------------------------------------------------------------------------------
+
+extern "C" JNIEXPORT void JNICALL Java_jdd_JDD_DD_1MakeTreeNode(JNIEnv *env, jclass cls, jint low, jint size, jint type)
+{
+	DD_MakeTreeNode(ddman, (unsigned int) low, (unsigned int) size, (unsigned int) type);
+}
+
+
 //==============================================================================
 //
 //	Wrapper functions for dd_basics
