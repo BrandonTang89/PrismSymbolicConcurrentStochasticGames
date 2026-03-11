@@ -130,6 +130,20 @@ JNIEXPORT void JNICALL Java_jdd_JDD_DD_1PrintCacheInfo(JNIEnv *env, jclass cls)
 	DD_PrintCacheInfo(ddman);
 }
 
+//------------------------------------------------------------------------------
+
+JNIEXPORT void JNICALL Java_jdd_JDD_DD_1AutodynEnable(JNIEnv *env, jclass cls, jint method)
+{
+	DD_AutodynEnable(ddman, method);
+}
+
+//------------------------------------------------------------------------------
+
+JNIEXPORT void JNICALL Java_jdd_JDD_DD_1AutodynDisable(JNIEnv *env, jclass cls)
+{
+	DD_AutodynDisable(ddman);
+}
+
 //==============================================================================
 //
 //	Wrapper functions for dd_basics

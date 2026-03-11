@@ -55,6 +55,50 @@ extern "C" {
 #define jdd_JDD_CMU 1L
 #undef jdd_JDD_BOULDER
 #define jdd_JDD_BOULDER 2L
+#undef jdd_JDD_REORDER_SAME
+#define jdd_JDD_REORDER_SAME 0L
+#undef jdd_JDD_REORDER_NONE
+#define jdd_JDD_REORDER_NONE 1L
+#undef jdd_JDD_REORDER_RANDOM
+#define jdd_JDD_REORDER_RANDOM 2L
+#undef jdd_JDD_REORDER_RANDOM_PIVOT
+#define jdd_JDD_REORDER_RANDOM_PIVOT 3L
+#undef jdd_JDD_REORDER_SIFT
+#define jdd_JDD_REORDER_SIFT 4L
+#undef jdd_JDD_REORDER_SIFT_CONVERGE
+#define jdd_JDD_REORDER_SIFT_CONVERGE 5L
+#undef jdd_JDD_REORDER_SYMM_SIFT
+#define jdd_JDD_REORDER_SYMM_SIFT 6L
+#undef jdd_JDD_REORDER_SYMM_SIFT_CONV
+#define jdd_JDD_REORDER_SYMM_SIFT_CONV 7L
+#undef jdd_JDD_REORDER_WINDOW2
+#define jdd_JDD_REORDER_WINDOW2 8L
+#undef jdd_JDD_REORDER_WINDOW3
+#define jdd_JDD_REORDER_WINDOW3 9L
+#undef jdd_JDD_REORDER_WINDOW4
+#define jdd_JDD_REORDER_WINDOW4 10L
+#undef jdd_JDD_REORDER_WINDOW2_CONV
+#define jdd_JDD_REORDER_WINDOW2_CONV 11L
+#undef jdd_JDD_REORDER_WINDOW3_CONV
+#define jdd_JDD_REORDER_WINDOW3_CONV 12L
+#undef jdd_JDD_REORDER_WINDOW4_CONV
+#define jdd_JDD_REORDER_WINDOW4_CONV 13L
+#undef jdd_JDD_REORDER_GROUP_SIFT
+#define jdd_JDD_REORDER_GROUP_SIFT 14L
+#undef jdd_JDD_REORDER_GROUP_SIFT_CONV
+#define jdd_JDD_REORDER_GROUP_SIFT_CONV 15L
+#undef jdd_JDD_REORDER_ANNEALING
+#define jdd_JDD_REORDER_ANNEALING 16L
+#undef jdd_JDD_REORDER_GENETIC
+#define jdd_JDD_REORDER_GENETIC 17L
+#undef jdd_JDD_REORDER_LINEAR
+#define jdd_JDD_REORDER_LINEAR 18L
+#undef jdd_JDD_REORDER_LINEAR_CONVERGE
+#define jdd_JDD_REORDER_LINEAR_CONVERGE 19L
+#undef jdd_JDD_REORDER_LAZY_SIFT
+#define jdd_JDD_REORDER_LAZY_SIFT 20L
+#undef jdd_JDD_REORDER_EXACT
+#define jdd_JDD_REORDER_EXACT 21L
 /*
  * Class:     jdd_JDD
  * Method:    GetCUDDManager
@@ -118,6 +162,22 @@ JNIEXPORT void JNICALL Java_jdd_JDD_DD_1SetCUDDEpsilon
  */
 JNIEXPORT void JNICALL Java_jdd_JDD_DD_1CloseDownCUDD
   (JNIEnv *, jclass, jboolean);
+
+/*
+ * Class:     jdd_JDD
+ * Method:    DD_AutodynEnable
+ * Signature: (I)V
+ */
+JNIEXPORT void JNICALL Java_jdd_JDD_DD_1AutodynEnable
+  (JNIEnv *, jclass, jint);
+
+/*
+ * Class:     jdd_JDD
+ * Method:    DD_AutodynDisable
+ * Signature: ()V
+ */
+JNIEXPORT void JNICALL Java_jdd_JDD_DD_1AutodynDisable
+  (JNIEnv *, jclass);
 
 /*
  * Class:     jdd_JDD

@@ -63,7 +63,7 @@ public class CSGModelChecker extends NonProbModelChecker
     // Max iterations for value iterations
     protected int maxIters;
 
-    // Globally reused lp object (recreated only when game size exceeds current capacity)
+    // Globally reused lp object (recreated only when game size excee ds current capacity)
     protected LpSolve lp = null;
     protected int lpCols = 0; // number of columns (variables) currently allocated in lp
 
@@ -76,6 +76,13 @@ public class CSGModelChecker extends NonProbModelChecker
         }
         this.model = (CSGModel) m;
         maxIters = prism.getMaxIters();
+
+        // Enable CUDD symmetric sifting for dynamic variable reordering when
+        // using regret matching — the iterative regret computation benefits
+        // significantly from reordering the BDD variables to exploit symmetries.
+        if (useRegretMatching) {
+            JDD.AutodynEnable(JDD.REORDER_SYMM_SIFT);
+        }
     }
 
     // Model Checking Functions

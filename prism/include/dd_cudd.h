@@ -39,6 +39,8 @@ void DD_CloseDownCUDD(DdManager *ddman);
 void DD_CloseDownCUDD(DdManager *ddman, bool check);
 void DD_ReportExternalRefCounts(DdManager *ddman);
 void DD_GetExternalRefCounts(DdManager *ddman, std::map<DdNode*,int>& external_refs);
+void DD_AutodynEnable(DdManager *ddman, int method);
+void DD_AutodynDisable(DdManager *ddman);
 bool DD_GetErrorFlag(DdManager *ddman);
 void DD_SetErrorFlag();
 

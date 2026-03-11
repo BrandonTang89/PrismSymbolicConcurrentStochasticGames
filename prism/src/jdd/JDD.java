@@ -45,6 +45,8 @@ public class JDD
 	private static native void DD_SetCUDDMaxMem(long max_mem);
 	private static native void DD_SetCUDDEpsilon(double epsilon);
 	private static native void DD_CloseDownCUDD(boolean check);
+	private static native void DD_AutodynEnable(int method);
+	private static native void DD_AutodynDisable();
 	static native void DD_Ref(long dd);
 	static native void DD_Deref(long dd);
 	private static native void DD_PrintCacheInfo();
@@ -187,6 +189,30 @@ public class JDD
 	// matrix multiply methods
 	public static final int CMU = 1;
 	public static final int BOULDER = 2;
+
+	// CUDD dynamic reordering methods (mirrors Cudd_ReorderingType enum)
+	public static final int REORDER_SAME = 0;
+	public static final int REORDER_NONE = 1;
+	public static final int REORDER_RANDOM = 2;
+	public static final int REORDER_RANDOM_PIVOT = 3;
+	public static final int REORDER_SIFT = 4;
+	public static final int REORDER_SIFT_CONVERGE = 5;
+	public static final int REORDER_SYMM_SIFT = 6;
+	public static final int REORDER_SYMM_SIFT_CONV = 7;
+	public static final int REORDER_WINDOW2 = 8;
+	public static final int REORDER_WINDOW3 = 9;
+	public static final int REORDER_WINDOW4 = 10;
+	public static final int REORDER_WINDOW2_CONV = 11;
+	public static final int REORDER_WINDOW3_CONV = 12;
+	public static final int REORDER_WINDOW4_CONV = 13;
+	public static final int REORDER_GROUP_SIFT = 14;
+	public static final int REORDER_GROUP_SIFT_CONV = 15;
+	public static final int REORDER_ANNEALING = 16;
+	public static final int REORDER_GENETIC = 17;
+	public static final int REORDER_LINEAR = 18;
+	public static final int REORDER_LINEAR_CONVERGE = 19;
+	public static final int REORDER_LAZY_SIFT = 20;
+	public static final int REORDER_EXACT = 21;
 	
 	// constant dds
 	public static JDDNode ZERO;
@@ -394,6 +420,25 @@ public class JDD
 	public static void PrintCacheInfo()
 	{
 		DD_PrintCacheInfo();
+	}
+
+	/**
+	 * Enable dynamic variable reordering with the given method.
+	 * Use one of the REORDER_* constants (e.g. {@link #REORDER_SYMM_SIFT}).
+	 * <br>[ REFS: <i>none</i>, DEREFS: <i>none</i> ]
+	 */
+	public static void AutodynEnable(int method)
+	{
+		DD_AutodynEnable(method);
+	}
+
+	/**
+	 * Disable dynamic variable reordering.
+	 * <br>[ REFS: <i>none</i>, DEREFS: <i>none</i> ]
+	 */
+	public static void AutodynDisable()
+	{
+		DD_AutodynDisable();
 	}
 	
 	// wrapper methods for dd_basics

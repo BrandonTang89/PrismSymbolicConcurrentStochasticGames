@@ -418,6 +418,22 @@ void DD_GetExternalRefCounts(DdManager *manager, std::map<DdNode*,int>& external
 
 //-----------------------------------------------------------------------------------
 
+// Enable dynamic variable reordering with the given CUDD method
+void DD_AutodynEnable(DdManager *ddman, int method)
+{
+	Cudd_AutodynEnable(ddman, (Cudd_ReorderingType) method);
+}
+
+//-----------------------------------------------------------------------------------
+
+// Disable dynamic variable reordering
+void DD_AutodynDisable(DdManager *ddman)
+{
+	Cudd_AutodynDisable(ddman);
+}
+
+//-----------------------------------------------------------------------------------
+
 // Get the value of the DD error flag
 bool DD_GetErrorFlag(DdManager *ddman)
 {
