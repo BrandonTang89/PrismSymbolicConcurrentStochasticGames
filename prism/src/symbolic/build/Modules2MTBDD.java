@@ -423,8 +423,10 @@ public class Modules2MTBDD
 				for (int player = 0; player < numPlayers; player++) {
 					playerInfo.addPlayer(modulesFile.getPlayer(player).getName());
 				}
+				
+				boolean useRegret = prism.getSettings().getBoolean(PrismSettings.PRISM_CSG_REGRET);
 				model = new CSGModel(trans, start, allDDRowVars, allDDColVars, modelVariables, varList, varDDRowVars, varDDColVars, playerActionVars,
-						playerInfo);
+						playerInfo, useRegret);
 			}
 			model.setRewards(stateRewards, transRewards, rewardStructNames);
 			model.setConstantValues(constantValues);
@@ -788,31 +790,7 @@ public class Modules2MTBDD
 				}
 			}
 
-			// Set up CUDD for variable reordering for CSG models.
-			int firstActIdx = playerActionVars[0].getVar(0).getIndex();
-			int totalActVars = 0;
-			for (int player = 0; player < numPlayers; player++) {
-				totalActVars += playerActionVars[player].n();
-			}
-			int totalVars = firstActIdx + totalActVars;
-
-			boolean useRegret = prism.getSettings().getBoolean(PrismSettings.PRISM_CSG_REGRET);
-			if (!useRegret) {
-				// Hybrid Mode: Group nodes to prevent mixing during reordering
-				//
-				// Group tree structure:
-				//   Root (MTR_FIXED) — freezes relative order of children
-				//     ├── State vars [0 .. firstActIdx-1]        (MTR_DEFAULT — reorderable)
-				//     └── Action vars [firstActIdx .. totalVars-1] (MTR_FIXED — frozen)
-				//
-				if (firstActIdx > 0) {
-					JDD.MakeTreeNode(0, firstActIdx, JDD.MTR_DEFAULT);
-				}
-				if (totalActVars > 0) {
-					JDD.MakeTreeNode(firstActIdx, totalActVars, JDD.MTR_DEFAULT);
-				}
-				JDD.MakeTreeNode(0, totalVars, JDD.MTR_FIXED);
-			}
+			JDD.AutodynEnable(JDD.REORDER_SYMM_SIFT);
 		}
 
 		// print out all mtbdd variables allocated

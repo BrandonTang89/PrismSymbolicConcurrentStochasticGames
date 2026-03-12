@@ -10,11 +10,12 @@ Helper scripts
 - Use `build` to build the project.
 
 Testing and benchmarking
-- Use `python3 -m csgTests` to run all CSG tests with Hybrid Val
-- Use `python3 -m csgTests --regret` to run all CSG tests with Regret Matching Val
-- Use `python3 -m csgBenchmarks.bench_csg_model_creation -v` to run model creation benchmarks
-- Use `python3 -m csgBenchmarks.bench_csg_model_check -v` to run model checking benchmarks
-- Use `python3 -m csgBenchmarks.bench_csg_model_check -v --regret` to run model checking benchmarks with regret matching enabled
+- `python3 -m python3 -m csgTests.run_tests` to run CSG model checking tests 
+- `python3 -m csgTests.run_tests --regret` to run CSG model checking tests with regret matching
+- `python3 -m csgTests.run_tests --construct` to run CSG model construction tests
+- `python3 -m csgBenchmarks.bench_csg_model_construction -v` to run model construction benchmarks
+- `python3 -m csgBenchmarks.bench_csg_model_checking -v` to run model checking benchmarks
+- `python3 -m csgBenchmarks.bench_csg_model_checking -v --regret` to run model checking benchmarks with regret matching enabled
 
 Added flags for `prism` binary:
 - `-mtbdd`: Enable MTBDD-based symbolic model checking for CSGs.
@@ -22,6 +23,8 @@ Added flags for `prism` binary:
 - `--lpcache`: Enable caching of linear programming solutions to speed up CSG model checking, only works with explicit engine without `--regret`
 
 You can use `-javamaxmem` to increase the Java heap size and `-cuddmaxmem` for the CUDD memory limit. Both default to 1g.
+
+You can use `-javaparams "-ea"` to enable Java assertions, which can be helpful for debugging.
 
 ## Licensing
 

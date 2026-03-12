@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from statistics import mean, stdev
 from typing import Any
 
-from csgBenchmarks.bench_def_model_creation import BENCHMARKS
+from csgBenchmarks.bench_def_model_construction import BENCHMARKS
 from csgBenchmarks.bench_test_types import ModelCreationBenchmarkConfig
 
 

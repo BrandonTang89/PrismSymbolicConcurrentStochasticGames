@@ -33,9 +33,11 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
 
     protected JDDNode avail; // S times Product Act_p -> {0, 1}, which actions are available in which states 
 
+    protected boolean useRegret;
+
     // Constructor
     public CSGModel(JDDNode trans, JDDNode start, JDDVars allDDRowVars, JDDVars allDDColVars, ModelVariablesDD modelVariables, VarList varList,
-            JDDVars[] varDDRowVars, JDDVars[] varDDColVars, JDDVars[] actDDVars, PlayerInfo playerInfo)
+            JDDVars[] varDDRowVars, JDDVars[] varDDColVars, JDDVars[] actDDVars, PlayerInfo playerInfo, boolean useRegret)
     {
         super(trans, start, allDDRowVars, allDDColVars, modelVariables, varList, varDDRowVars, varDDColVars);
         this.playerInfo = playerInfo;
@@ -45,24 +47,95 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
             this.allActDDVars.copyVarsFrom(actDDVars[i]);
         }
         this.allActDDVars.sortByIndex();
-
-        // We set avail in case we don't do reachability (but I suspect other things will break...)
-        this.avail = JDD.ThereExists(this.trans01.copy(), allDDColVars);
+        this.avail = JDD.ThereExists(this.trans01.copy(), allDDColVars); // avoid avail being null
+        this.useRegret = useRegret;
     }
 
-    // Dynamic variable reordering that ensures MinMaxHybridVal remains correct
-    public void reduceHeap(int heuristic)
+    /** =======================================
+     * Dynamic Variable Ordering
+     *  
+     *  To get dynamic variable ordering to work, we need to carefully orchestrate the steps. 
+     *  Unfortunately, many parts of the codebase assume no reordering, so we need to scope the dynamic variable ordering well
+     * 
+     * There are 2 main parts where we would like to allow dynamic variable ordering:
+     *  - Construction and reachability:
+     *      - Here regardless of the type of Val we use, we can arbitarily reorder
+     *  - Model checking: 
+     *      - Here, if we use regretMatching, we can continue arbitrarily reorder, 
+     *      - But if we use hybrid val, we need to ensure that the action variables always stay together below the state variables
+     * 
+     * This is the sequence of events:
+     * + We enable async dynamic variable ordering the moment we allocate all the relevant variables in Modules2MTBDD
+     * + We construct the ADD
+     * + We compute reachability
+     * + We stop async dynamic variable ordering and shuffle back to identity just before setReach() [see doReachability() below]
+     *      since building ODD requires the variables to be in index order
+     * + If we are using hybrid val: we group the variables to ensure that action variables always stay together below the rest of the variables
+     * + We perform model checking:
+     *  + On checking a strategy expression: (in checkExpression() of CSGModelChecker)
+     *   + If regret: enable async dynamic variable ordering
+     *   + Else: ReduceHeap once and sort actDDVars by level
+     *  + On leaving the strategy expression:
+     *   + Disable async dynamic variable ordering and shuffle back to identity order, then sort actDDVars by index
+     */
+
+    /**
+     * Dynamic Variable Reordering 
+     * - Ensures MinMaxHybridVal remains correct if we don't use regret
+     * - Allows dynamic variable reordering if we do use regret
+     */
+    public void dynamicReorder(int asyncHeuristic, int reduceHeapHeuristic)
     {
-        JDD.ReduceHeap(heuristic, 0);
-        allActDDVars.sortByLevel();
+        if (!useRegret) {
+            JDD.ReduceHeap(reduceHeapHeuristic, 0);
+            allActDDVars.sortByLevel();
+        } else {
+            JDD.AutodynEnable(asyncHeuristic);
+        }
     }
 
-    // Return to original variable ordering
-    public void shuffleHeapToIdentityOrder()
+    /**
+     * Reorder variables back to level = index
+     */
+    public void stopDynOrderingAndRevert()
     {
         JDD.ShuffleHeapToIdentityOrder();
         allActDDVars.sortByIndex();
+        JDD.AutodynDisable();
     }
+
+    /**
+     * Returns order to index order and enforces grouping based on regret/hybrid val <br>
+     * To be used before moving onto model checking
+     */
+    public void stopDynOrderingAndGroupVariables()
+    {
+        // Stop async dynamic variable ordering
+        this.stopDynOrderingAndRevert();
+
+        if (!useRegret) {
+            // Hybrid Mode: Group nodes to prevent mixing during reordering
+            //
+            // Group tree structure:
+            //   Root (MTR_FIXED) — freezes relative order of children
+            //     ├── State vars [0 .. firstActIdx-1]        (MTR_DEFAULT — reorderable)
+            //     └── Action vars [firstActIdx .. totalVars-1] (MTR_DEFAULT — reorderable)
+            //
+            int firstActIdx = actDDVars[0].getVar(0).getIndex(); // index of first action variable
+            int totalActVars = allActDDVars.n();
+            int totalVars = firstActIdx + totalActVars; // include the useless preallocated variables...
+
+            if (firstActIdx > 0) {
+                JDD.MakeTreeNode(0, firstActIdx, JDD.MTR_DEFAULT); // allow reordering of S and S' variables
+            }
+            if (totalActVars > 0) {
+                JDD.MakeTreeNode(firstActIdx, totalActVars, JDD.MTR_DEFAULT);
+            }
+            JDD.MakeTreeNode(0, totalVars, JDD.MTR_FIXED);
+        }
+    }
+
+    // =======================================
 
     // Mutators
 
@@ -149,6 +222,10 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         JDDNode reachable = mtbdd.PrismMTBDD.Reachability(transDet, allDDRowVars, allDDColVars, start);
         JDD.Deref(transDet);
 
+        // Stop dynamic variable ordering 
+        // I don't like how the dynamic variable ordering code is scattered, it seems to be necessary
+        this.stopDynOrderingAndGroupVariables();
+
         // Set the reachable states, compute numStates, create the ODD, etc
         setReach(reachable);
     }
@@ -168,6 +245,10 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
         JDDNode reachable = mtbdd.PrismMTBDD.Reachability(transDet, allDDRowVars, allDDColVars, S);
         JDD.Deref(transDet);
         JDD.Deref(S);
+
+        // Stop dynamic variable ordering 
+        // I don't like how the dynamic variable ordering code is scattered, it seems to be necessary
+        this.stopDynOrderingAndGroupVariables();
 
         // Set the reachable states, compute numStates, create the ODD, etc
         setReach(reachable);
@@ -202,8 +283,9 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
 
         // work out number of transitions
         numTransitions = JDD.GetNumMinterms(trans01, getNumDDVarsInTrans());
-
     }
+
+    // todo: implemennt skip reachability
 
     @Override
     public void findDeadlocks(boolean fix)
