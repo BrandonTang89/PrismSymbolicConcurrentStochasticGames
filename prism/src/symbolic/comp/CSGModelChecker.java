@@ -76,10 +76,6 @@ public class CSGModelChecker extends NonProbModelChecker
         }
         this.model = (CSGModel) m;
         maxIters = prism.getMaxIters();
-        // Dynamic variable reordering is now enabled in Modules2MTBDD after
-        // CSG action variables are allocated. In regret mode, reordering is
-        // unconstrained; in HybridVal mode, a two-level group tree keeps
-        // action vars below state vars.
     }
 
     // Model Checking Functions

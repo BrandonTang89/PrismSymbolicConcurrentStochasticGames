@@ -790,6 +790,8 @@ To construct the ADDs, we need to declare the following groups of ADD variables.
       columns: (auto, auto, auto),
       align: left + top,
 
+
+
       table.header([*Group*], [*Symbol*], [*Number of Variables*]),
       [Current state variables],
       [$S$],
@@ -804,9 +806,14 @@ To construct the ADDs, we need to declare the following groups of ADD variables.
     )]
 ]
 
-Variable ordering is important for ADDs to be efficient. The variable ordering for current and next state variables is well studied and implemented for symbolic model checking of MDPs and TSGs in PRISM @DaveThesis and we will continue using the existing variable ordering heuristics for these variables.
+Variable ordering is important for ADDs to be compact and efficient. The variable ordering for current and next state variables is well studied and implemented for symbolic model checking of MDPs and TSGs in PRISM @DaveThesis and we will continue using the existing variable ordering heuristics for these variables.
 
 For action variables, we can decide whether to order them before, interleaved with, or after the state variables. However, to make the hybrid solver in @hybridVal work, we will need to order all action variables after all state variables.
+
+=== Dynamic Variable Reordering
+To further improve the variable ordering, we can optionally allow for dynamic heuristic-based reordering. When triggered, CUDD will attempt to reorder the existing variables to minimise the total number of nodes across all ADDs. This can be set to trigger automatically by CUDD depending on the total number of nodes.
+
+For model construction, we choose to enable automatic variable reordering with the quick but weak window permutation approach with window size 2 from @windowVariableReordering and @Ishiura1991MinimizationOB. However, as implementations of various functions in PRISM-games assume no reordering occurs, we enforce that at the end of model construction, we return the variables to the original order. This also nicely groups the action variables back together below the state variables for using the hybrid solver.
 
 == Construction of Transition Relation
 To construct the transition ADD, $T$, we translate each command in each module separately, compose them together to form ADDs for each module, then finally compose the module ADDs together to form $T$.
@@ -1467,9 +1474,9 @@ However, this method does not correctly handle total or empty coalitions. Fortun
 
 This is implemented in @valTrivialAlgorithm where we use $plus.minus infinity$ to avoid impacting the min/max abstract. We zero out these $plus.minus infinity$ values to ensure they do not propagate into the result via the multiplication by `relevantStates`.
 
-// == Strategy Synthesis
-// In addition to getting the value of the game, we may also want to get the strategy for each player. Since this has already been calculated during the algorithm, we can just return the final strategies $x_A^((T))$ and $x_B^((T))$.
-// This strategy should also be the strategies of the players in the relevant property that is being checked
+== Dynamic Variable Reordering
+A benefit of this fully symbolic implementation is that it is independent of variable reorderings. Thus we can safely enable automatic variable reordering throughout the checking of each Path/Reward formula. From adhoc-testing, we determine that enabling group sifting @groupSifting worked well as a balance between speed and accuracy as a reordering heuristic for this.  
+
 
 = Hybrid Minimax via Linear Programming <hybridVal>
 
@@ -1620,6 +1627,11 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 )<hybridAlgorithm>
 
 We will see in @profiling that the translation between symbolic and explicit representations is usually not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
+
+== Dynamic Variable Reordering
+With this approach, we cannot arbitarily reorder the ADD variables. However, we can still form two groups: $S union S'$ and $union.big_p Act_p$, then permit reordering amongst the variables within each groups, keeping the first group above the second group. 
+
+The implementation of hybrid `Val` requires that the ordering of variables doesn't change while it is running, thus we choose to trigger dynamic reordering just once per Path/Reward Formula checked. Like before, we choose to use group sifting @groupSifting.
 
 = Experimental Results and Analysis <evaluationChapter>
 We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardised real-world case studies from the #link("https://www.prismmodelchecker.org/games/casestudies.php")[PRISM-games repository], described in @caseStudiesTable.
