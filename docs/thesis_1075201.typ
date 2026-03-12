@@ -225,15 +225,15 @@ We implement these techniques efficiently in PRISM-games and evaluate them on se
 
 // Start of Report
 = Introduction
-Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @shapelyCSGs @MarkovGamesForMARL (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
+Probabilistic model checking @MultiAgentVerificationAndControlWithPMC is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @shapelyCSGs @MarkovGamesForMARL (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously, and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
 
-Verification of CSGs enables one to rigorously establish that a system satisfies quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with probability at least 0.99, regardless of the actions of other processes. Probabilistic model checkers can both verify such properties and synthesize strategies that guarantee them.
+Verification of CSGs enables us to rigorously establish that a system satisfies specific quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with a probability of at least 0.99, regardless of the actions taken by other processes. Probabilistic model checkers can both verify such properties and synthesize the strategies required to guarantee them.
 
 Substantial theoretical work has been carried out on probabilistic model checking for CSGs, including both zero-sum @strategyImprovementForCSGs @quantitativeSolutionOmegaRegularGames and general-sum properties @equilibriaBasedPMCForCSGs @correlatedEquilibriaAndFairnessInCSGs. Tool support has also been available for several years through PRISM-games @prismGames. However, scalability remains a major challenge. Existing implementations rely primarily on explicit-state techniques, representing sets of states using bitmaps and matrices and vectors as arrays, which limits the size of systems that can be analysed.
 
-Symbolic model checking has achieved considerable success for non-probabilistic systems @originalSymbolicModelChecking and for simpler probabilistic models such as MDPs @DaveThesis and turn-based stochastic games (TSGs) @symbolicTSGs, using decision-diagram representations can compactly encode state sets and transition relations. However, existing symbolic techniques do not directly extend to CSGs because model checking requires solving a matrix game at each state, which is difficult to implement efficiently using decision-diagram operations.
+Symbolic model checking has achieved considerable success for non-probabilistic systems @originalSymbolicModelChecking and for simpler probabilistic models such as MDPs @DaveThesis and turn-based stochastic games (TSGs) @symbolicTSGs. In these contexts, decision-diagram representations are used to compactly encode state sets and transition relations. However, existing symbolic techniques do not directly extend to CSGs because model checking requires solving a matrix game at each state, a process that is difficult to implement efficiently using standard decision-diagram operations.
 
-In this paper, we bring symbolic model checking to CSGs, developing what is to the best of our knowledge, the first symbolic model checking algorithm for CSGs.
+In this thesis, we bring symbolic model checking to CSGs, developing what is to the best of our knowledge, the first symbolic model checking algorithm for CSGs.
 
 == Challenges
 The problem can be decomposed into two largely independent components: the symbolic construction of CSGs and the symbolic model checking of CSG properties.
@@ -249,13 +249,13 @@ In @symbolicModelCheckingCSGs, we develop symbolic algorithms for model checking
 
 These symbolic algorithms require, as a subroutine, the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present two alternative implementations in @symbolicRegretMatching and @hybridVal. @symbolicRegretMatching showcases a novel, fully symbolic formulation of discounted regret matching for computing minimax values of multiple two-player zero-sum normal-form games concurrently. This approach avoids explicit linear programming and is independent of ADD variable ordering. On the other hand, @hybridVal presents a hybrid algorithm that combines symbolic model construction with explicit linear programming for minimax computation, offering a practical alternative that provides better performance in most cases.
 
-We develop an optimised implementation of the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage across the board compared to existing explicit-state approaches, and highly competitive verification times, beating explicit-state approaches for checking probability-based properties.
+We develop an optimised implementation of the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage across the board compared to existing explicit-state approaches, alongside highly competitive verification times that outperform explicit-state methods for checking probability-based properties.
 
 == Outline
-@relatedWorkChapter positions this work relative to explicit-state CSG model checking and existing symbolic verification techniques. @prelimsChapter introduces the formal preliminaries used throughout, including CSGs, the rPATL fragment considered, and the baseline explicit algorithms. @symbolicConstructionCSGs presents our symbolic ADD-based representation and construction procedure for PRISM-games CSG models, including reachability filtering and reward encoding. @symbolicModelCheckingCSGs adapts the verification algorithms to operate symbolically and isolates minimax computation into a single operator `Val`. @symbolicRegretMatching and @hybridVal provide two alternative implementations of Val: a fully symbolic approach via discounted regret matching and an efficient hybrid approach via linear programming. @evaluationChapter evaluates these techniques experimentally and analyses bottlenecks via profiling.
+@relatedWorkChapter positions this work relative to explicit-state CSG model checking and existing symbolic verification techniques. @prelimsChapter introduces the formal preliminaries used throughout, including CSGs, the rPATL fragment considered, and the baseline explicit algorithms. @symbolicConstructionCSGs presents our symbolic ADD-based representation and construction procedure for PRISM-games CSG models, including reachability filtering and reward encoding. @symbolicModelCheckingCSGs adapts the verification algorithms to operate symbolically and isolates the minimax computation into a single operator, Val. @symbolicRegretMatching and @hybridVal provide two alternative implementations of Val: a fully symbolic approach via discounted regret matching and an efficient hybrid approach via linear programming. Finally, @evaluationChapter evaluates these techniques experimentally and analyses bottlenecks via profiling.
 
 = Related Work <relatedWorkChapter>
-This chapter positions our work around existing work on (i) explicit-state model checking for concurrent stochastic games (CSGs) and (ii) symbolic probabilistic verification for other stochastic models. 
+This chapter positions our work around existing work on (i) explicit-state model checking for concurrent stochastic games (CSGs) and (ii) symbolic probabilistic verification for other stochastic models.
 
 == Explicit Model Checking for CSGs
 Probabilistic model checking has been extensively studied for Markov decision processes and stochastic games, with a mature body of algorithms for reachability and reward objectives @PMCSurveyMDPs. For multi-agent systems, tool support has historically focused on TSGs due to their relatively simpler optimisation structure @prismGamesOne, but CSGs have become increasingly important as a modelling framework for systems with simultaneous decisions @prismGames.
@@ -411,7 +411,7 @@ These algorithms typically rely on the process of solving matrix games (see @mat
 
 As is typical in formal methods, we check properties recursively over the structure of the property's formula. The base cases $tru, a$ are straightforward, and the propositional logic operators $not, and$ are handled in the usual way.
 
-Deriving and proving these algorithms is beyond the scope of this paper; instead, we focus on their execution details. More information about the theory behind these algorithms can be found in @GabrielPhD.
+Deriving and proving these algorithms is beyond the scope of this thesis; instead, we focus on their execution details. More information about the theory behind these algorithms can be found in @GabrielPhD.
 
 We consider the model checking of probabilistic properties, followed by reward properties.
 
@@ -540,7 +540,7 @@ $MVMult(T, B, overline(x)) equiv Abstract(+, T times B, overline(x))$.
 Here, $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with elements in $cal(D)$, $B: overline(x) -> cal(D)$ represents a vector with elements in $cal(D)$. $MVMult(T, B): overline(y) -> cal(D)$ represents the result of multiplying matrix $T$ with vector $B$. This is implemented via the matrix-matrix multiplication algorithm in @Clarke1993.
 
 == PRISM-Games
-PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this paper, with our implementations extending it with symbolic CSG verification.
+PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We will use it as the modelling language for CSGs in this thesis, with our implementations extending it with symbolic CSG verification.
 
 It currently implements an explicit CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking. As we realise that there can be some savings from caching previously solved matrix games, we will also implement a version of the explicit model checker that uses caching to provide a more competitive point of comparison for benchmarking in @evaluationChapter.
 
@@ -1886,9 +1886,10 @@ We first consider the linear programming variants.
     table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
     [250,250], [2.19], [*288.7*], [3.35], [332.9], [*1.60*], [330.4],
     [500,500], [8.32], [*288.0*], [12.41], [346.0], [*5.22*], [348.1],
-    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
+    table.cell(rowspan: 3)[IDS Pr 2 \ `Rmin=? [F..]`],
     [250,250], [*0.73*], [*203.3*], [3.07], [325.3], [1.00], [324.1],
     [500,500], [*2.56*], [*282.3*], [11.29], [331.2], [2.67], [335.6],
+    [750,750], [*5.66*], [*263.0*], [24.87], [350.8], [6.37], [341.2],
   )] <model_checking_total_time_and_memory>
 
 
@@ -2004,49 +2005,6 @@ These results indicate that the translation between the symbolic representation 
 
 To gain substantial performance improvements in these cases, we may need to address the issue of the expensive ADD operations, possibly by using a different variable ordering and coming up with a new method to do `Val` without relying on the action variables being at the bottom of the ADDs.
 
-// #figure(caption: "Flame Graph for Symbolic Model Checking of Jamming 6 Property 2")[
-//   #image("img/AnnotatedFlamegraphJamming6Prop2_MTBDD.png")
-// ] <flame_graph_symbolic_jamming6p2>
-
-// While not the main focus of the paper, we also profiled the explicit model checking algorithm on the same two properties.
-
-// #figure(caption: "Flame Graph for Explicit Model Checking of Jamming 6 Property 2")[
-//   #image("img/annotated_jamming6p2_exp.png")
-// ] <flame_graph_explicit_jamming6p2>
-
-// #figure(caption: "Flame Graph for Explicit Model Checking of Aloha Backoff 3 Property 1")[
-//   #image("img/annotated_alohabackoff3p1_exp.png")
-// ] <flame_graph_explicit_aloha3p1>
-
-// We can divide these flame graphs into 6 different sections.
-
-// #figure(caption: "Sections of the Flame Graph for Explicit Model Checking Executions")[
-//   #set table(
-//     stroke: (x, y) => {
-//       if y == 0 { (bottom: 0.7pt + black) }
-//       if x == 0 { (right: 0.7pt + black) }
-//     },
-//   )
-
-//   #table(
-//     columns: (20%, auto),
-//     inset: 10pt,
-//     align: (center, left),
-//     // per-column alignment: col1 center, col2 left
-
-//     table.header([*Section*], table.cell(align: center)[*Description*]),
-//     [A], [Time spent not in the main thread, particularly time spent for JIT compilation and garbage collection],
-//     [B], [Time spent doing qualitative pre-computation],
-//     [C], [Time spent constructing each matrix game in value iteration],
-//     [D], [Time spent constructing and solving linear programs],
-//     [E], [Time spent in model construction (including reachability)],
-//     [F], [The rest of the time],
-//   )
-// ]
-// Comparing the two graphs, building matrix games takes proportionally more time for Aloha Backoff 3 than for Jamming 6. However, this difference is less pronounced than in the symbolic version, which explains the explicit approach's superior performance on the Aloha Backoff 3 property.
-
-// Compared to the symbolic version, much more time is spent on non-main-thread activities such as just-in-time (JIT) compilation and garbage collection. This is expected, since most hotspots in the explicit version are in Java, whereas the symbolic version's hotspots are in native CUDD code (which lacks JIT compilation and incurs less garbage-collection overhead). This suggests that the explicit version could benefit more from a native rewrite, whereas the symbolic version is likely to remain bottlenecked by ADD operations because its hotspots are already in native code.
-
 = Conclusion
 In this project, we have developed both the theory and an implementation of a symbolic model construction and hybrid property checking approach for concurrent stochastic games. To the best of our knowledge, this represents the first symbolic model checking framework for CSGs.
 
@@ -2088,32 +2046,33 @@ Finally, symbolic model checking could be extended to richer variants of CSGs, s
     ),
 
     table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.06*], [0.45], [0.54], [0.43], [0.49],
-    [23], [*0.02*], [*0.35*], [1.30], [4.43], [1.38], [4.16],
+    [10], [*0.01*], [*0.05*], [0.46], [0.47], [0.48], [0.53],
+    [23], [*0.02*], [*0.32*], [1.34], [4.35], [1.72], [3.95],
     table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.06*], [1.90], [1.44], [1.84], [1.37],
-    [23], [*0.02*], [*0.42*], [8.79], [18.36], [8.98], [17.44],
+    [10], [*0.02*], [*0.07*], [1.91], [1.45], [1.90], [1.35],
+    [23], [*0.02*], [*0.42*], [9.45], [19.24], [9.89], [18.88],
     table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.01*], [*0.26*], [1.90], [2.08], [1.89], [1.77],
-    [23], [*0.02*], [*2.96*], [8.78], [16.17], [8.82], [11.86],
+    [10], [*0.02*], [*0.30*], [1.96], [2.10], [1.95], [1.68],
+    [23], [*0.02*], [*3.25*], [8.85], [16.17], [8.86], [11.78],
     table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.11*], [*0.17*], [1.46], [3.21], [1.46], [3.22],
-    [5,4,0.8], [*0.12*], [*0.32*], [1.98], [5.32], [2.03], [5.21],
+    [4,4,0.8], [*0.12*], [*0.51*], [1.50], [3.25], [1.51], [3.20],
+    [5,4,0.8], [*0.13*], [*0.69*], [2.11], [5.65], [2.02], [5.28],
     table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [*0.06*], [1.22], [0.15], [0.71], [0.15], [*0.70*],
-    [2,3,0.8], [*0.07*], [6.81], [0.36], [*2.00*], [0.35], [3.16],
+    [2,2,0.8], [*0.07*], [1.33], [0.17], [*0.81*], [0.20], [1.13],
+    [3,3,0.8], [*0.10*], [10.87], [0.45], [*2.71*], [0.50], [7.32],
     table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*0.01*], [*1.69*], [0.51], [4.45], [0.51], [4.46],
-    [13,0.1], [*0.01*], [*8.48*], [1.23], [21.86], [1.22], [20.53],
+    [10,0.1], [*0.02*], [*2.13*], [0.54], [4.46], [0.52], [4.44],
+    [13,0.1], [*0.02*], [*8.62*], [1.23], [20.57], [1.21], [20.53],
     table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [*0.01*], [3.16], [0.30], [1.79], [0.29], [*1.73*],
-    [10,0.1], [*0.01*], [10.37], [0.52], [4.37], [0.53], [*4.01*],
+    [8,0.1], [*0.01*], [2.96], [0.28], [1.74], [0.29], [*1.69*],
+    [10,0.1], [*0.02*], [10.69], [0.52], [4.38], [0.56], [*4.01*],
     table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [*0.02*], [2.07], [0.05], [3.31], [0.06], [*1.52*],
-    [500,500], [*0.03*], [8.03], [0.07], [12.74], [0.08], [*5.27*],
-    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [*0.02*], [*0.67*], [0.05], [3.05], [0.06], [0.93],
-    [500,500], [*0.03*], [*2.41*], [0.08], [11.54], [0.07], [2.57],
+    [250,250], [*0.02*], [2.17], [0.06], [3.29], [0.07], [*1.53*],
+    [500,500], [*0.03*], [8.29], [0.08], [12.33], [0.08], [*5.14*],
+    table.cell(rowspan: 3)[IDS Pr 2 \ `Rmin=? [F..]`],
+    [250,250], [*0.02*], [*0.71*], [0.06], [3.01], [0.05], [0.95],
+    [500,500], [*0.03*], [*2.53*], [0.07], [11.21], [0.09], [2.58],
+    [750,750], [*0.04*], [*5.62*], [0.09], [24.78], [0.11], [6.26],
   )] <model_checking_constr_and_check>
 
 #figure(
@@ -2134,30 +2093,31 @@ Finally, symbolic model checking could be extended to richer variants of CSGs, s
     ),
 
     table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.05*], [0.39], [0.15], [0.39], [0.11],
-    [23], [*0.03*], [*0.31*], [3.40], [1.03], [3.49], [0.67],
+    [10], [*0.00*], [*0.04*], [0.34], [0.13], [0.43], [0.10],
+    [23], [*0.01*], [*0.31*], [3.36], [0.98], [3.31], [0.64],
     table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-    [10], [*0.01*], [*0.06*], [0.99], [0.45], [1.00], [0.37],
-    [23], [*0.03*], [*0.39*], [15.44], [2.92], [15.39], [2.04],
+    [10], [*0.00*], [*0.06*], [0.99], [0.46], [0.97], [0.38],
+    [23], [*0.01*], [*0.41*], [16.31], [2.93], [16.50], [2.38],
     table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-    [10], [*0.00*], [*0.26*], [0.47], [1.61], [0.48], [1.29],
-    [23], [*0.01*], [*2.96*], [3.61], [12.56], [3.68], [8.18],
+    [10], [*0.00*], [*0.30*], [0.46], [1.64], [0.44], [1.24],
+    [23], [*0.00*], [*3.25*], [3.62], [12.55], [3.59], [8.19],
     table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-    [4,4,0.8], [*0.08*], [*0.09*], [2.92], [0.29], [2.90], [0.31],
-    [5,4,0.8], [*0.10*], [*0.22*], [4.74], [0.58], [4.66], [0.56],
+    [4,4,0.8], [*0.04*], [0.47], [2.94], [0.30], [2.91], [*0.28*],
+    [5,4,0.8], [*0.06*], [0.64], [5.09], [0.56], [4.76], [*0.52*],
     table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-    [2,2,0.8], [*0.02*], [1.20], [0.13], [0.58], [0.14], [*0.56*],
-    [2,3,0.8], [*0.03*], [6.77], [0.45], [*1.56*], [0.44], [2.72],
+    [2,2,0.8], [*0.02*], [1.31], [0.14], [*0.67*], [0.15], [0.99],
+    [3,3,0.8], [*0.04*], [10.83], [0.55], [*2.16*], [0.59], [6.74],
     table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-    [10,0.1], [*0.15*], [1.54], [3.69], [0.75], [3.81], [*0.65*],
-    [13,0.1], [*0.40*], [8.09], [19.68], [2.17], [18.81], [*1.72*],
+    [10,0.1], [*0.19*], [1.94], [3.72], [0.74], [3.83], [*0.61*],
+    [13,0.1], [*0.40*], [8.22], [18.42], [2.15], [18.82], [*1.71*],
     table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-    [8,0.1], [*0.00*], [3.15], [0.26], [1.53], [0.25], [*1.48*],
-    [10,0.1], [*0.00*], [10.37], [0.56], [3.81], [0.53], [*3.48*],
+    [8,0.1], [*0.00*], [2.96], [0.25], [1.49], [0.24], [*1.46*],
+    [10,0.1], [*0.00*], [10.69], [0.53], [3.85], [0.52], [*3.49*],
     table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-    [250,250], [*0.01*], [2.06], [0.31], [3.00], [0.31], [*1.21*],
-    [500,500], [*0.01*], [8.02], [0.88], [11.86], [0.94], [*4.32*],
-    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-    [250,250], [*0.01*], [0.66], [0.31], [2.74], [0.31], [*0.62*],
-    [500,500], [*0.01*], [2.40], [1.02], [10.52], [0.89], [*1.68*],
+    [250,250], [*0.01*], [2.16], [0.33], [2.97], [0.32], [*1.21*],
+    [500,500], [*0.01*], [8.27], [0.93], [11.40], [0.89], [*4.26*],
+    table.cell(rowspan: 3)[IDS Pr 2 \ `Rmin=? [F..]`],
+    [250,250], [*0.01*], [0.70], [0.31], [2.70], [0.33], [*0.62*],
+    [500,500], [*0.01*], [2.51], [0.89], [10.32], [0.87], [*1.71*],
+    [750,750], [*0.02*], [5.60], [1.73], [23.05], [2.14], [*4.12*],
   )] <model_checking_qual_and_quant>

@@ -54,26 +54,25 @@ order_hybrid: list[Column] = [
     (Modes.ExplicitCache, ModeColumns.MEM),
 ]
 
+order_hybrid_const_check: list[Column] = [
+    CommonColumns.ARGS,
+    (Modes.Symbolic, ModeColumns.CONSTRUCTION_TIME),
+    (Modes.Symbolic, ModeColumns.CHECK_TIME),
+    (Modes.Explicit, ModeColumns.CONSTRUCTION_TIME),
+    (Modes.Explicit, ModeColumns.CHECK_TIME),
+    (Modes.ExplicitCache, ModeColumns.CONSTRUCTION_TIME),
+    (Modes.ExplicitCache, ModeColumns.CHECK_TIME),
+]
 
-# order_hybrid: list[Column] = [
-#     CommonColumns.ARGS,
-#     (Modes.Symbolic, ModeColumns.CONSTRUCTION_TIME),
-#     (Modes.Symbolic, ModeColumns.CHECK_TIME),
-#     (Modes.Explicit, ModeColumns.CONSTRUCTION_TIME),
-#     (Modes.Explicit, ModeColumns.CHECK_TIME),
-#     (Modes.ExplicitCache, ModeColumns.CONSTRUCTION_TIME),
-#     (Modes.ExplicitCache, ModeColumns.CHECK_TIME),
-# ]
-
-# order_hybrid: list[Column] = [
-#     CommonColumns.ARGS,
-#     (Modes.Symbolic, ModeColumns.QUAL_TIME),
-#     (Modes.Symbolic, ModeColumns.QUANT_TIME),
-#     (Modes.Explicit, ModeColumns.QUAL_TIME),
-#     (Modes.Explicit, ModeColumns.QUANT_TIME),
-#     (Modes.ExplicitCache, ModeColumns.QUAL_TIME),
-#     (Modes.ExplicitCache, ModeColumns.QUANT_TIME),
-# ]
+order_hybrid_qual_quant: list[Column] = [
+    CommonColumns.ARGS,
+    (Modes.Symbolic, ModeColumns.QUAL_TIME),
+    (Modes.Symbolic, ModeColumns.QUANT_TIME),
+    (Modes.Explicit, ModeColumns.QUAL_TIME),
+    (Modes.Explicit, ModeColumns.QUANT_TIME),
+    (Modes.ExplicitCache, ModeColumns.QUAL_TIME),
+    (Modes.ExplicitCache, ModeColumns.QUANT_TIME),
+]
 
 order_regret: list[Column] = [
     CommonColumns.ARGS,
@@ -426,6 +425,16 @@ def main():
         help="use regret benchmark CSV and ordering",
     )
     parser.add_argument(
+        "--construct-check",
+        action="store_true",
+        help="use construction and check time ordering (hybrid only)",
+    )
+    parser.add_argument(
+        "--qual-quant",
+        action="store_true",
+        help="use qualitative and quantitative time ordering (hybrid only)",
+    )
+    parser.add_argument(
         "--csv",
         type=str,
         default=None,
@@ -438,7 +447,14 @@ def main():
     if csv_path is None:
         csv_path = csv_file_regret if args.regret else csv_file_hybrid
 
-    chosen_order = order_regret if args.regret else order_hybrid
+    if args.regret:
+        chosen_order = order_regret
+    elif args.construct_check:
+        chosen_order = order_hybrid_const_check
+    elif args.qual_quant:
+        chosen_order = order_hybrid_qual_quant
+    else:
+        chosen_order = order_hybrid
 
     sets = parse_csv_to_testsets(csv_path)
     print(get_typst_rows(sets, chosen_order))
