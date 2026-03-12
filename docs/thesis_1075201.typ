@@ -153,7 +153,7 @@ Concurrent stochastic games (CSGs) are a formal model for multi-agent systems in
 
 Inspired by the success of symbolic verification for other probabilistic models such as Markov decision processes and turn-based stochastic games, we propose novel symbolic algorithms for constructing and verifying CSGs against a range of two-coalition zero-sum properties. A key challenge in this setting is the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present both a fully symbolic algorithm based on discounted regret matching and a hybrid approach using linear programming.
 
-We implement these techniques in PRISM-games and evaluate them on several case studies, including a profiling-based analysis of computational bottlenecks. Our results demonstrate significant improvements in memory usage over existing explicit-state approaches while retaining competitive verification times.
+We implement these techniques efficiently in PRISM-games and evaluate them on several case studies, including a profiling-based analysis of computational bottlenecks. Our results demonstrate significant improvements in memory usage over existing explicit-state approaches in almost all cases, along with better verification times in substantially many cases.
 
 #pagebreak()
 
@@ -231,7 +231,9 @@ Verification of CSGs enables one to rigorously establish that a system satisfies
 
 Substantial theoretical work has been carried out on probabilistic model checking for CSGs, including both zero-sum @strategyImprovementForCSGs @quantitativeSolutionOmegaRegularGames and general-sum properties @equilibriaBasedPMCForCSGs @correlatedEquilibriaAndFairnessInCSGs. Tool support has also been available for several years through PRISM-games @prismGames. However, scalability remains a major challenge. Existing implementations rely primarily on explicit-state techniques, representing sets of states using bitmaps and matrices and vectors as arrays, which limits the size of systems that can be analysed.
 
-Symbolic model checking has achieved considerable success for non-probabilistic systems @originalSymbolicModelChecking and for probabilistic models such as MDPs @DaveThesis and turn-based stochastic games (TSGs) @symbolicTSGs, where decision-diagram representations can compactly encode state sets and transition relations. However, existing symbolic techniques do not directly extend to CSGs because model checking requires solving a matrix game at each state, which is difficult to implement efficiently using decision-diagram operations.
+Symbolic model checking has achieved considerable success for non-probabilistic systems @originalSymbolicModelChecking and for simpler probabilistic models such as MDPs @DaveThesis and turn-based stochastic games (TSGs) @symbolicTSGs, using decision-diagram representations can compactly encode state sets and transition relations. However, existing symbolic techniques do not directly extend to CSGs because model checking requires solving a matrix game at each state, which is difficult to implement efficiently using decision-diagram operations.
+
+In this paper, we bring symbolic model checking to CSGs, developing what is to the best of our knowledge, the first symbolic model checking algorithm for CSGs.
 
 == Challenges
 The problem can be decomposed into two largely independent components: the symbolic construction of CSGs and the symbolic model checking of CSG properties.
@@ -247,13 +249,13 @@ In @symbolicModelCheckingCSGs, we develop symbolic algorithms for model checking
 
 These symbolic algorithms require, as a subroutine, the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present two alternative implementations in @symbolicRegretMatching and @hybridVal. @symbolicRegretMatching showcases a novel, fully symbolic formulation of discounted regret matching for computing minimax values of multiple two-player zero-sum normal-form games concurrently. This approach avoids explicit linear programming and is independent of ADD variable ordering. On the other hand, @hybridVal presents a hybrid algorithm that combines symbolic model construction with explicit linear programming for minimax computation, offering a practical alternative that provides better performance in most cases.
 
-We implement the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage compared to existing explicit-state approaches, and competitive verification times, particularly for checking probability-based properties.
+We develop an optimised implementation of the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage across the board compared to existing explicit-state approaches, and highly competitive verification times, beating explicit-state approaches for checking probability-based properties.
 
 == Outline
 @relatedWorkChapter positions this work relative to explicit-state CSG model checking and existing symbolic verification techniques. @prelimsChapter introduces the formal preliminaries used throughout, including CSGs, the rPATL fragment considered, and the baseline explicit algorithms. @symbolicConstructionCSGs presents our symbolic ADD-based representation and construction procedure for PRISM-games CSG models, including reachability filtering and reward encoding. @symbolicModelCheckingCSGs adapts the verification algorithms to operate symbolically and isolates minimax computation into a single operator `Val`. @symbolicRegretMatching and @hybridVal provide two alternative implementations of Val: a fully symbolic approach via discounted regret matching and an efficient hybrid approach via linear programming. @evaluationChapter evaluates these techniques experimentally and analyses bottlenecks via profiling.
 
 = Related Work <relatedWorkChapter>
-This chapter positions our work relative to (i) explicit-state model checking for concurrent stochastic games (CSGs) and (ii) symbolic probabilistic verification for other stochastic models. Formal definitions of CSGs, rPATL and the model checking algorithms are deferred to @prelimsChapter.
+This chapter positions our work around existing work on (i) explicit-state model checking for concurrent stochastic games (CSGs) and (ii) symbolic probabilistic verification for other stochastic models. 
 
 == Explicit Model Checking for CSGs
 Probabilistic model checking has been extensively studied for Markov decision processes and stochastic games, with a mature body of algorithms for reachability and reward objectives @PMCSurveyMDPs. For multi-agent systems, tool support has historically focused on TSGs due to their relatively simpler optimisation structure @prismGamesOne, but CSGs have become increasingly important as a modelling framework for systems with simultaneous decisions @prismGames.
@@ -789,8 +791,6 @@ To construct the ADDs, we need to declare the following groups of ADD variables.
     #table(
       columns: (auto, auto, auto),
       align: left + top,
-
-
 
       table.header([*Group*], [*Symbol*], [*Number of Variables*]),
       [Current state variables],
@@ -1475,7 +1475,7 @@ However, this method does not correctly handle total or empty coalitions. Fortun
 This is implemented in @valTrivialAlgorithm where we use $plus.minus infinity$ to avoid impacting the min/max abstract. We zero out these $plus.minus infinity$ values to ensure they do not propagate into the result via the multiplication by `relevantStates`.
 
 == Dynamic Variable Reordering
-A benefit of this fully symbolic implementation is that it is independent of variable reorderings. Thus we can safely enable automatic variable reordering throughout the checking of each Path/Reward formula. From adhoc-testing, we determine that enabling group sifting @groupSifting worked well as a balance between speed and accuracy as a reordering heuristic for this.  
+A benefit of this fully symbolic implementation is that it is independent of variable reorderings. Thus we can safely enable automatic variable reordering throughout the checking of each Path/Reward formula. From adhoc-testing, we determine that enabling group sifting @groupSifting worked well as a balance between speed and accuracy as a reordering heuristic for this.
 
 
 = Hybrid Minimax via Linear Programming <hybridVal>
@@ -1629,7 +1629,7 @@ All these steps are put together to do `Val` in  @hybridAlgorithm, taking into a
 We will see in @profiling that the translation between symbolic and explicit representations is usually not too costly relative to other hot spots of the code, making it our preferred method for implementing `Val`.
 
 == Dynamic Variable Reordering
-With this approach, we cannot arbitarily reorder the ADD variables. However, we can still form two groups: $S union S'$ and $union.big_p Act_p$, then permit reordering amongst the variables within each groups, keeping the first group above the second group. 
+With this approach, we cannot arbitrarily reorder the ADD variables. However, we can still form two groups: $S union S'$ and $union.big_p Act_p$, then permit reordering amongst the variables within each groups, keeping the first group above the second group.
 
 The implementation of hybrid `Val` requires that the ordering of variables doesn't change while it is running, thus we choose to trigger dynamic reordering just once per Path/Reward Formula checked. Like before, we choose to use group sifting @groupSifting.
 
@@ -1776,12 +1776,6 @@ For larger instances, either implementation may run out of memory (denoted as me
 
 The primary reason for the improved speed is that symbolic construction builds the transition system in a compositional manner using ADD operations, avoiding explicit enumeration of the state space. In addition, symbolic reachability extends the set of reachable states simultaneously across all states, whereas the explicit approach must iterate over states individually. The memory efficiency can be explained by the more compact representation of the transition system and sets used during reachability.
 
-As expected, variable ordering has a substantial impact on performance. In particular, ordering action variables before state variables can potentially result in substantially reduced memory usage compared, allowing some models to be constructed symbolically that otherwise fail due to memory constraints.
-
-For the User-Centric case study, further testing showed that an action-first variable ordering allowed construction with about 1.5Gb of total memory usage, whereas the state-first ordering takes about 23Gb of memory.
-
-That being said, we retain the state-first ordering to support the hybrid minimax algorithm described in @hybridVal.
-
 == Experimental Results for Model Checking
 We now compare the performance of different complete implementations of the model checking algorithms, listed in @model_checking_variants, presenting memory statistics and various time statistics (@model_checking_time_stats).
 
@@ -1868,33 +1862,33 @@ We first consider the linear programming variants.
       [*Total \ Time\ (s)*], [*Mem\ (MB)*],
     ),
 
-table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
-[10], [*0.06*], [*143.3*], [0.93], [342.5], [1.01], [339.4],
- [23], [*0.34*], [*185.1*], [5.69], [531.2], [5.67], [543.8],
- table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
-[10], [*0.08*], [*144.9*], [3.36], [566.3], [3.25], [549.8],
- [23], [*0.44*], [*205.8*], [28.69], [1263.4], [28.77], [1255.8],
- table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
-[10], [*0.32*], [*185.6*], [4.06], [546.0], [3.63], [538.8],
- [23], [*3.27*], [*372.0*], [25.03], [1246.7], [20.64], [1251.4],
- table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
-[4,4,0.8], [*0.63*], [*177.4*], [4.74], [684.6], [4.70], [653.0],
- [5,4,0.8], [*0.82*], [*201.3*], [7.75], [818.9], [7.30], [856.0],
- table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
-[2,2,0.8], [1.40], [*293.0*], [*0.98*], [343.2], [1.33], [350.7],
- [3,3,0.8], [10.97], [*342.0*], [*3.16*], [422.4], [7.82], [569.2],
- table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
-[10,0.1], [*2.15*], [*284.2*], [5.00], [518.6], [4.96], [523.0],
- [13,0.1], [*8.64*], [*478.6*], [21.80], [771.2], [21.74], [750.4],
- table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
-[8,0.1], [2.98], [*343.4*], [2.02], [379.0], [*1.99*], [365.5],
- [10,0.1], [10.70], [535.5], [4.90], [530.5], [*4.57*], [*525.9*],
- table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
-[250,250], [2.19], [*288.7*], [3.35], [332.9], [*1.60*], [330.4],
- [500,500], [8.32], [*288.0*], [12.41], [346.0], [*5.22*], [348.1],
- table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
-[250,250], [*0.73*], [*203.3*], [3.07], [325.3], [1.00], [324.1],
- [500,500], [*2.56*], [*282.3*], [11.29], [331.2], [2.67], [335.6],
+    table.cell(rowspan: 2)[Jam4 Pr 1 \ `Pmax=? [F..]`],
+    [10], [*0.06*], [*143.3*], [0.93], [342.5], [1.01], [339.4],
+    [23], [*0.34*], [*185.1*], [5.69], [531.2], [5.67], [543.8],
+    table.cell(rowspan: 2)[Jam6 Pr 1 \ `Pmax=? [F..]`],
+    [10], [*0.08*], [*144.9*], [3.36], [566.3], [3.25], [549.8],
+    [23], [*0.44*], [*205.8*], [28.69], [1263.4], [28.77], [1255.8],
+    table.cell(rowspan: 2)[Jam6 Pr 2 \ `Rmax=? [F..]`],
+    [10], [*0.32*], [*185.6*], [4.06], [546.0], [3.63], [538.8],
+    [23], [*3.27*], [*372.0*], [25.03], [1246.7], [20.64], [1251.4],
+    table.cell(rowspan: 2)[Aloha Pr 3 \ `Pmax=? [F..]`],
+    [4,4,0.8], [*0.63*], [*177.4*], [4.74], [684.6], [4.70], [653.0],
+    [5,4,0.8], [*0.82*], [*201.3*], [7.75], [818.9], [7.30], [856.0],
+    table.cell(rowspan: 2)[Aloha Pr 1 \ `Rmin=? [F..]`],
+    [2,2,0.8], [1.40], [*293.0*], [*0.98*], [343.2], [1.33], [350.7],
+    [3,3,0.8], [10.97], [*342.0*], [*3.16*], [422.4], [7.82], [569.2],
+    table.cell(rowspan: 2)[Robot Pr 1 \ `Pmax=? [..U..]`],
+    [10,0.1], [*2.15*], [*284.2*], [5.00], [518.6], [4.96], [523.0],
+    [13,0.1], [*8.64*], [*478.6*], [21.80], [771.2], [21.74], [750.4],
+    table.cell(rowspan: 2)[Robot Pr 3 \ `Rmin=? [F..]`],
+    [8,0.1], [2.98], [*343.4*], [2.02], [379.0], [*1.99*], [365.5],
+    [10,0.1], [10.70], [535.5], [4.90], [530.5], [*4.57*], [*525.9*],
+    table.cell(rowspan: 2)[IDS Pr 1 \ `Rmin=? [F..]`],
+    [250,250], [2.19], [*288.7*], [3.35], [332.9], [*1.60*], [330.4],
+    [500,500], [8.32], [*288.0*], [12.41], [346.0], [*5.22*], [348.1],
+    table.cell(rowspan: 2)[IDS Pr 2 \ `Rmin=? [F..]`],
+    [250,250], [*0.73*], [*203.3*], [3.07], [325.3], [1.00], [324.1],
+    [500,500], [*2.56*], [*282.3*], [11.29], [331.2], [2.67], [335.6],
   )] <model_checking_total_time_and_memory>
 
 
