@@ -790,7 +790,8 @@ public class Modules2MTBDD
 				}
 			}
 
-			JDD.AutodynEnable(JDD.REORDER_SYMM_SIFT);
+			// Enable dynamic variable reordering for CSG construction
+			JDD.AutodynEnable(JDD.REORDER_WINDOW2);
 		}
 
 		// print out all mtbdd variables allocated
@@ -987,8 +988,6 @@ public class Modules2MTBDD
 			modDDs.clear();
 		}
 
-		// JDDNode transitions = JDD.Constant(1);
-		// transitions = JDD.Times(transitions, modDDs.trans.copy());
 		trans = nonPlayerDDs; // consume non-player modules
 		for (int p = 0; p < numPlayers; p++) {
 			assert playerModuleDDs[p] != null : "Player " + p + " has no modules!";

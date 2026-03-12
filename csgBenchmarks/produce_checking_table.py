@@ -5,8 +5,8 @@ from collections import defaultdict
 from dataclasses import dataclass
 from enum import Enum
 
-csv_file = "csgBenchmarks/results/model_check_benchmarks.csv"
-# csv_file = "csgBenchmarks/results/model_check_benchmarks_regret.csv"
+csv_file_hybrid = "csgBenchmarks/results/model_check_benchmarks.csv"
+csv_file_regret = "csgBenchmarks/results/model_check_benchmarks_regret.csv"
 
 name_abbrev = {
     "Jamming 4": "Jam4",
@@ -44,7 +44,7 @@ class ModeColumns(Enum):
 
 Column = CommonColumns | tuple[Modes, ModeColumns]
 
-order: list[Column] = [
+order_hybrid: list[Column] = [
     CommonColumns.ARGS,
     (Modes.Symbolic, ModeColumns.TOTAL_TIME),
     (Modes.Symbolic, ModeColumns.MEM),
@@ -55,7 +55,7 @@ order: list[Column] = [
 ]
 
 
-# order: list[Column] = [
+# order_hybrid: list[Column] = [
 #     CommonColumns.ARGS,
 #     (Modes.Symbolic, ModeColumns.CONSTRUCTION_TIME),
 #     (Modes.Symbolic, ModeColumns.CHECK_TIME),
@@ -65,7 +65,7 @@ order: list[Column] = [
 #     (Modes.ExplicitCache, ModeColumns.CHECK_TIME),
 # ]
 
-# order: list[Column] = [
+# order_hybrid: list[Column] = [
 #     CommonColumns.ARGS,
 #     (Modes.Symbolic, ModeColumns.QUAL_TIME),
 #     (Modes.Symbolic, ModeColumns.QUANT_TIME),
@@ -75,17 +75,17 @@ order: list[Column] = [
 #     (Modes.ExplicitCache, ModeColumns.QUANT_TIME),
 # ]
 
-# order: list[Column] = [
-#     CommonColumns.ARGS,
-#     (Modes.SymbolicReg, ModeColumns.QUAL_TIME),
-#     (Modes.SymbolicReg, ModeColumns.QUANT_TIME),
-#     (Modes.SymbolicReg, ModeColumns.TOTAL_TIME),
-#     (Modes.SymbolicReg, ModeColumns.MEM),
-#     (Modes.ExplicitReg, ModeColumns.QUAL_TIME),
-#     (Modes.ExplicitReg, ModeColumns.QUANT_TIME),
-#     (Modes.ExplicitReg, ModeColumns.TOTAL_TIME),
-#     (Modes.ExplicitReg, ModeColumns.MEM),
-# ]
+order_regret: list[Column] = [
+    CommonColumns.ARGS,
+    (Modes.SymbolicReg, ModeColumns.QUAL_TIME),
+    (Modes.SymbolicReg, ModeColumns.QUANT_TIME),
+    (Modes.SymbolicReg, ModeColumns.TOTAL_TIME),
+    (Modes.SymbolicReg, ModeColumns.MEM),
+    (Modes.ExplicitReg, ModeColumns.QUAL_TIME),
+    (Modes.ExplicitReg, ModeColumns.QUANT_TIME),
+    (Modes.ExplicitReg, ModeColumns.TOTAL_TIME),
+    (Modes.ExplicitReg, ModeColumns.MEM),
+]
 
 
 class PropTypes(Enum):
@@ -296,13 +296,13 @@ def _fmt_mem(kb: int) -> str:
     return f"{kb / 1024:.1f}"
 
 
-def get_typst_rows(results: list[TestSet]) -> str:
+def get_typst_rows(results: list[TestSet], columns: list[Column]) -> str:
     """
     Generate Typst table rows for verification results.
     Rows grouped by case study + property.
     First column: case study name, property index, property type.
     Second column: arguments (sorted alphabetically, values only).
-    Remaining columns: mode statistics as specified in the order list.
+    Remaining columns: mode statistics as specified in the provided `columns` list.
     For each mode statistic type, bold the best value across all modes.
     """
     output = ""
@@ -355,7 +355,7 @@ def get_typst_rows(results: list[TestSet]) -> str:
             column_data[CommonColumns.ARGS] = f"[{','.join(run.param_values)}]"
 
             # Mode stat columns
-            for col in order:
+            for col in columns:
                 if col == CommonColumns.ARGS:
                     continue
 
@@ -408,12 +408,41 @@ def get_typst_rows(results: list[TestSet]) -> str:
                         column_data[col] = f"[{formatted}]"
 
             # Output row
-            row_cells = [column_data.get(col, "[N/A]") for col in order]
+            row_cells = [column_data.get(col, "[N/A]") for col in columns]
             output += f"{', '.join(row_cells)},\n "
 
     return output
 
 
+def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(
+        description="Produce Typst table from benchmark CSV."
+    )
+    parser.add_argument(
+        "--regret",
+        action="store_true",
+        help="use regret benchmark CSV and ordering",
+    )
+    parser.add_argument(
+        "--csv",
+        type=str,
+        default=None,
+        help="override CSV file path",
+    )
+
+    args = parser.parse_args()
+
+    csv_path = args.csv
+    if csv_path is None:
+        csv_path = csv_file_regret if args.regret else csv_file_hybrid
+
+    chosen_order = order_regret if args.regret else order_hybrid
+
+    sets = parse_csv_to_testsets(csv_path)
+    print(get_typst_rows(sets, chosen_order))
+
+
 if __name__ == "__main__":
-    sets = parse_csv_to_testsets(csv_file)
-    print(get_typst_rows(sets))
+    main()

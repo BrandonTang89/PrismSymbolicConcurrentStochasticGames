@@ -96,7 +96,7 @@ public class CSGModelChecker extends NonProbModelChecker
             // model.reduceHeap() calls JDD.ReduceHeap and then sorts allActDDVars by level,
             // which is required by traverseVectorSorted and the mask computation in valMinMaxHybrid.\
 
-            model.dynamicReorder(JDD.REORDER_SIFT, JDD.REORDER_SYMM_SIFT);
+            model.dynamicReorder(JDD.REORDER_GROUP_SIFT, JDD.REORDER_GROUP_SIFT);
             res = checkExpressionStrategy((ExpressionStrategy) expr, statesOfInterest);
             model.stopDynOrderingAndRevert();
         }

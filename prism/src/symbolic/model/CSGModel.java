@@ -99,9 +99,9 @@ public class CSGModel extends ModelSymbolic implements PlayerInfoOwner
      */
     public void stopDynOrderingAndRevert()
     {
+        JDD.AutodynDisable();
         JDD.ShuffleHeapToIdentityOrder();
         allActDDVars.sortByIndex();
-        JDD.AutodynDisable();
     }
 
     /**
