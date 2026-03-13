@@ -1277,8 +1277,8 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode avail_maxi = JDD.ThereExists(avail.copy(), miniVars);
         JDDNode avail_mini = JDD.ThereExists(avail.copy(), maxiVars);
 
-        JDDNode uniform_maxi = JDD.Apply(JDD.DIVIDE, avail_maxi.copy(), JDD.SumAbstract(avail_maxi.copy(), maxiVars));
-        JDDNode uniform_mini = JDD.Apply(JDD.DIVIDE, avail_mini.copy(), JDD.SumAbstract(avail_mini.copy(), miniVars));
+        JDDNode uniform_maxi = JDD.Times(avail_maxi.copy(), JDD.Apply(JDD.DIVIDE, avail_maxi.copy(), JDD.SumAbstract(avail_maxi.copy(), maxiVars)));
+        JDDNode uniform_mini = JDD.Times(avail_mini.copy(), JDD.Apply(JDD.DIVIDE, avail_mini.copy(), JDD.SumAbstract(avail_mini.copy(), miniVars)));
 
         JDDNode strategy_maxi = uniform_maxi.copy();
         JDDNode strategy_mini = uniform_mini.copy();
