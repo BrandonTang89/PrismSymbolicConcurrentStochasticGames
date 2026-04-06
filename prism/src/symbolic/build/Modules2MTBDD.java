@@ -950,7 +950,7 @@ public class Modules2MTBDD
 		assert modulesFile.getSystemDefn() == null : "CSG SystemDefn not supported";
 		varsUsed = new boolean[numVars]; // to satisfy non-null requirement
 
-		HashMap<Integer, JDDNode> available = new HashMap<>(); // hashMap[ActionIndex] = JDDNode of states where action is alreaavailable
+		HashMap<Integer, JDDNode> available = new HashMap<>(); // hashMap[ActionIndex] = JDDNode of states where action is available
 		JDDNode[] playerModuleDDs = new JDDNode[numPlayers];
 		JDDNode[] playerModuleIdentitiesDD = new JDDNode[numPlayers];
 		JDDNode nonPlayerDDs = JDD.Constant(1);
