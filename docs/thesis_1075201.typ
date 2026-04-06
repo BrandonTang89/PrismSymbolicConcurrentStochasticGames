@@ -114,7 +114,7 @@
 
   #box(height: 30%)
   #text(weight: 500, 1.1em, "A dissertation submitted for the degree of \n")
-  #text(weight: 500, 1.1em, style: "italic", "Computer Science (Part C)")
+  #text(weight: 500, 1.1em, style: "italic", "Master of Computer Science (MCompSci)")
 
   #v(1em, weak: true)
   #text(weight: 500, 1.1em, "Trinity 2026")
@@ -151,7 +151,7 @@
 = Abstract
 Concurrent stochastic games (CSGs) are a formal model for multi-agent systems in which agents make decisions simultaneously and outcomes depend probabilistically on their joint actions. Probabilistic model checking of CSGs enables the verification of safety, liveness, and performance properties of such systems. Despite substantial existing work, scalability remains a major challenge, with explicit-state techniques struggling to handle large state spaces.
 
-Inspired by the success of symbolic verification for other probabilistic models such as Markov decision processes and turn-based stochastic games, we develop novel symbolic algorithms for constructing and verifying CSGs against a range of two-coalition zero-sum properties. A key challenge in this setting is the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present both a fully symbolic algorithm based on discounted regret matching and a hybrid approach using linear programming.
+Inspired by the success of symbolic verification for other probabilistic models, such as Markov decision processes and turn-based stochastic games, we develop novel symbolic algorithms for constructing and verifying CSGs against a range of two-coalition zero-sum properties. A key challenge in this setting is the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present both a fully symbolic algorithm based on discounted regret matching and a hybrid approach using linear programming. This presents, to the best of our knowledge, the first symbolic model checking algorithm for CSGs.
 
 We implement these techniques efficiently in PRISM-games and evaluate them on several case studies, including a profiling-based analysis of computational bottlenecks. Our results show substantial memory savings over existing explicit-state approaches in almost all cases, together with faster verification in many cases.
 
@@ -167,12 +167,12 @@ We implement these techniques efficiently in PRISM-games and evaluate them on se
 
   *Plotting and formatting*: I used GitHub Copilot while writing Python scripts to format the results of my benchmarks into tables @evaluationChapter.
 
-  *Spelling and grammar*: I used ChatGPT to help address issues with grammar or clarity within parts of the thesis which felt verbose or awkward.
+  *Spelling and grammar*: I used ChatGPT to help address issues with grammar or clarity within parts of the thesis which seemed verbose or awkward.
 
   #linebreak()
 
   = Acknowledgements
-  I would like to express my sincere gratitude to my supervisor, Professor David Parker, for his guidance, insight, and continued support throughout this project. I am also grateful to my friends for their encouragement and support during my studies, which made this journey far more manageable and enjoyable.
+  I express my sincere gratitude to my supervisor, Professor David Parker, for his guidance, insight, and continued support throughout this project. I am also grateful to my friends for their encouragement and support during my studies, which made this journey far more manageable and enjoyable.
 ]
 #pagebreak()
 
@@ -233,21 +233,23 @@ Substantial theoretical work has been carried out on probabilistic model checkin
 
 Symbolic model checking has achieved considerable success for non-probabilistic systems @originalSymbolicModelChecking and for simpler probabilistic models such as MDPs @DaveThesis and turn-based stochastic games (TSGs) @symbolicTSGs. In these contexts, decision-diagram representations are used to compactly encode state sets and transition relations. However, existing symbolic techniques do not directly extend to CSGs because model checking requires solving a matrix game at each state, a process that is difficult to implement efficiently using standard decision-diagram operations.
 
-This thesis presents, to the best of our knowledge, the first symbolic model checking algorithm for CSGs.
+This thesis presents and experimentally evaluates, to the best of our knowledge, the first symbolic model checking algorithm for CSGs.
 
 == Challenges
 The problem can be decomposed into two largely independent components: the symbolic construction of CSGs and the symbolic model checking of CSG properties.
 
 While much of the existing theory and algorithms used in PRISM-games for other probabilistic models could, in principle, be reused, the modelling language for CSGs differs substantially from that of MDPs and TSGs. In particular, action labels define concurrent player actions rather than module synchronization, and transitions may reference primed variables to enable coordinated updates across modules. These features necessitate the development of new algorithms for symbolic construction.
 
-Standard CSG model checking algorithms rely on value iteration combined with the construction and solution of a matrix game at each state. In explicit implementations, these matrix games are typically solved using linear programming. However, classical linear programming methods such as the Simplex algorithm, along with subroutines such as LU decomposition and Gaussian elimination, are known not to work well with ADDs as they use operations that permute the structure of the matrices @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses. 
+Standard CSG model checking algorithms rely on value iteration combined with the construction and solution of a matrix game at each state. In explicit implementations, these matrix games are typically solved using linear programming. However, classical linear programming methods, such as the Simplex algorithm, along with subroutines, such as LU decomposition and Gaussian elimination, are known not to work well with ADDs as they use operations that permute the structure of the matrices @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses.
 
 This motivates the development of new symbolic minimax algorithms, or alternatively hybrid approaches that combine symbolic model construction with explicit linear programming.
 
 == Contributions
-In @symbolicConstructionCSGs, we present a systematic procedure for transforming CSGs defined in the PRISM-games @prismGames language into a fully symbolic representation based on Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams. This includes the symbolic encoding of transition relations, action availability, and reward structures, while supporting features specific to PRISM-games CSG models such as idle actions and primed variables.
+This thesis develops novel algorithms for the construction and verification of symbolic models of CSGs, implements these techniques within the PRISM-games model checker, and evaluates them experimentally on a range of case studies.
 
-In @symbolicModelCheckingCSGs, we develop symbolic algorithms for model checking a range of two-coalition zero-sum probabilistic and reward-based properties expressed in rPATL. These algorithms are based on existing explicit-state techniques described in @modelCheckingCSGs but are adapted to operate on symbolic representations, leveraging ADD operations for efficient computation.
+In @symbolicConstructionCSGs, we present a novel systematic procedure for transforming CSGs defined in the PRISM-games @prismGames language into a fully symbolic representation based on Algebraic Decision Diagrams (ADDs) @algebraicDecisionDiagrams. This includes the symbolic encoding of transition relations, action availability, and reward structures, while supporting features specific to PRISM-games CSG models such as idle actions and primed variables.
+
+In @symbolicModelCheckingCSGs, we develop new symbolic algorithms for model checking a range of two-coalition zero-sum probabilistic and reward-based properties expressed in rPATL. These algorithms are based on existing explicit-state techniques described in @modelCheckingCSGs but are adapted to operate on symbolic representations, leveraging ADD operations for efficient computation.
 
 These symbolic algorithms require, as a subroutine, the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present two alternative implementations in @symbolicRegretMatching and @hybridVal. @symbolicRegretMatching gives a novel, fully symbolic formulation of discounted regret matching for computing minimax values for many two-player zero-sum normal-form games concurrently. This approach avoids explicit linear programming and is independent of ADD variable ordering. @hybridVal instead presents a hybrid algorithm that combines symbolic model construction with explicit linear programming for minimax computation, providing a practical alternative that performs better in most cases.
 
@@ -469,8 +471,8 @@ For reward formulae $rho$, we consider each case separately.
 We use value iteration to recursively compute the values of $V(cl C cr mono(R)^(r)_(max=?) [I^(=n)])$ for $0 <= n <= k$
 
 $
-  &V(cl C cr R^(r)_(max=?)[I^(=n)])(s) = cases(r^r_state (s) & "if" n = 0, val(Z(s)^n) & "otherwise")\
-  Z(s)^n_(i,j) =& sum_(s' in S) delta^C (s, (a_i, b_j))(s') times V(cl C cr R^(r)_(max=?)[I^(=(n-1))])(s')
+                 & V(cl C cr R^(r)_(max=?)[I^(=n)])(s) = cases(r^r_state (s) & "if" n = 0, val(Z(s)^n) & "otherwise") \
+  Z(s)^n_(i,j) = & sum_(s' in S) delta^C (s, (a_i, b_j))(s') times V(cl C cr R^(r)_(max=?)[I^(=(n-1))])(s')
 $
 
 *Bounded Cumulative Rewards*
@@ -478,9 +480,9 @@ $
 We use value iteration to recursively compute the values of $V(cl C cr mono(R)^(r)_(max=?) [C^(<= n)])$ for $0 <= n <= k$
 
 $
-  &V(cl C cr R^(r)_(max=?)[C^(<= n)])(s) = cases(0 & "if" n = 0, val(Z(s)^n) & "otherwise") \
-  Z(s)^n_(i,j) = &r^r_trans (s, (a_i, b_j)) + r^r_state (s) +\
-             &sum_(s' in S) (delta^C (s, (a_i, b_j))(s') times V(cl C cr R^(r)_(max=?)[C^(<= (n-1))])(s'))
+                 & V(cl C cr R^(r)_(max=?)[C^(<= n)])(s) = cases(0 & "if" n = 0, val(Z(s)^n) & "otherwise") \
+  Z(s)^n_(i,j) = & r^r_trans (s, (a_i, b_j)) + r^r_state (s) + \
+                 & sum_(s' in S) (delta^C (s, (a_i, b_j))(s') times V(cl C cr R^(r)_(max=?)[C^(<= (n-1))])(s'))
 $
 
 *Expected Reachability*
@@ -631,7 +633,7 @@ For non-player controlled modules, each command's action list can contain multip
 
 Within a single command, the probabilities of all outcomes must sum to 1. This ensures that the probability distribution over next states is well-defined. The `boolean_expr` must only consist of non-primed variables and can be over any variables, including those from other modules. The `expr` can consist of both non-primed and primed variables and can be over variables from any modules. `update_element`s within an `update` must update different variables, are all primed, and belong to the module that the command is defined in.
 
-Allowing primed variables as part of the `expr` lets commands depend on the next state of other variables, which is useful for defining coordinated transitions. In the above example, it ensures both `p1` and `p2` can update their `s` variables consistently with whether `c` is updated to true or false in the `channel` module. This is a powerful feature unique to CSG models in PRISM-games, as related modelling languages such as the PRISM language for MDPs or TSGs do not allow primed variables in updates. Note that for the next state to be well defined, there must be no cyclic dependencies between primed variables across commands in different modules. 
+Allowing primed variables as part of the `expr` lets commands depend on the next state of other variables, which is useful for defining coordinated transitions. In the above example, it ensures both `p1` and `p2` can update their `s` variables consistently with whether `c` is updated to true or false in the `channel` module. This is a powerful feature unique to CSG models in PRISM-games, as related modelling languages such as the PRISM language for MDPs or TSGs do not allow primed variables in updates. Note that for the next state to be well defined, there must be no cyclic dependencies between primed variables across commands in different modules.
 
 These restrictions ensure that for every state and action tuple, at most one command per module is active and that the resulting probability distributions are well-defined.
 
@@ -838,7 +840,9 @@ Where $xi_(i, j, k) = (x_(i, j, k) = e_(i, j, k))$ corresponds to a single `upda
 
 To do so, we construct ADDs $L_(i, j, k): S times S' -> ZZ$ and $R_(i, j, k): S times S' -> ZZ$ that represent the left-hand side and right-hand side of each update element respectively. These are constructed recursively over their respective expressions, with the recursive cases being identical to those used in symbolic model checking of other models in PRISM @DaveThesis. The elegant trick permitting the use of primed variables in updates is allowing base cases where the variable is primed; we simply return a BDD $f$ where $f(s, s')$ represents the value of the primed variable in state $s'$. We can then set $Xi_(i,j, k) = Apply(=, L_(i, j, k), R_(i, j, k))$.
 
-#extra([From this, we can also see that it would be easy to further generalise the grammar of the CSG modelling language later on to allow for more complex expressions in the updates, such as $L < R$ where both $L$ and $R$ can range over both primed and non-primed variables.])
+#extra(
+  [From this, we can also see that it would be easy to further generalise the grammar of the CSG modelling language later on to allow for more complex expressions in the updates, such as $L < R$ where both $L$ and $R$ can range over both primed and non-primed variables.],
+)
 
 These are joined together to form an ADD representing the entire update.
 
@@ -1246,7 +1250,7 @@ $
           V_0 = & Constant(0) \
           V_n = & Val(Z_n, Avail, Act_C, Act_(N \\ C)) + R_state \
   "where" T_? = & Restrict(T, Avail) \
-          R_(trans?) = & Restrict(R_trans, Avail) \
+   R_(trans?) = & Restrict(R_trans, Avail) \
           Z_n = & R_(trans?) + MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S') \
 $
 
@@ -1312,7 +1316,7 @@ Our aim is then to find a state-indexed ADD of minimax values:  $Val(Z, Avail, A
 - $Val(Z, Avail, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$ for each relevant state $s$. A relevant state is one with at least 1 valid action tuple, i.e. there exists $a_A in Act_A$ and $a_B in Act_B$ such that $Avail(s, a_A, a_B) = 1$.
 - $Val(Z, Avail, Act_A, Act_B)(s) = 0$ for irrelevant states.
 
-We modify the above discounted regret matching algorithm from @regretMatchingPrelim to solve all games represented in $Z$ simultaneously using ADD operations. A crucial fact to handle carefully is that not all actions are available to all players at all states. 
+We modify the above discounted regret matching algorithm from @regretMatchingPrelim to solve all games represented in $Z$ simultaneously using ADD operations. A crucial fact to handle carefully is that not all actions are available to all players at all states.
 
 The goal is to generate (mixed) strategies for each player at each relevant state:
 $ X_A: Act_A -> S -> [0, 1]\ X_B: Act_B -> S -> [0, 1] $
