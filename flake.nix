@@ -33,7 +33,7 @@
     in {
       default = pkgs.mkShell {
         buildInputs = [
-          pkgs.jdk21
+          pkgs.jdk25
           pkgs.gradle
           pkgs.jdt-language-server
           pkgs.graphviz
