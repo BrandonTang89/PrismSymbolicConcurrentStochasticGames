@@ -255,18 +255,17 @@ These symbolic algorithms require, as a subroutine, the computation of minimax v
 
 We develop an efficient implementation of the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library, incorporating optimisations such as ADD restriction @ADDRestrictPaper and dynamic variable reordering.
 
-We perform a detailed experimental evaluation on a range of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage across the board compared to existing explicit-state approaches, alongside highly competitive verification times that outperform explicit-state methods for checking probability-based properties.
-
-== Outline
-@relatedWorkChapter positions this work relative to explicit-state CSG model checking and existing symbolic verification techniques. @prelimsChapter introduces the formal preliminaries used throughout the thesis. @symbolicConstructionCSGs presents our symbolic construction procedure for PRISM-games CSG models. @symbolicModelCheckingCSGs adapts the verification algorithms to operate symbolically and isolates the minimax computation into a single operator, Val. @symbolicRegretMatching and @hybridVal provide two alternative implementations of Val: a fully symbolic approach via discounted regret matching and an efficient hybrid approach via linear programming. Finally, @evaluationChapter evaluates these techniques experimentally and analyses bottlenecks via profiling.
+We perform a detailed experimental evaluation on a variety of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage across the board compared to existing explicit-state approaches, alongside highly competitive verification times that outperform explicit-state methods for checking probability-based properties.
 
 = Related Work <relatedWorkChapter>
-This chapter situates our work relative to (i) explicit-state model checking for CSGs and (ii) symbolic probabilistic verification for other stochastic models.
+This chapter situates our work relative to explicit-state model checking for CSGs and symbolic probabilistic verification for other stochastic models.
 
 == Explicit Model Checking for CSGs
-Probabilistic model checking has been extensively studied for Markov decision processes and stochastic games, with a mature body of algorithms for reachability and reward objectives @PMCSurveyMDPs. For multi-agent systems, tool support has historically focused on TSGs due to their simpler optimisation structure @prismGamesOne, but CSGs have become increasingly important for modelling systems with simultaneous decisions @prismGames.
+Probabilistic model checking has been extensively studied for MDPs and stochastic games, with a mature body of algorithms for reachability and reward objectives @PMCSurveyMDPs. For multi-agent systems, tool support has historically focused on TSGs due to their simpler optimisation structure @prismGamesOne, but CSGs have become increasingly important for modelling systems with simultaneous decisions @prismGames.
 
-For two-coalition zero-sum objectives (as used in this thesis), the standard approach is value iteration where each iteration requires computing the minimax value of a two-player normal-form game induced at each state @deAlfaro2007 @quantitativeSolutionOmegaRegularGames @KNPS18. In practice, explicit implementations typically solve these matrix games via linear programming @MultiAgentVerificationAndControlWithPMC. For infinite-horizon objectives, qualitative pre-computation based on (nested) fixed-point computations can accelerate convergence by identifying states with value 0 or 1 a priori @AlternatingTimeLogic @concurrentOmegaRegularGames.
+For two-coalition zero-sum objectives, the standard approach is value iteration where each iteration requires computing the minimax value of a two-player normal-form game induced at each state @deAlfaro2007 @quantitativeSolutionOmegaRegularGames @KNPS18. In practice, explicit implementations typically solve these matrix games via linear programming @MultiAgentVerificationAndControlWithPMC. For infinite-horizon objectives, qualitative pre-computation based on (nested) fixed-point computations can accelerate convergence by identifying states with value 0 or 1 a priori @AlternatingTimeLogic @concurrentOmegaRegularGames.
+
+An alternative approach to value iteration is policy-iteration (also known as strategy improvement). In this approach, one alternates between computing the values that result from a fixed strategy profile and improving the strategy profile based on the computed values @strategyImprovementForCSGs @winnicki2023PolicyIterationMarkovGames @Tripathi2011. However, this approach is less well-supported by existing tools and thus is not the focus of this thesis.
 
 PRISM-games provides a widely used implementation of these techniques, supporting CSG modelling and verification for both zero-sum and more general solution concepts @prismGames. Despite these advances, explicit-state representations (bitsets for state sets; arrays/matrices for vectors and transitions) remain a limiting factor for scalability on large models.
 
@@ -1089,7 +1088,7 @@ We describe in detail how to do the pre-computation algorithms from @concurrentO
 
 The set of states that have probability 1 of satisfying $phi_1 until() phi_2$, $v(cl C cr P_(max=1)(phi_1 until() phi_2)) subset.eq S$ can be found via an adaptation of the "almost-surely" reachable algorithm described in @concurrentOmegaRegularGames.
 
-$ v(cl C cr P_(max=1)(phi_1 until() phi_2)) = nu y . mu x . ((apre_C (y, x) and v(phi_1)) or v(phi_2)) $
+$ v(cl C cr P_(max=1)(phi_1 until() phi_2)) = nu y . mu x . ((apre_C (y, x) inter v(phi_1)) union v(phi_2)) $
 
 Where
 - $apre_C: 2^S times 2^S -> 2^S$ is the predecessor operator for computing almost surely reachability. $apre_C (y, x)$ represents the states where the players in coalition $C$ can ensure that the next state is in $y$ with probability 1, and also ensure that there is a non-zero probability of reaching a state in $x$.
@@ -2027,6 +2026,8 @@ Finally, through detailed profiling of our implementation, we have identified th
 
 == Further Work
 In this work, we have focused on a restricted subset of the full rPATL logic for CSGs. In particular, we have not considered properties involving more than two coalitions, general-sum objectives, multi-objective properties, or certain variants of reward properties such as $mono(F c)$. While existing explicit-state techniques for some of these extensions have been explored in the literature @correlatedEquilibriaAndFairnessInCSGs, it remains an open question how effectively they can be adapted to a symbolic setting.
+
+Secondly, our stopping criterion for value iteration uses a fixed threshold and provides no guarantees on computed error bounds. Future work could incorporate existing techniques @grobelna2025stoppingcriteriavalueiteration for determining more principled stopping criteria.
 
 Another important direction for future work is strategy synthesis. Although the symbolic representation developed in this project naturally supports the computation of optimal strategies, additional work is required to extract and present these strategies in a human-readable form suitable for practical use.
 

@@ -128,12 +128,20 @@
     author        = {Michael L. Littman},
     abstract      = {In the Markov decision process (MDP) formalization of reinforcement learning, a single adaptive agent interacts with an environment defined by a probabilistic transition function. In this solipsis-tic view, secondary agents can only be part of the environment and are therefore fixed in their behavior. The framework of Markov games allows us to widen this view to include multiple adaptive agents with interacting or competing goals. This paper considers a step in this direction in which exactly two agents with diametrically opposed goals share an environment. It describes a Q-learning-like algorithm for finding optimal policies and demonstrates its application to a simple two-player game in which the optimal policy is probabilistic.}
 }
-@inbook{Tripathi2010,
-    author        = {Rahul Tripathi and Elena Valkanova and V. S. Anil Kumar},
-    doi           = {10.1007/978-3-642-13073-1_22},
-    pages         = {240--251},
-    title         = {On Strategy Improvement Algorithms for Simple Stochastic Games},
-    year          = {2010}
+@article{Tripathi2011,
+    title         = {On strategy improvement algorithms for simple stochastic games},
+    journal       = {Journal of Discrete Algorithms},
+    volume        = {9},
+    number        = {3},
+    pages         = {263--278},
+    year          = {2011},
+    note          = {Selected papers from the 7th International Conference on Algorithms and Complexity (CIAC 2010)},
+    issn          = {1570-8667},
+    doi           = {https://doi.org/10.1016/j.jda.2011.03.007},
+    url           = {https://www.sciencedirect.com/science/article/pii/S1570866711000372},
+    author        = {Rahul Tripathi and Elena Valkanova and V.S. {Anil Kumar}},
+    keywords      = {Algorithms, Computational complexity, Stochastic games, Strategy improvement algorithms, Optimal strategies},
+    abstract      = {The study of simple stochastic games (SSGs) was initiated by Condon for analyzing the computational power of randomized space-bounded alternating Turing machines. The game is played by two players, MAX and MIN, on a directed multigraph, and when the play terminates at a sink vertex s, MAX wins from MIN a payoff p(s)\in{}[0,1]. Condon proved that the problem SSG-VALUE--given a SSG, determine whether the expected payoff won by MAX is greater than 1/2 when both players use their optimal strategies--is in NP\cap{}coNP. However, the exact complexity of this problem remains open, as it is not known whether the problem is in P or is hard for some natural complexity class. In this paper, we study the computational complexity of a strategy improvement algorithm by Hoffman and Karp for this problem. The Hoffman–Karp algorithm converges to optimal strategies of a given SSG, but no non-trivial bounds were previously known on its running time. We prove a bound of O(2n/n) on the convergence time of the Hoffman–Karp algorithm, and a bound of O(20.78n) on a randomized variant. These are the first non-trivial upper bounds on the convergence time of these strategy improvement algorithms.}
 }
 @article{K_et_nsk__2020,
     title         = {Comparison of Algorithms for Simple Stochastic Games},
@@ -338,6 +346,24 @@
     author        = {Krishnendu Chatterjee and Luca {de Alfaro} and Thomas A. Henzinger},
     keywords      = {Game theory, Stochastic games, Concurrent games, Reachability and safety objectives, Strategy-improvement algorithms},
     abstract      = {We consider concurrent games played on graphs. At every round of a game, each player simultaneously and independently selects a move; the moves jointly determine the transition to a successor state. Two basic objectives are the safety objective to stay forever in a given set of states, and its dual, the reachability objective to reach a given set of states. First, we present a simple proof of the fact that in concurrent reachability games, for all \ensuremath{\epsilon}>0, memoryless \ensuremath{\epsilon}-optimal strategies exist. A memoryless strategy is independent of the history of plays, and an \ensuremath{\epsilon}-optimal strategy achieves the objective with probability within \ensuremath{\epsilon} of the value of the game. In contrast to previous proofs of this fact, our proof is more elementary and more combinatorial. Second, we present a strategy-improvement (a.k.a. policy-iteration) algorithm for concurrent games with reachability objectives. Finally, we present a strategy-improvement algorithm for turn-based stochastic games (where each player selects moves in turns) with safety objectives. Our algorithms yield sequences of player-1 strategies which ensure probabilities of winning that converge monotonically (from below) to the value of the game.}
+}
+@misc{winnicki2023PolicyIterationMarkovGames,
+    title         = {A New Policy Iteration Algorithm For Reinforcement Learning in Zero-Sum Markov Games},
+    author        = {Anna Winnicki and R. Srikant},
+    year          = {2023},
+    eprint        = {2303.09716},
+    archiveprefix = {arXiv},
+    primaryclass  = {cs.LG},
+    url           = {https://arxiv.org/abs/2303.09716}
+}
+@misc{grobelna2025stoppingcriteriavalueiteration,
+    title         = {Stopping Criteria for Value Iteration on Concurrent Stochastic Reachability and Safety Games},
+    author        = {Marta Grobelna and Jan K\v{r}et\'{\i}nsk\'{y} and Maximilian Weininger},
+    year          = {2025},
+    eprint        = {2505.21087},
+    archiveprefix = {arXiv},
+    primaryclass  = {cs.LO},
+    url           = {https://arxiv.org/abs/2505.21087}
 }
 // Other Probabilistic Model Checking Work
 @inproceedings{MultiAgentVerificationAndControlWithPMC,
@@ -545,7 +571,7 @@
     address       = {USA},
     abstract      = {Dynamic reordering techniques have had considerable success in reducing the impact of the initial variable order on the size of decision diagrams. Sifting, in particular, has emerged as a very good compromise between low CPU time requirements and high quality of results. Sifting, however, has the absolute position of a variable as the primary objective, and only considers the relative positions of groups of variables indirectly. In this paper we propose an extension to sifting that may move groups of variables simultaneously to produce better results. Variables are aggregated by checking whether they have a strong affinity to their neighbors. (Hence the title.) Our experiments show an average improvement in size of 11\%. This improvement, coupled with the greater robustness of the algorithm, more than offsets the modest increase in CPU time that is sometimes incurred.},
     booktitle     = {Proceedings of the 1995 IEEE/ACM International Conference on Computer-Aided Design},
-    pages         = {74-77},
+    pages         = {74--77},
     numpages      = {4},
     location      = {San Jose, California, USA},
     series        = {ICCAD '95}
