@@ -272,6 +272,7 @@ public class CSGModelChecker extends NonProbModelChecker
         sol = JDD.PermuteVariables(strw.copy(), allDDRowVars, allDDColVars);
 
         JDDNode trans_maybe = JDD.Restrict(trans.copy(), model.getAvail().copy());
+        trans_maybe = JDD.Restrict(trans_maybe, JDD.PermuteVariables(reach.copy(), allDDRowVars, allDDColVars)); // attempt to minimise tr
         for (i = 0; i < k; i++) {
             // Matrix multiply: trans * target
             sol = JDD.MatrixMultiply(trans_maybe.copy(), sol, allDDColVars, JDD.CMU);
@@ -345,17 +346,12 @@ public class CSGModelChecker extends NonProbModelChecker
         // Would be good to add an allNonZero check at some point, as precomputation would not be required. //
         double epsilon = Math.min(minRewards, maxRewards * 0.01);
 
-        JDDNode sttRewardsMod = JDD.Equals(strw.copy(), 0.0);
-        JDDNode actRewardsMod = JDD.Equals(trrw.copy(), 0.0);
-
-        // original code added back dependence of S' for no reason
-        // actRewardsMod = JDD.And(actRewardsMod, trans01.copy());
-        actRewardsMod = JDD.Times(actRewardsMod, JDD.Constant(epsilon));
-        actRewardsMod = JDD.Plus(trrw.copy(), actRewardsMod);
-
-        sttRewardsMod = JDD.Times(sttRewardsMod, JDD.Constant(epsilon));
-        sttRewardsMod = JDD.Plus(sttRewardsMod, strw.copy());
-        sttRewardsMod = JDD.Times(sttRewardsMod, JDD.Not(target.copy()), JDD.Not(inf.copy()));
+        JDDNode sttRewardsMod = JDD.And(JDD.Equals(strw.copy(), 0.0), reach.copy());
+        sttRewardsMod = JDD.ITE(sttRewardsMod, JDD.Constant(epsilon), strw.copy());
+        
+        // this doesn't need to preserve zero-ness of invalid states since it will just be restricted later anyway
+        JDDNode actRewardsMod = JDD.Equals(trrw.copy(), 0.0); 
+        actRewardsMod = JDD.ITE(actRewardsMod, JDD.Constant(epsilon), trrw.copy());
 
         init = null;
         try {
@@ -441,6 +437,7 @@ public class CSGModelChecker extends NonProbModelChecker
         trr = JDD.Times(avail_tr.copy(), trrw.copy());
         trr = JDD.Restrict(trr, avail_tr.copy()); // attempt to minimise trr
         tr = JDD.Restrict(tr, avail_tr.copy()); // attempt to minimise tr
+        tr = JDD.Restrict(tr, JDD.PermuteVariables(reach.copy(), allDDRowVars, allDDColVars)); // attempt to minimise tr
 
         iters = 0;
 
@@ -460,6 +457,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
             // Max (P1) and min (P2)
             sol = val(sol, avail_tr, min1, min2);
+            
             // Add state rewards
             sol = JDD.Plus(sol, sr.copy());
 
@@ -1139,8 +1137,8 @@ public class CSGModelChecker extends NonProbModelChecker
 
         // Prepare DDs for transition function
         avail_tr = JDD.Times(model.getAvail().copy(), maybe.copy());
-        tr = JDD.Times(trans.copy(), maybe.copy());
-        tr = JDD.Restrict(tr, avail_tr.copy()); // minimise tr
+        tr = JDD.Restrict(trans.copy(), avail_tr.copy()); // minimise tr
+        tr = JDD.Restrict(tr, JDD.PermuteVariables(reach.copy(), allDDRowVars, allDDColVars));
 
         // Value iteration loop
         sol = yes.copy();
@@ -1150,9 +1148,8 @@ public class CSGModelChecker extends NonProbModelChecker
             // Matrix multiply: trans * target
 
             JDDNode target = JDD.PermuteVariables(sol, allDDRowVars, allDDColVars);
-
             JDDNode Z = JDD.MatrixMultiply(tr.copy(), target, allDDColVars, JDD.CMU);
-            Z = JDD.Times(Z, avail_tr.copy()); // fix up dummy paths
+            // Z = JDD.Times(Z, avail_tr.copy()); // fix up dummy paths
 
             // Max (P1) and min (P2)
             sol = val(Z, avail_tr, min1, min2);

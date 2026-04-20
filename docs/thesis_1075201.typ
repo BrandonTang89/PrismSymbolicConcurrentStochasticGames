@@ -485,6 +485,7 @@ $
 $
 
 *Expected Reachability*
+
 While we allow both positive and negative rewards, these need to meet standard conditions @automaticVerificationOfConcurrentStochasticSystems ensuring the convergence of the following value iteration algorithm for computing $V(cl C cr R^(r)_(max=?)[F phi])$.
 
 We need to use value iteration twice to compute $V(cl C cr R^(r)_(max=?)[F phi])$. We first start by finding the set of states for which the reward is infinite $S^rho_infinity$. This is exactly the set of states where $cl C cr P_(<1) [F phi]$ as at these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl N\\C cr P_(max=1) [F phi]$ which we can use the pre-computation algorithm for unbounded until in probabilistic properties to find.
@@ -1074,7 +1075,7 @@ $
       V_n = & IfThenElse(V(phi_2), Constant(1), Val(Z_n, Avail_?, Act_C, Act_(N \\ C))) \
   "where"
   Avail_? = & (V(phi_1) and not V(phi_2)) and Avail \
-      T_? = & Restrict(T, Avail_?) \
+      T_? = & Restrict(Restrict(T, Avail_?), ReplaceVars(S |-> S', V_U)) \
       Z_n = & MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S')
 $
 We make use of $Restrict$ to reduce the size of $T$ as much as possible while still preserving correctness on states that we care about.
@@ -1208,7 +1209,7 @@ $
               V_0 = & V_(max=1) \
               V_n = & IfThenElse(V_(max=1), Constant(1), Val(Z_n, Avail_?, Act_C, Act_(N \\ C))) \
   "where" Avail_? = & Avail and V_? \
-              T_? = & Restrict(T, Avail_?) \
+              T_? = & Restrict(Restrict(T, Avail_?), ReplaceVars(S |-> S', V_U)) \
               Z_n = & MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S')
 $
 
@@ -1228,7 +1229,7 @@ Similarly to above, we deal with reward-based properties by focusing on computin
 
 Since each of the reward-based operators are checked only with reference to a single reward structure, we drop the $r$ superscript for clarity.
 
-We again reuse the $Val$ operator from @symbolicMaximumProbabilisticReachability to solve the matrix games that arise.
+We reuse the $Val$ operator from @symbolicMaximumProbabilisticReachability to solve the matrix games that arise.
 
 === Instantaneous Reward
 To compute $V(cl C cr R_(max=?) [I^(=n)])$, we do
@@ -1236,7 +1237,7 @@ To compute $V(cl C cr R_(max=?) [I^(=n)])$, we do
 $
           V_0 = & R_state \
           V_n = & Val(Z_n, Avail, Act_C, Act_(N \\ C)) \
-  "where" T_? = & Restrict(T, Avail) \
+  "where" T_? = & Restrict(Restrict(T, Avail), ReplaceVars(S |-> S', V_U)) \
           Z_n = & MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S') \
 $
 
@@ -1249,7 +1250,7 @@ To compute $V(cl C cr R_(max=?) [C^(<=n)])$, we do:
 $
           V_0 = & Constant(0) \
           V_n = & Val(Z_n, Avail, Act_C, Act_(N \\ C)) + R_state \
-  "where" T_? = & Restrict(T, Avail) \
+  "where" T_? = & Restrict(Restrict(T, Avail), ReplaceVars(S |-> S', V_U)) \
    R_(trans?) = & Restrict(R_trans, Avail) \
           Z_n = & R_(trans?) + MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S') \
 $
@@ -1262,16 +1263,16 @@ To compute $V(cl C cr R_(max=?) [F phi])$, we first use $V_(max=infinity) = V_un
 We next construct $R_gamma = (R_state^gamma, R_trans^gamma)$ via
 
 $
-  R_state^gamma & = IfThenElse(R_state = 0, Constant(gamma), R_state) \
+  R_state^gamma & = IfThenElse((R_state = 0) and V_U, Constant(gamma), R_state) \
   R_trans^gamma & = IfThenElse(R_trans = 0, Constant(gamma), R_trans)
 $
 
-Similar to the case of maximum probabilistic reachability, we can restrict values to only states whose expected rewards are not known to be infinite or zero:
+Analogous to maximum probabilistic reachability, we focus on only states whose expected rewards are not known to be infinite or zero and use restrict to minimise the size of the ADDs.
 
 $
            Avail_? = & Avail times (not V_(max=infinity) and not V_(phi)) \
   R_(state?)^gamma = & R_state^gamma times (not V_(max=infinity) and not V_(phi)) \
-  R_(trans?)^gamma = & Restrict(R_trans^gamma, Avail_?) \
+  R_(trans?)^gamma = & Restrict(Restrict(R_trans^gamma, Avail_?), ReplaceVars(S |-> S', V_U)) \
                T_? = & Restrict(T, Avail_?) \
 $
 
@@ -1285,12 +1286,12 @@ $
 
 Since $Avail_?$ doesn't include the states in $V_phi$, $V_n^gamma$ is guaranteed to be 0 for states in $V_phi$ and thus we don't need to explicitly set it to 0.
 
-We again test for convergence via the `supnorm` operation as in @symbolicMaximumProbabilisticReachability.
+We repeat until convergence, tested via the `supnorm` operation as in @symbolicMaximumProbabilisticReachability.
 
 We do the second value iteration in a similar manner but with initial values determined by the final values from the previous value iteration, $V_N^gamma$.
 $
-   R_(state?) = & R_state times (not V_(max=infinity) and not V(phi)) \
-   R_(trans?) = & R_trans times (not V_(max=infinity) and not V(phi)) \
+   R_(state?) = & R_state times (not V_(max=infinity) and not V_(phi)) \
+   R_(trans?) = & Restrict(Restrict(R_trans, Avail_?), ReplaceVars(S |-> S', V_U)) \
           V_0 = & V_(max=infinity) times infinity + V^gamma_N \
           V_n = & IfThenElse(V_(max=infinity), infinity, R_(state?) + Val(Z_n, Avail_?, Act_C, Act_(N \\ C))) \
   "where" Z_n = & R_(trans?) + MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S') \
