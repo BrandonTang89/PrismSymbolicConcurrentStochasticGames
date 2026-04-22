@@ -253,7 +253,7 @@ In @symbolicModelCheckingCSGs, we develop new symbolic algorithms for model chec
 
 These symbolic algorithms require, as a subroutine, the computation of minimax values for collections of two-player zero-sum normal-form games. To address this, we present two alternative implementations in @symbolicRegretMatching and @hybridVal. @symbolicRegretMatching gives a novel, fully symbolic formulation of discounted regret matching for computing minimax values for many two-player zero-sum normal-form games concurrently. This approach avoids explicit linear programming and is independent of ADD variable ordering. @hybridVal instead presents a hybrid algorithm that combines symbolic model construction with explicit linear programming for minimax computation, providing a practical alternative that performs better in most cases.
 
-We develop an efficient implementation of the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library, incorporating optimisations such as ADD restriction @ADDRestrictPaper and dynamic variable reordering.
+We develop an efficient implementation of the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. This includes optimisations such as ADD minimization via restriction @ADDRestrictPaper and dynamic variable reordering that have not been previously considered in PRISM-games.
 
 We perform a detailed experimental evaluation on a variety of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage across the board compared to existing explicit-state approaches, alongside highly competitive verification times that outperform explicit-state methods for checking probability-based properties.
 
@@ -1317,7 +1317,7 @@ Our aim is then to find a state-indexed ADD of minimax values:  $Val(Z, Avail, A
 - $Val(Z, Avail, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$ for each relevant state $s$. A relevant state is one with at least 1 valid action tuple, i.e. there exists $a_A in Act_A$ and $a_B in Act_B$ such that $Avail(s, a_A, a_B) = 1$.
 - $Val(Z, Avail, Act_A, Act_B)(s) = 0$ for irrelevant states.
 
-We modify the above discounted regret matching algorithm from @regretMatchingPrelim to solve all games represented in $Z$ simultaneously using ADD operations. A crucial fact to handle carefully is that not all actions are available to all players at all states.
+We modify the above discounted regret matching algorithm from @regretMatchingPrelim to solve all games represented in $Z$ simultaneously using ADD operations. A crucial fact to handle is that not all actions are available to all players at all states.
 
 The goal is to generate (mixed) strategies for each player at each relevant state:
 $ X_A: Act_A -> S -> [0, 1]\ X_B: Act_B -> S -> [0, 1] $
@@ -1326,12 +1326,16 @@ $ X_A: Act_A -> S -> [0, 1]\ X_B: Act_B -> S -> [0, 1] $
 
 *Initialization*:
 
-We generate the BDD $Avail_p$ that indicates which actions are available to player $p$ at state $s$.
-$ Avail_p: S times Act_p -> {0, 1} = ThereExists(Avail, Act_(not p)) $
+We generate the BDD $Avail_p$ that indicates which actions are available to player $p$ at state $s$ and use it to minimise the size of $Z$ via restrict.
+$
+    Avail_p: S times Act_p -> {0, 1} = & ThereExists(Avail, Act_(not p)) \
+  Z_Avail: S -> Act_A -> Act_B -> RR = & Restrict(Z, Avail)
+$
+
 
 We do the uniform initialization of current and zero initialization of cumulative regrets and average strategies as follows:
 $
-  X_p^((0)): Act_p -> S -> [0, 1] = & Avail_p times (Avail_p div Abstract(+, Avail_p, Act_p)) \
+  X_p^((0)): Act_p -> S -> [0, 1] = & Avail_p div Abstract(+, Avail_p, Act_p) \
       R_p^((0)): Act_p -> S -> RR = & Constant(0) \
   sigma_p^((0)): Act_p -> S -> RR = & Constant(0) \
 $
@@ -1341,11 +1345,15 @@ $
 1. We compute the utility for each player.
 
 $
-  U^((t))_A: Act_A -> S -> RR = & MVMult(Z, X_B^((t-1)), Act_B) \
-  U^((t))_B: Act_B -> S -> RR = & - MVMult(Z, X_A^((t-1)), Act_A)
+  U^((t))_A: Act_A -> S -> RR = & MVMult(Z_Avail, X_B^((t-1)), Act_B) \
+  U^((t))_B: Act_B -> S -> RR = & - MVMult(Z_Avail, X_A^((t-1)), Act_A)
 $
 
-Where a player is not able to play an action, the utility for that action is 0.
+#extra([
+  At this stage $U_p^((t))$ is $0$ for all irrelevant states since in the $MVMult$, we multiply $Z_Avail$ with $X_(not p)^((t-1))$. $X_(not p)^((t-1))$ is zero for irrelevant states so the multiplication zeros out the irrelevant states in the result.
+
+  However, for relevant states $U_p^((t))(s, a)$ can be non-zero for unavailable $act_p$ in $s$.
+])
 
 2. We compute the payoff value for each player with the current strategies.
 
@@ -1353,12 +1361,15 @@ $
   C_p^((t)): S -> RR = & MVMult(X_p^((t-1)), U^((t))_p, Act_p)
 $
 
-3.
-We then compute the instantaneous regret, multiplying $C_p^((t))$ by $Avail_p$ to ensure the payoff values for actions that are not available is 0.
+#extra([
+  This is $0$ for irrelevant states, and correctly computed for relevant states.
+])
 
-$ I_p^((t)): Act_p -> S -> RR = U^((t))_p - (C_p^((t)) times Avail_p) $
+3. We then compute the instantaneous regret.
 
-Since the utility and masked payoff value are 0 for actions that are not available, the instantaneous regret is also 0, this is important to ensure that unavailable actions do not contribute to the cumulative regret and thus the strategy updates.
+$ I_p^((t)): Act_p -> S -> RR = (U^((t))_p - C_p^((t))) times Avail_p $
+
+We mask this instantaenous regret with $Avail_p$ to ensure that is $0$ for actions that are not available, including all actions in irrelevant states. This is important to ensure that unavailable actions do not contribute to the cumulative regret and thus the strategy updates.
 
 4. We discount and accumulate the regret for each action for each player.
 
@@ -1384,31 +1395,32 @@ $
 
 $ overline(X)_p^((t)): Act_p -> S -> [0, 1] = sigma_p^((t)) div Abstract(+, sigma_p^((t)), Act_p) $
 
-8. We can check for convergence via:
+8. We can check for convergence every $N = 1000$ iterations via:
 
 $
   "UpperBound"^((t)) & : S -> RR = \
-                     & Abstract(max, MVMult(Z, overline(X)_B^((t)), Act_B) - infinity times (1 - Avail_A), Act_A) \
+                     & Abstract(max, MVMult(Z_Avail, overline(X)_B^((t)), Act_B) - infinity times (1 - Avail_A), Act_A) \
   "LowerBound"^((t)) & : S -> RR = \
-                     & Abstract(min, MVMult(overline(X)_A^((t)), Z, Act_A) + infinity times (1 - Avail_B), Act_B)
+                     & Abstract(min, MVMult(overline(X)_A^((t)), Z_Avail, Act_A) + infinity times (1 - Avail_B), Act_B)
 $
 
 From here, we can compute the difference as $"UpperBound" - "LowerBound"$. We can then prune away states that have converged, which can be represented by the ADD $ "Finished"^((t)) : S
 -> {0, 1} = "UpperBound" - "LowerBound" < epsilon $
 
-We can then accumulate the finished results in an ADD $ "Result"^((t)) : S -> RR = & MVMult(overline(X)_A^((t)), MVMult(Z, overline(X)_B^((t)), Act_B), Act_A) \
+We can then accumulate the finished results in an ADD $ "Result"^((t)) : S -> RR = & MVMult(overline(X)_A^((t)), MVMult(Z_Avail, overline(X)_B^((t)), Act_B), Act_A) \
    Val(Z)^((0)): S -> RR = & Constant(0) \
    Val(Z)^((t)): S -> RR = & Val(Z)^((t-1)) + "Result"^((t)) times "Finished"^((t)) \ $
 
-A subtle point is that the computation of $"Result"^((t))$ zeros out the result for irrelevant states since $overline(X)_B^((T))(s, arrow(a)_B)$ is always 0 for irrelevant states $s$. Thus, even though `Finished` will contain irrelevant states, this does not affect $Val(Z)^((t))$.
+A subtle point is that the computation of $"Result"^((t))$ zeros out the result for irrelevant states since $Z_Avail$ is multiplied with $overline(X)_B^((t))$ within $MVMult(Z_Avail, overline(X)_B^((t)), Act_B)$ and $overline(X)_B^((t))(s, arrow(a)_B)$ is always 0 for irrelevant states $s$. Thus, even though `Finished` will contain irrelevant states, this does not affect $Val(Z)^((t))$.
 
 We need to also remove these states from all the various BDDs to ensure that we do not add them back in future iterations and to reduce the computational load for future iterations.
 $
       X_p^((0)) = & not "Finished"^((t)) times X_p^((0)) \
       X_p^((t)) = & not "Finished"^((t)) times X_p^((t)) \
       R_p^((t)) = & not "Finished"^((t)) times R_p^((t)) \
-        Avail_p = & not "Finished"^((t)) times Avail_p \
   sigma_p^((t)) = & not "Finished"^((t)) times sigma_p^((t)) \
+        Avail_p = & not "Finished"^((t)) times Avail_p \
+        Z_Avail = & Restrict(Restrict(Z_Avail, Avail_A), Avail_B) \
 $
 
 9. To return the final minimax values, we simply return $Val(Z)^((T))$ where $T$ is the final value of $t$.

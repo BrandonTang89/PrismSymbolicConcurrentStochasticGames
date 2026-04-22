@@ -348,9 +348,9 @@ public class CSGModelChecker extends NonProbModelChecker
 
         JDDNode sttRewardsMod = JDD.And(JDD.Equals(strw.copy(), 0.0), reach.copy());
         sttRewardsMod = JDD.ITE(sttRewardsMod, JDD.Constant(epsilon), strw.copy());
-        
+
         // this doesn't need to preserve zero-ness of invalid states since it will just be restricted later anyway
-        JDDNode actRewardsMod = JDD.Equals(trrw.copy(), 0.0); 
+        JDDNode actRewardsMod = JDD.Equals(trrw.copy(), 0.0);
         actRewardsMod = JDD.ITE(actRewardsMod, JDD.Constant(epsilon), trrw.copy());
 
         init = null;
@@ -457,7 +457,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
             // Max (P1) and min (P2)
             sol = val(sol, avail_tr, min1, min2);
-            
+
             // Add state rewards
             sol = JDD.Plus(sol, sr.copy());
 
@@ -1274,8 +1274,8 @@ public class CSGModelChecker extends NonProbModelChecker
         JDDNode avail_maxi = JDD.ThereExists(avail.copy(), miniVars);
         JDDNode avail_mini = JDD.ThereExists(avail.copy(), maxiVars);
 
-        JDDNode uniform_maxi = JDD.Times(avail_maxi.copy(), JDD.Apply(JDD.DIVIDE, avail_maxi.copy(), JDD.SumAbstract(avail_maxi.copy(), maxiVars)));
-        JDDNode uniform_mini = JDD.Times(avail_mini.copy(), JDD.Apply(JDD.DIVIDE, avail_mini.copy(), JDD.SumAbstract(avail_mini.copy(), miniVars)));
+        JDDNode uniform_maxi = JDD.Apply(JDD.DIVIDE, avail_maxi.copy(), JDD.SumAbstract(avail_maxi.copy(), maxiVars));
+        JDDNode uniform_mini = JDD.Apply(JDD.DIVIDE, avail_mini.copy(), JDD.SumAbstract(avail_mini.copy(), miniVars));
 
         JDDNode strategy_maxi = uniform_maxi.copy();
         JDDNode strategy_mini = uniform_mini.copy();
@@ -1304,11 +1304,11 @@ public class CSGModelChecker extends NonProbModelChecker
             JDDNode util_maxi = JDD.Times(JDD.MatrixMultiply(Z.copy(), strategy_mini.copy(), miniVars, JDD.CMU), avail_maxi.copy());
             JDDNode util_mini = JDD.Times(JDD.Constant(-1), JDD.MatrixMultiply(Z.copy(), strategy_maxi.copy(), maxiVars, JDD.CMU), avail_mini.copy());
 
-            JDDNode current_payoff_maxi = JDD.Times(JDD.MatrixMultiply(strategy_maxi.copy(), util_maxi.copy(), maxiVars, JDD.CMU), avail_maxi.copy());
-            JDDNode current_payoff_mini = JDD.Times(JDD.MatrixMultiply(strategy_mini.copy(), util_mini.copy(), miniVars, JDD.CMU), avail_mini.copy());
+            JDDNode current_payoff_maxi = JDD.MatrixMultiply(strategy_maxi.copy(), util_maxi.copy(), maxiVars, JDD.CMU);
+            JDDNode current_payoff_mini = JDD.MatrixMultiply(strategy_mini.copy(), util_mini.copy(), miniVars, JDD.CMU);
 
-            JDDNode instant_regret_maxi = JDD.Apply(JDD.MINUS, util_maxi, current_payoff_maxi);
-            JDDNode instant_regret_mini = JDD.Apply(JDD.MINUS, util_mini, current_payoff_mini);
+            JDDNode instant_regret_maxi = JDD.Times(avail_maxi.copy(), JDD.Apply(JDD.MINUS, util_maxi, current_payoff_maxi));
+            JDDNode instant_regret_mini = JDD.Times(avail_mini.copy(), JDD.Apply(JDD.MINUS, util_mini, current_payoff_mini));
 
             // Discount the previous cummulative regret
             double alpha_weight = Math.pow((double) iters, alpha);
@@ -1395,6 +1395,7 @@ public class CSGModelChecker extends NonProbModelChecker
                         strategy_mini = JDD.Times(strategy_mini, JDD.Not(finishedStates.copy()));
                         total_strategy_maxi = JDD.Times(total_strategy_maxi, JDD.Not(finishedStates.copy()));
                         total_strategy_mini = JDD.Times(total_strategy_mini, JDD.Not(finishedStates.copy()));
+                        Z = JDD.Restrict(JDD.Restrict(Z, avail_maxi.copy()), avail_mini.copy());
                     }
                     JDD.Deref(finishedStates);
                 }
