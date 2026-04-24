@@ -2222,7 +2222,7 @@ public class CSGModelChecker extends ProbModelChecker
 	 * @param min   Whether we're minimising
 	 * @return 64-bit hash code for this LP problem
 	 */
-	private long computeLPHash(ArrayList<ArrayList<Double>> mgame, boolean min)
+	private static long computeLPHash(ArrayList<ArrayList<Double>> mgame, boolean min)
 	{
 		long hash = 17L;
 		hash = 31L * hash + mgame.size(); // nrows
