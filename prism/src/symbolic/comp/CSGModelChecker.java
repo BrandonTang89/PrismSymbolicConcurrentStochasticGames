@@ -1518,10 +1518,10 @@ public class CSGModelChecker extends NonProbModelChecker
                 if (cause instanceof PrismException) {
                     throw (PrismException) cause;
                 }
-                throw new PrismException("Parallel matrix game solving failed: " + cause.getMessage());
+                throw new PrismException("Parallel matrix game solving failed: " + cause.getClass().getName() + ": " + cause.getMessage());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                throw new PrismException("Interrupted while solving matrix games");
+                throw new PrismException("Interrupted while solving matrix games: " + e.getMessage());
             }
         }
 
