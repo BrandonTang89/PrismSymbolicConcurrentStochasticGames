@@ -9,6 +9,10 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.Future;
+import java.util.stream.Collectors;
 import common.SafeCast;
 
 import explicit.MinMax;
@@ -63,9 +67,9 @@ public class CSGModelChecker extends NonProbModelChecker
     // Max iterations for value iterations
     protected int maxIters;
 
-    // Globally reused lp object (recreated only when game size excee ds current capacity)
-    protected LpSolve lp = null;
-    protected int lpCols = 0; // number of columns (variables) currently allocated in lp
+    // Globally reused lp object per thread (recreated only when game size exceeds current capacity)
+    private final ThreadLocal<LpSolve> tlLp = new ThreadLocal<>();
+    private final ThreadLocal<int[]> tlLpCols = ThreadLocal.withInitial(() -> new int[] { 0 });
 
     public CSGModelChecker(Prism prism, Model m, PropertiesFile pf) throws PrismException
     {
@@ -1466,7 +1470,7 @@ public class CSGModelChecker extends NonProbModelChecker
         Map<JDDNode, Double> vals = new HashMap<>(); // map from top of action subgraphs to computed values
         gatherNodesRec(Z, vals, visited, actVariableIndices);
 
-        // == For each action subgraph, build matrix game and solve it
+        // == For each action subgraph, build matrix game and solve it in parallel
         // Determine the actions for each player
         final long[] maxiMaskA = { 0 }; // which indices in actVars correspond to maxiVars
         final long[] miniMaskA = { 0 };
@@ -1497,13 +1501,29 @@ public class CSGModelChecker extends NonProbModelChecker
         // System.out.println("Maxi Mask: " + maxiMask[0]);
         // System.out.println("Mini Mask: " + miniMask[0]);
 
-        for (Map.Entry<JDDNode, Double> entry : vals.entrySet()) {
-            JDDNode actNode = entry.getKey();
+        try (ForkJoinPool lpSolverPool = new ForkJoinPool(4)) {
+            final long maxiMask = maxiMaskA[0];
+            final long miniMask = miniMaskA[0];
+            List<Map.Entry<JDDNode, Double>> entries = new ArrayList<>(vals.entrySet());
+            List<Future<Double>> futures = entries.stream().map(entry -> lpSolverPool.submit(() -> {
+                ArrayList<ArrayList<Double>> mgame = buildMatrixGame(entry.getKey(), maxiMask, miniMask);
+                return solveMatrixGame(mgame);
+            })).collect(Collectors.toList());
 
-            ArrayList<ArrayList<Double>> mgame = buildMatrixGame(actNode, maxiMaskA[0], miniMaskA[0]);
-            double val = solveMatrixGame(mgame);
-
-            entry.setValue(val);
+            for (int i = 0; i < entries.size(); i++) {
+                try {
+                    entries.get(i).setValue(futures.get(i).get());
+                } catch (ExecutionException e) {
+                    Throwable cause = e.getCause();
+                    if (cause instanceof PrismException) {
+                        throw (PrismException) cause;
+                    }
+                    throw new PrismException("Parallel matrix game solving failed: " + cause.getClass().getName() + ": " + cause.getMessage());
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new PrismException("Interrupted while solving matrix games: " + e.getMessage());
+                }
+            }
         }
 
         // == Build result MTBDD with memoization to avoid redundant computation
@@ -1733,7 +1753,9 @@ public class CSGModelChecker extends NonProbModelChecker
 
         try {
             int neededCols = nrows + 1;
-            if (lp == null || neededCols > lpCols) {
+            LpSolve lp = tlLp.get();
+            int[] lpColsHolder = tlLpCols.get();
+            if (lp == null || neededCols > lpColsHolder[0]) {
                 // Not enough columns allocated — recreate with the new size.
                 // makeLp is expensive so we only do this when the game is larger than
                 // anything seen so far.
@@ -1741,13 +1763,14 @@ public class CSGModelChecker extends NonProbModelChecker
                     lp.deleteLp();
                 lp = LpSolve.makeLp(0, neededCols);
                 lp.setVerbose(LpSolve.CRITICAL);
-                lpCols = neededCols;
+                tlLp.set(lp);
+                lpColsHolder[0] = neededCols;
             } else {
                 // Enough columns exist — just clear all rows (and trim excess columns).
                 // resizeLp removes rows/cols when new count < current, which is exactly
                 // what we need to reset between game solves.
                 lp.resizeLp(0, neededCols);
-                lpCols = neededCols;
+                lpColsHolder[0] = neededCols;
             }
 
             // Bounds
