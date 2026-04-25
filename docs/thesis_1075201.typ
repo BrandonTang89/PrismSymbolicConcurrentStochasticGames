@@ -684,7 +684,7 @@ $
 $
 
 3.
-We initialise a vector to keep track of the unnormalised average strategy for each player:
+We initialise a vector to keep track of the unnormalized average strategy for each player:
 $
   sigma^0_A in RR^n = bold(0) \
   sigma^0_B in RR^m = bold(0)
@@ -814,12 +814,14 @@ To construct the ADDs, we need to declare the following groups of ADD variables.
     )]
 ]
 
-Variable ordering is important for keeping ADDs compact and efficient. The ordering of current and next-state variables is already well studied and implemented in PRISM for symbolic model checking of MDPs and TSGs @DaveThesis, so we retain the existing heuristics for these variables.
+Variable ordering is important for keeping ADDs compact and efficient. 
 
-For action variables, we can decide whether to order them before, interleaved with, or after the state variables. However, to make the hybrid solver in @hybridVal work, we will need to order all action variables after all state variables.
+We use the typical interleaved ordering for current-states and next-state variables is used in PRISM-games for symbolic representation of MDPs and TSGs @DaveThesis.
+
+For action variables, we can decide to order them before, interleaved with, or after the state variables. However, to make the hybrid solver in @hybridVal work, we will need to order all action variables after all state variables.
 
 === Dynamic Variable Reordering
-To further improve the ordering, we optionally enable CUDD's automatic dynamic reordering. During model construction, we use the window-permutation method with window size 2 @windowVariableReordering @Ishiura1991MinimizationOB. Since parts of PRISM-games assume the original order is preserved, we restore that order at the end of model construction. This also places the action variables back below the state variables for the hybrid solver.
+To further improve the ordering, we enable CUDD's automatic dynamic reordering. During model construction, we use the window-permutation method with window size 2 @windowVariableReordering @Ishiura1991MinimizationOB. Since parts of PRISM-games assume the original order is preserved, we restore that order at the end of model construction. This also places the action variables back below the state variables for the hybrid solver.
 
 == Construction of Transition Relation
 To construct the transition ADD, $T$, we translate each command in each module separately, compose them together to form ADDs for each module, then finally compose the module ADDs together to form $T$.
@@ -1369,7 +1371,7 @@ $
 
 $ I_p^((t)): Act_p -> S -> RR = (U^((t))_p - C_p^((t))) times Avail_p $
 
-We mask this instantaenous regret with $Avail_p$ to ensure that is $0$ for actions that are not available, including all actions in irrelevant states. This is important to ensure that unavailable actions do not contribute to the cumulative regret and thus the strategy updates.
+We mask this instantaneous regret with $Avail_p$ to ensure that is $0$ for actions that are not available, including all actions in irrelevant states. This is important to ensure that unavailable actions do not contribute to the cumulative regret and thus the strategy updates.
 
 4. We discount and accumulate the regret for each action for each player.
 
@@ -1517,7 +1519,7 @@ As in symbolic regret matching, we use $Avail$ to indicate which actions are ava
 
 $ Z = IfThenElse(Avail, Z, m) $
 
-The first step is finding the roots of the relevant matrix sub-ADDs. We do so with @findMatrixGamesAlgorithm by recursing over $Z$ from the root. We can identify such roots as a node whose variable is the first action variable encountered in a path from the root to that node. We memoise visited nodes to avoid traversing the same sub-ADD multiple times (as the ADD is reduced).
+The first step is finding the roots of the relevant matrix sub-ADDs. We do so with @findMatrixGamesAlgorithm by recursing over $Z$ from the root. We can identify such roots as a node whose variable is the first action variable encountered in a path from the root to that node. We memoise visited nodes to avoid traversing the same sub-ADD multiple times.
 
 #algorithm-figure(
   "Find Matrix Games",
@@ -1657,7 +1659,7 @@ With this approach, we cannot arbitrarily reorder the ADD variables. However, we
 The implementation of hybrid `Val` requires the variable ordering to remain fixed while it runs, so we trigger dynamic reordering only once per path/reward formula checked. As before, we use group sifting @groupSifting.
 
 = Experimental Results and Analysis <evaluationChapter>
-We evaluate the performance of different variants of our symbolic verification algorithms on a set of standardised real-world case studies from the #link("https://www.prismmodelchecker.org/games/casestudies.php")[PRISM-games repository], described in @caseStudiesTable.
+We evaluate the performance of different variants of our symbolic verification algorithms on a set of real-world case studies from the #link("https://www.prismmodelchecker.org/games/casestudies.php")[PRISM-games repository], described in @caseStudiesTable.
 
 All reported timings are wall-clock times measured within PRISM-games, split across model construction, pre-computation, and value iteration. Memory usage is reported as the maximum resident set size measured using the Unix `time` utility, capturing both Java heap usage and native memory consumption by the CUDD library.
 
@@ -1922,7 +1924,7 @@ To better understand the source of the timing improvements, we broke down the to
 
 Thus, the symbolic algorithm is typically limited by its performance in the quantitative section of the symbolic model checking algorithm. In @profiling, we gather deeper insights on this. However, there are some cases where the quantitative part of the symbolic algorithm performs better than the explicit version despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive.
 
-There are two main sources of these time savings. First, in the symbolic version, the entries of matrix $Z$ are computed for all states at once using `MVMult`, whereas the explicit versions compute them state by state. Second, repeated matrix games are represented by the same ADD subtree, so their minimax values do not need to be recomputed. Comparison with the explicit cached version suggests that both effects contribute to the symbolic speedups: in some cases the symbolic version outperforms both explicit variants in the quantitative phase, while in others it outperforms only the uncached explicit version.
+There are two main sources of these time savings. First, in the symbolic version, the entries of matrix $Z$ are computed for all states at once using `MVMult`, whereas the explicit versions compute them state by state. Second, repeated matrix games are represented by the same ADD subtree, so their minimax values do not need to be recomputed. Comparison with the explicit cached version suggests that both effects contribute to the symbolic speed-ups: in some cases the symbolic version outperforms both explicit variants in the quantitative phase, while in others it outperforms only the uncached explicit version.
 
 Overall, while there are cases solved faster by the explicit versions, the symbolic version performs faster and with less memory in many cases, particularly on structure-heavy models with many repeated matrix games. Symbolic model checking is thus a good choice as a general model checking algorithm for CSGs.
 
@@ -2038,13 +2040,15 @@ In addition, we have presented and evaluated a fully symbolic model checking alg
 Finally, through detailed profiling of our implementation, we have identified that the primary performance bottlenecks in symbolic model checking arise from ADD operations used to construct and manipulate matrix-game representations. This insight provides clear guidance for future work aimed at improving the scalability and performance of symbolic verification for CSGs.
 
 == Further Work
-In this work, we have focused on a restricted subset of the full rPATL logic for CSGs. In particular, we have not considered properties involving more than two coalitions, general-sum objectives, multi-objective properties, or certain variants of reward properties such as $mono(F c)$. While existing explicit-state techniques for some of these extensions have been explored in the literature @correlatedEquilibriaAndFairnessInCSGs, it remains an open question how effectively they can be adapted to a symbolic setting.
+In this work, we have focused on a restricted subset of the full rPATL logic for CSGs. In particular, we have not considered properties involving more than two coalitions, general-sum objectives or multi-objective properties. While existing explicit-state techniques for some of these extensions have been explored in the literature @correlatedEquilibriaAndFairnessInCSGs, it remains an open question how effectively they can be adapted to a symbolic setting.
 
-Secondly, our stopping criterion for value iteration uses a fixed threshold and provides no guarantees on computed error bounds. Future work could incorporate existing techniques @grobelna2025stoppingcriteriavalueiteration for determining more principled stopping criteria.
+// Secondly, our stopping criterion for value iteration uses a fixed threshold and provides no guarantees on computed error bounds. Future work could incorporate existing techniques @grobelna2025stoppingcriteriavalueiteration for determining more principled stopping criteria.
 
-Another important direction for future work is strategy synthesis. Although the symbolic representation developed in this project naturally supports the computation of optimal strategies, additional work is required to extract and present these strategies in a human-readable form suitable for practical use.
+Next, our implementation avoids multi-threading to provide a fair comparison to the single-threaded implementation of the explicit-state approach. However, there is considerable scope for parallelisation of both algorithm types. It is particularly interesting to consider multi-threaded decision diagram libraries like Sylvan @SylvanDD and OxiDD @oxidd24. Thus, future work could involve optimising both approaches for multi-threading and comparing their performance in a parallel setting.
 
-There is also considerable scope for improving symbolic minimax computation based on regret matching. The area of regret minimisation is rapidly evolving, with several recent algorithmic variants proposed in the literature @scalaInvariantRM. Investigating how these approaches can be translated into a symbolic form, and how they compare empirically to discounted regret matching, is a promising avenue for future research.
+Another important direction for future work is strategy synthesis. Although the algorithms developed in this project perform the computation of optimal strategies, additional work is required to extract and present these strategies in a form suitable for practical use.
+
+There is also considerable scope for improving the regret matching based symbolic approach. The area of regret minimisation is rapidly evolving, with several recent algorithmic variants proposed in the literature @scalaInvariantRM. Investigating how these approaches can be translated into a symbolic form, and how they compare empirically to discounted regret matching, is a promising avenue for future research.
 
 Finally, symbolic model checking could be extended to richer variants of CSGs, such as robust CSGs @robustCSGs, which explicitly model uncertainty in transition probabilities. Extending symbolic techniques to these models would further broaden the applicability of formal verification for complex multi-agent systems.
 

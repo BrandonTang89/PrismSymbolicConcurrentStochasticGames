@@ -62,6 +62,7 @@
     "endplayer",
     "endrewards",
     "Flamegraph",
+    "grobelna",
     "hotspots",
     "Howson",
     "Ishiura",
@@ -74,6 +75,7 @@
     "minivars",
     "MTBDD",
     "Mult",
+    "oxidd",
     "PATL",
     "Pmax",
     "powmax",
@@ -83,12 +85,14 @@
     "Rmax",
     "Rmin",
     "rowspan",
+    "stoppingcriteriavalueiteration",
     "Suhov",
     "supnorm",
     "Tavail",
     "Tripathi",
     "unprimed",
-    "Vars"
+    "Vars",
+    "winnicki"
   ],
   "java.jdt.ls.vmargs": "-XX:+UseParallelGC -XX:GCTimeRatio=4 -XX:AdaptiveSizePolicyWeight=90 -Dsun.zip.disableMemoryMapping=true -Xmx4G -Xms100m -Xlog:disable"
 
