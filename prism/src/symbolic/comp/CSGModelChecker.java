@@ -933,7 +933,7 @@ public class CSGModelChecker extends NonProbModelChecker
                 JDDNode b = JDD.And(avail_mini.copy(), JDD.ThereExists(tmp, maxiVars)); // optimise out avail_maxi
                 // b : S -> Act_mini -> {0, 1}
 
-                tmp = JDD.MinAbstract(JDD.Or(JDD.Not(avail_mini.copy()), JDD.Equiv(b, avail_mini.copy())), miniVars);
+                tmp = JDD.ForAll(JDD.Or(JDD.Not(avail_mini.copy()), b), miniVars);
                 // tmp: S -> {0, 1}
 
                 JDD.Deref(sol1);
@@ -1009,7 +1009,7 @@ public class CSGModelChecker extends NonProbModelChecker
             tmp1 = JDD.PermuteVariables(p0.copy(), allDDRowVars, allDDColVars);
             tmp1 = JDD.Implies(trans01.copy(), tmp1); // trans01(s,maxi,mini,s') -> s' in p0
             tmp1 = JDD.ForAll(tmp1, allDDColVars); // forall s': trans -> s' in p0
-            tmp1 = JDD.ForAll(JDD.Or(JDD.Not(avail_maxi.copy()), tmp1), maxiVars); // forall available maxi actions
+            tmp1 = JDD.ForAll(JDD.Implies(avail_maxi.copy(), tmp1), maxiVars); // forall available maxi actions
             tmp1 = JDD.ThereExists(JDD.And(tmp1, avail_mini.copy()), miniVars); // exists mini action
             // tmp1 = JDD.And(p0.copy(), JDD.And(JDD.Not(target.copy()), tmp1));
             tmp1 = JDD.And(p0.copy(), tmp1);
@@ -1284,7 +1284,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
         JDDNode ave_strategy_maxi = strategy_maxi.copy();
         JDDNode ave_strategy_mini = strategy_mini.copy();
-        JDDNode total_strategy_maxi = JDD.Constant(0);
+        JDDNode total_strategy_maxi = JDD@.Constant(0);
         JDDNode total_strategy_mini = JDD.Constant(0);
 
         boolean done = false;
