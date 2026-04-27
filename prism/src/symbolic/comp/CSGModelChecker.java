@@ -1284,7 +1284,7 @@ public class CSGModelChecker extends NonProbModelChecker
 
         JDDNode ave_strategy_maxi = strategy_maxi.copy();
         JDDNode ave_strategy_mini = strategy_mini.copy();
-        JDDNode total_strategy_maxi = JDD@.Constant(0);
+        JDDNode total_strategy_maxi = JDD.Constant(0);
         JDDNode total_strategy_mini = JDD.Constant(0);
 
         boolean done = false;
