@@ -23,13 +23,6 @@
         python3 -m csgBenchmarks.bench_csg_model_check -v --csv default --regret
       '';
 
-      cleanTempScript = pkgs.writeShellScriptBin "clean-temp" ''
-        rm out.pdf
-        rm prism/out.dot
-        rm prism/out.pdf
-        rm .attach_pid*
-      '';
-
     in {
       default = pkgs.mkShell {
         buildInputs = [
@@ -43,7 +36,6 @@
           pkgs.async-profiler
           pkgs.time
           buildScript
-          cleanTempScript
           benchmarkScript
         ];
         NIX_LD_LIBRARY_PATH = pkgs.lib.makeLibraryPath [
