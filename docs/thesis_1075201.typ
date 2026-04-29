@@ -419,7 +419,7 @@ We note that $rew(r, tau) (mono(C)^(<=k))$ and $rew(r, tau) (mono(F) phi)$ inten
 === Quantitative Queries <quantitativeQueries>
 In addition to the above properties that have a Boolean satisfaction value, we also have quantitative queries that ask for the maximum/minimum probability or expected reward a coalition can achieve.
 
-We will see in @modelCheckingCSGs that this can be computed as part of the model checking procedure for the above properties.
+As shown later in @modelCheckingCSGs, this can be computed as part of the model checking procedure for the above properties.
 
 $
   cl C cr P_(max=?) [psi](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^psi) \
@@ -1153,7 +1153,7 @@ where $v_uni$ is the set of reachable states.
 
 Upon convergence, we have $v(cl C cr P_(max=1)(phi_1 until() phi_2)) = y_infinity$.
 
-We can compute $apre_C (y,x)$ symbolically using BDD inputs $Y: S -> BB$ and $X: S -> BB$ as follows, yielding an operator of the the form $Apre_C : (S -> BB) times (S -> BB) -> (S -> BB)$.
+We can compute $apre_C (y,x)$ symbolically using BDD inputs $Y: S -> BB$ and $X: S -> BB$ as follows, yielding an operator of the form $Apre_C : (S -> BB) times (S -> BB) -> (S -> BB)$.
 $
            A_Y = Avail_C and & ForAll(
                                  Act_(N\\C), Implies(
@@ -1277,7 +1277,7 @@ where
 - $supnorm(f, g) = max_(s in S) |f(s) - g(s)|$, i.e. the maximum absolute error
 - $epsilon in RR^+$ is a small constant representing the acceptable error
 
-At which point, we can return $V(cl C cr P_(max=?)(phi_1 until() phi_2)) = V_n$.
+At this point, we can return $V(cl C cr P_(max=?)(phi_1 until() phi_2)) = V_n$.
 
 == Maximum Expected Reward
 As above, we deal with reward-based properties by focusing on computing $V (cl C cr R^r_(max=?) (rho))$, and do so by considering the structure of $rho$.
@@ -1377,7 +1377,7 @@ Our aim is then to find a state-indexed ADD of minimax values: $Val(Z, Avail, Ac
 - $Val(Z, Avail, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$ for each relevant state $s$. A relevant state is one with at least one valid action tuple, i.e. there exists $a_A in Act_A$ and $a_B in Act_B$ such that $Avail(s, a_A, a_B) = 1$.
 - $Val(Z, Avail, Act_A, Act_B)(s) = 0$ for irrelevant states.
 
-We modify the discounted regret matching algorithm from @regretMatchingPrelim to solve all games represented in $Z$ simultaneously using ADD operations. A crucial fact to handle is that not every action is available to each player at every states.
+We modify the discounted regret matching algorithm from @regretMatchingPrelim to solve all games represented in $Z$ simultaneously using ADD operations. A crucial fact to handle is that not every action is available to each player at every state.
 
 The goal is to generate (mixed) strategies for each player at each relevant state:
 $
@@ -1731,7 +1731,7 @@ These steps are combined to form `HybridVal` in @hybridAlgorithm, taking into ac
   },
 )<hybridAlgorithm>
 
-We will see in @profiling that the translation between symbolic and explicit representations is usually not a dominant cost relative to other hotspots of the code, making it our preferred method for implementing `Val`.
+As shown later in @profiling, the translation between symbolic and explicit representations is usually not a dominant cost relative to other hotspots of the code, making it our preferred method for implementing `Val`.
 
 #extra[
   A straightforward improvement would be to build and solve the matrix games in parallel with multi-threading. However, we avoid this to maintain a fair comparison with the explicit-state implementation, which is also single-threaded.
@@ -1823,8 +1823,8 @@ For larger instances, either implementation may run out of memory (denoted by `m
       table.cell(rowspan: 2)[*States*],
       table.cell(colspan: 3)[*Symbolic*],
       table.cell(colspan: 2)[*Explicit*],
-      [*ADD \ Nodes*], [*Cons. \ Time(s)*], [*Mem (MB)*],
-      [*Cons. \ Time(s)*], [*Mem (MB)*],
+      [*ADD \ Nodes*], [*Cons. \ Time (s)*], [*Mem (MB)*],
+      [*Cons. \ Time (s)*], [*Mem (MB)*],
     ),
 
     table.cell(rowspan: 3)[Jam4],
@@ -1945,7 +1945,7 @@ We now compare the performance of different complete implementations of the mode
 ] <model_checking_time_stats>
 
 
-The model checking algorithms are run against smaller test cases than in @model_creation_results since the model checking process is more computationally intensive.
+The model checking algorithms are run on smaller test cases than in @model_creation_results since the model checking process is more computationally intensive.
 
 Preliminary testing showed that regret matching was much slower, so we benchmark the LP and regret-matching variants at different scales.
 
