@@ -500,7 +500,10 @@ For reward formulae $rho$, we consider each case separately.
 We use value iteration to recursively compute the values of $V(cl C cr R^r_(max=?) [mono(I)^(=n)])$ for $0 <= n <= k$
 
 $
-  & V(cl C cr R^r_(max=?)[mono(I)^(=n)])(s) = cases(r^r_state (s) & "if" n = 0, val(Z(s)^n) & "otherwise") \
+                 & V(cl C cr R^r_(max=?)[mono(I)^(=n)])(s) = cases(
+                     r^r_state (s) & "if" n = 0,
+                     val(Z(s)^n) & "otherwise"
+                   ) \
   Z(s)^n_(i,j) = & sum_(s' in S) delta^C (s, (a_i, b_j))(s') times V(cl C cr R^r_(max=?)[mono(I)^(=(n-1))])(s')
 $
 
@@ -518,9 +521,9 @@ $
 
 While we allow negative rewards, we need the following assumption to ensure the correctness and convergence of the algorithm for computing $V(cl C cr R^r_(max=?)[mono(F) phi])$:
 
-From any state $s$ where $r^r_state (s) < 0$ or $r^r_trans (s, overline(a)) < 0$ for some action tuple $overline(a)$, under all profiles of $G$, with probability $1$ we reach either a state satisfying $phi$ or a state where all rewards are zero and which cannot be left.
+From any state $s$ where $r^r_state (s) < 0$ or $r^r_trans (s, overline(a)) < 0$ for some action tuple $overline(a)$, under all profiles of $G$, with probability $1$ we reach either a state satisfying $phi$ or a state where all rewards are zero and which cannot be left with probability 1 under all profiles.
 
-We need to use value iteration twice to compute $V(cl C cr R^r_(max=?)[mono(F) phi])$. We start by finding the set of states for which the reward is infinite $S^rho_infinity$. This contains exactly the states where $cl C cr P_(<1) [mono(F) phi]$. At these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of the set of states with $cl C cr P_(min=1) [mono(F) phi] = cl N\\C cr P_(max=1) [mono(F) phi]$ which we can use the pre-computation algorithm for the unbounded until probabilistic property to find.
+We need to use value iteration twice to compute $V(cl C cr R^r_(max=?)[mono(F) phi])$. We start by finding the set of states for which the reward is infinite $S^rho_infinity$. This contains exactly the states satisfying $cl C cr P_(<1) [mono(F) phi]$. At these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of the set of states with $cl C cr P_(min=1) [mono(F) phi] = cl N\\C cr P_(max=1) [mono(F) phi]$ which we can use the pre-computation algorithm for the unbounded until probabilistic property to find.
 
 We then select a $gamma > 0$ and construct $r_gamma = (r_state^gamma, r_trans^gamma)$ with
 
@@ -671,9 +674,7 @@ Allowing primed variables as part of the `expr` lets commands depend on the next
 
 These restrictions ensure that for every state and action tuple, at most one command per module is active, and that the resulting probability distributions are well-defined.
 
-#extra[
-  A subtle point is that this language implies that the availability of actions $Delta$ is rectangular.
-]
+The PRISM-games CSG modelling language implies rectangular availability: an action tuple is available exactly when each player's selected action is available. This property is used later when solving matrix games in the model checking algorithms.
 
 == Two-Player Zero-Sum Games in Normal Form <matrixGames>
 A two-player zero-sum game in normal form can be represented by a payoff matrix $M in RR^(n times m)$ where player A has $n$ actions and player B has $m$ actions. The entry $M(i, j)$ represents the utility that player A receives when players A and B play actions $i$ and $j$ respectively. Since this is a zero-sum game, player B receives utility $-M(i, j)$.
@@ -1812,7 +1813,7 @@ Each experiment is reported as the average of three runs using the default PRISM
 ] <caseStudiesTable>
 
 == Experimental Results for Model Construction
-We first compare the performance of symbolic and explicit-state model construction. This comparison is independent of the property checking algorithms and isolates the cost of constructing the transition system and reward structures.
+We first compare the performance of symbolic and explicit-state model construction, isolating the cost of constructing the transition system and reward structures.
 
 Model construction involves parsing the input file, building the transition system and reward structures, and then performing reachability to filter out irrelevant states. The explicit-state implementation is the one described in @GabrielPhD and the symbolic implementation is the one described in @symbolicConstructionCSGs.
 
@@ -2006,11 +2007,11 @@ We first consider the linear programming variants.
   )] <model_checking_total_time_and_memory>
 
 
-From @model_checking_total_time_and_memory, the symbolic algorithm uses less memory across all benchmarks. Furthermore, for all benchmarks that involve calculating a maximum/minimum probability, the symbolic algorithm is also faster. The memory improvement can be attributed to the more compact symbolic representation of sets and state vectors. The symbolic algorithm is also favoured for probabilistic properties. We hypothesise that this is because probabilistic properties tend to yield fewer distinct terminals, allowing ADDs to be more compact and efficient than in reward properties.
+From @model_checking_total_time_and_memory, the symbolic algorithm uses less memory across all benchmarks. For all benchmarks that involve calculating a maximum/minimum probability, the symbolic algorithm is also faster. The memory improvement can be attributed to the more compact symbolic representation of sets and state vectors. The symbolic algorithm is also favoured for probabilistic properties. We hypothesise that this is because probabilistic properties tend to yield fewer distinct terminals, allowing ADDs to be more compact and efficient than in reward properties.
 
 To better understand the source of the timing improvements, we broke down the total time into phases in @model_checking_constr_and_check and @model_checking_qual_and_quant in the Appendix. @model_checking_constr_and_check shows consistency with the model construction results: the symbolic implementation performs better in the model construction phase. From @model_checking_qual_and_quant, we see that the qualitative part runs much faster in the symbolic algorithm than the explicit-state algorithm. This accurately reflects the success of symbolic model checking in non-probabilistic settings, where qualitative algorithms are the main focus.
 
-Thus, the symbolic algorithm is typically limited by its performance in the quantitative phase. @profiling investigates this bottleneck in more detail. However, there are some cases where the quantitative part of the symbolic algorithm performs better than the explicit-state implementation despite needing to convert between symbolic and explicit representations, which is a promising sign that the symbolic algorithm can be competitive.
+Thus, the symbolic algorithm is typically limited by its performance in the quantitative phase. @profiling investigates this bottleneck. However, there are some cases where the quantitative part of the symbolic algorithm performs better than the explicit-state implementation despite needing to convert between symbolic and explicit representations.
 
 There are two main sources of these time savings. First, in the symbolic implementation, the entries of matrix $Z$ are computed for all states at once using `MVMult`, whereas the explicit implementations compute them state by state. Second, repeated matrix games are represented by the same ADD subtree, so their minimax values do not need to be recomputed. Comparison with the explicit-state cached implementation suggests that both effects contribute to the symbolic speed-ups: in some cases the symbolic implementation outperforms both explicit-state variants in the quantitative phase, while in others it outperforms only the uncached explicit-state implementation.
 
@@ -2061,7 +2062,7 @@ We now look at the regret matching variants.
     [4,4], [*0.00*], [18.94], [18.96], [*286.6*], [0.01], [*0.82*], [*0.84*], [337.4],
   )] <model_checking_total_time_and_memory_regret_matching>
 
-We do not focus on model construction time here. Since these benchmarks are much smaller, the construction time is negligible.
+We do not focus on model construction time here since model construction time is negligible for these smaller benchmarks.
 
 Similar to the LP-based variants, symbolic regret matching uses significantly less memory than its explicit-state counterpart. However, its execution time is substantially slower in most cases. This is likely because iterative regret updates produce many distinct payoff values across states, which prevents effective ADD sharing and results in large, sparse decision diagrams that are costly to manipulate. In contrast, the explicit-state approach evaluates only one matrix at a time, which is much more efficient.
 
@@ -2070,7 +2071,7 @@ Although a purely symbolic approach via regret matching is conceptually appealin
 == Profiling <profiling>
 Profiling of the hybrid symbolic model checking algorithm across multiple case studies reveals that when the symbolic implementation runs significantly slower, ADD operations appear to be the main bottleneck.
 
-We use `async-profiler` @asyncProfiler, a sampling profiler that tracks both Java and native stack frames, allowing us to capture time spent in both Java and native CUDD code. We analyse the flame graph output of `async-profiler`, which gives a visual representation of the call stacks and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
+We use `async-profiler` @asyncProfiler, a sampling profiler that tracks both Java and native stack frames, allowing us to capture time spent in both Java and native CUDD code. We analyse its flame graph output, which visualises call stacks and time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
 
 While this section is presented after the methodology and experimental results, profiling was used to guide optimisation of the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. The flame graphs presented here reflect the final implementation.
 
@@ -2130,7 +2131,7 @@ Finally, through detailed profiling of our implementation, we have identified th
 == Further Work
 First, we have restricted our focus to a subset of the full rPATL logic for CSGs. In particular, we have not considered properties involving more than two coalitions, general-sum objectives or multi-objective properties. While existing explicit-state techniques for some of these extensions have been explored in the literature @correlatedEquilibriaAndFairnessInCSGs, it remains an open question how effectively they can be adapted to a symbolic setting.
 
-Next, our implementation explicitly avoids multi-threading to provide a fair comparison with the single-threaded implementation of the explicit-state approach. However, there are many opportunities to parallelise both algorithmic approaches. It is particularly interesting to consider multi-threaded decision diagram libraries like Sylvan @SylvanDD and OxiDD @oxidd24. Future work could therefore optimise both approaches for multi-threading and compare their performance in a parallel setting.
+Next, our implementation explicitly avoids multi-threading to provide a fair comparison with the single-threaded implementation of the explicit-state approach. However, there are many opportunities to parallelise both algorithmic approaches. It is particularly interesting to consider multi-threaded decision diagram libraries like Sylvan @SylvanDD and OxiDD @oxidd24. Future work could therefore optimise both approaches for multi-threading and compare their performance.
 
 Another important direction for future work is strategy synthesis. Although the algorithms developed in this thesis compute information from which optimal or near-optimal strategies may be derived, additional work is required to extract and present these strategies in a form suitable for practical use.
 
