@@ -258,7 +258,7 @@ While much of the existing theory and algorithms used in PRISM-games for other p
 
 Standard CSG model checking algorithms rely on value iteration combined with the construction and solution of a matrix game at each state. In explicit-state implementations, these matrix games are typically solved using linear programming.
 
-However, classical linear programming methods, such as the simplex algorithm, along with subroutines such as pivoting and matrix factorisation, are known not to work well with Algebraic Decision Diagrams (ADDs) as they are data-dependent transformations that alter the structure of the matrices @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses.
+However, classical linear programming methods, such as the simplex algorithm, along with subroutines such as pivoting and matrix factorisation, are known not to work well with Algebraic Decision Diagrams (ADDs) as they involve data-dependent transformations that alter the structure of the matrices @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses.
 
 This motivates the development of new symbolic minimax algorithms, or alternatively hybrid approaches that combine symbolic operations with explicit linear programming.
 
@@ -298,7 +298,7 @@ The key obstacle in extending symbolic verification from TSGs to CSGs is the opt
 The standard method for computing minimax values uses linear programming; however, classical LP solvers (e.g., simplex) rely on pivoting and other data-dependent control flow that alters matrix structure in ways that do not align well with ADD-based symbolic computation @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses. As a result, existing symbolic techniques for probabilistic verification do not immediately yield scalable symbolic CSG model checking.
 
 == Summary
-Overall, explicit CSG model checking is well established but limited by explicit-state representations, while symbolic techniques scale successfully for DTMCs/MDPs/TSGs but do not directly address the matrix-game bottleneck of CSGs. This thesis addresses this gap by developing (i) symbolic construction procedures for PRISM-games CSG models and (ii) symbolic and hybrid methods for computing minimax values within value iteration, enabling symbolic verification for two-coalition zero-sum CSG properties.
+Overall, explicit CSG model checking is well established but limited by explicit-state representations, while symbolic techniques scale successfully for DTMCs, MDPs and TSGs but do not directly address the matrix-game bottleneck of CSGs. This thesis addresses this gap by developing (i) symbolic construction procedures for PRISM-games CSG models and (ii) symbolic and hybrid methods for computing minimax values within value iteration, enabling symbolic verification for two-coalition zero-sum CSG properties.
 
 = Preliminaries <prelimsChapter>
 == Concurrent Stochastic Games <csgDefinitionSection>
@@ -316,7 +316,7 @@ where:
 - $AP$ is a set of atomic propositions
 - $L: S -> 2^AP$ is a labelling function for defining properties
 
-$G$ starts in some $s in S_initial$. At each state, each player $p in N$ will choose some action $a_p in A_p$ where $(s, a_p) in Delta$. If player $p$ has no available non-idle actions ($a != bot_p$) in state $s$, we say that $p$ is stuck and must perform the idle action $bot_p$. The idle action is available when and only when $p$ is stuck. This guarantees that each player has at least one enabled action in every state.
+$G$ starts in some $s in S_initial$. At each state, each player $p in N$ will choose some action $a_p in A_p$ where $(s, a_p) in Delta$. If player $p$ has no available non-idle actions ($a != bot_p$) in state $s$, we say that $p$ is stuck and must perform the idle action $bot_p$. The idle action is available if and only if $p$ is stuck. This guarantees that each player has at least one enabled action in every state.
 
 The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the "action tuple" chosen, which results in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
 
@@ -435,7 +435,7 @@ $
 
 
 == Model Checking CSG Properties <modelCheckingCSGs>
-Here, we give detailed presentations of algorithms for model checking the zero-sum properties described above, allowing comparison with their symbolic versions in @symbolicModelCheckingCSGs. For some property $phi$, we are interested in finding the function $V_(G)(phi) : S -> BB$. This function maps each state $s in S$ to 1 if $s ent phi$ and 0 otherwise. We drop the subscript $G$ when the game is clear from context.
+Here, we give detailed presentations of algorithms for model checking the zero-sum properties described above, allowing comparison with their symbolic versions in @symbolicModelCheckingCSGs. Given a property $phi$, we are interested in finding the function $V_(G)(phi) : S -> BB$. This function maps each state $s in S$ to 1 if $s ent phi$ and 0 otherwise. We drop the subscript $G$ when the game is clear from context.
 
 These algorithms rely on the subroutine of solving matrix games (see @matrixGames). We define $val(Z)$ to be the minimax value of the matrix game defined by the payoff matrix $Z in QQ^(n times m)$. In the existing explicit-state implementation, $val(Z)$ is calculated using linear programming.
 
@@ -515,7 +515,7 @@ While we allow negative rewards, we need the following assumption to ensure the 
 
 From any state $s$ where $r^r_state (s) < 0$ or $r^r_trans (s, overline(a)) < 0$ for some action tuple $overline(a)$, under all profiles of $G$, with probability $1$ we reach either a state satisfying $phi$ or a state where all rewards are zero and which cannot be left.
 
-We need to use value iteration twice to compute $V(cl C cr R^r_(max=?)[mono(F) phi])$. We start by finding the set of states for which the reward is infinite $S^rho_infinity$. This contains exactly the states where $cl C cr P_(<1) [mono(F) phi]$. At these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl C cr P_(min=1) [mono(F) phi] = cl N\\C cr P_(max=1) [mono(F) phi]$ which we can use the pre-computation algorithm for the unbounded until probabilistic property to find.
+We need to use value iteration twice to compute $V(cl C cr R^r_(max=?)[mono(F) phi])$. We start by finding the set of states for which the reward is infinite $S^rho_infinity$. This contains exactly the states where $cl C cr P_(<1) [mono(F) phi]$. At these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of the set of states with $cl C cr P_(min=1) [mono(F) phi] = cl N\\C cr P_(max=1) [mono(F) phi]$ which we can use the pre-computation algorithm for the unbounded until probabilistic property to find.
 
 We then select a $gamma > 0$ and construct $r_gamma = (r_state^gamma, r_trans^gamma)$ with
 
@@ -892,7 +892,7 @@ where $a_alpha_j$ is the action selected by its player $p_(alpha_j)$.
 
 We do so by creating BDDs $Alpha_(i,j) : Act_p_(alpha_j) -> BB$ that represent whether action $alpha_j$ is selected by $p_(alpha_j)$. In our implementation actions of player $p$ are binary encoded by $Act_p$, thus we order all the actions of each player and $Alpha_(i, j)$ is constructed based on the binary representation of $alpha_j$'s index amongst the actions of $p_(alpha_j)$.
 
-We next set $Alpha_i = and.big_(j in [1..h]) Alpha_(i,j)$. The action variables for players with none of their actions mentioned in the action list do not affect the validity of the command, which is the intended semantics.
+We next set $Alpha_i = and.big_(j in [1..h]) Alpha_(i,j)$. The action variables for players with none of their actions mentioned in the action list do not affect the validity of the command, which is the intended semantics. For an empty action list, $Alpha_i$ is the constant true BDD.
 
 We construct BDD $Gamma_i$ to encode the guard, such that $Gamma_i (s) = 1$ iff $gamma_i (s)$ holds. This is done by recursing over the structure of the guard, and is the same as what is done in symbolic model checking of MDPs and TSGs.
 
@@ -944,7 +944,7 @@ $Theta^M$ is then an ADD such that $Theta^M (s, overline(a), s')$ gives the prob
 
 For non-player modules, $Theta^M + Kappa_id^M$ is such that $(Theta^M + Kappa_id^M) (s, overline(a), s')$ gives the probability that we transition from $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that $M$ contains all its commands, all variables from other modules can take arbitrary values and idle transitions are allowed. The only difference from $Theta^M$ is that if no command is active for $(s, overline(a))$, then we transition to $s'$ with probability 1 if $s = s'$, and 0 otherwise, which is the intended semantics.
 
-For player modules, $product_(M in Modules_p) Theta^M$ gives the probability that we transition from $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that all modules of player $p$ contain all their commands, all variables from modules not owned by $p$ can take arbitrary values and no idle transitions are allowed by player $p$. This is because the relevant update that is selected by each module that respects the transition $(s, overline(a), s')$ is done independently, and so we can multiply the probabilities together. For states $s$ where no valid action can be taken, $(product_(M in Modules_p) Theta^M)(s, overline(a), s') = 0$ for each $overline(a)$ and $s'$, allowing us to add on idle transitions.
+For player modules, $product_(M in Modules_p) Theta^M$ gives the probability that we transition from $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that all modules of player $p$ contain all their commands, all variables from modules not owned by $p$ can take arbitrary values and no idle transitions are allowed by player $p$. This is because the relevant update that is selected by each module that respects the transition $(s, overline(a), s')$ is done independently, and so we can multiply the probabilities together. For states $s$ where no non-idle action can be taken, $(product_(M in Modules_p) Theta^M)(s, overline(a), s') = 0$ for each $overline(a)$ and $s'$, allowing us to add on idle transitions.
 
 $T_p$ then includes the idle transition for player $p$. $T_p (s, overline(a), s')$ with $a_p = bot_p$ has a value of 1 if and only if $s$ and $s'$ agree on the values within modules owned by $p$ and $p$ is stuck. Apart from where $a_p = bot_p$, it has the same behaviour as $product_(M in Modules_p) Theta^M$, thus it correctly modifies the transition probabilities only for player $p$'s idle action.
 
@@ -998,18 +998,18 @@ This gives us $T_det (s, s') = 1$ iff there is some action tuple $overline(a)$ s
 We then use the standard reachability least fixed-point computation from non-probabilistic symbolic model checking:
 $
   U_reachable^0 = & S_initial \
-  U_reachable^k = & U_reachable^(k-1) or ReplaceVars(S' |-> S, ThereExists(S, U_"reachable"^(k-1) and T_det))
+  U_reachable^k = & U_reachable^(k-1) or ReplaceVars(S' |-> S, ThereExists(S, U_reachable^(k-1) and T_det))
 $
 #implNotes([
   There is a fused BDD operation for applying $and$ followed by an existential abstraction in most BDD libraries. This is implemented via the matrix-multiplication algorithm but on booleans rather than reals.
 ])
 
 We can then prune $T$ to only contain transitions from reachable states via:
-$ T_"reachable" = & T times U_reachable $
+$ T_reachable = & T times U_reachable $
 
-and this $T_"reachable"$ can then be used for model checking.
+and this $T_reachable$ can then be used for model checking.
 
-We thus reassign $T := T_"reachable"$.
+We thus reassign $T := T_reachable$.
 
 We now compute the availability function:
 
@@ -1039,12 +1039,12 @@ $
   V(phi_1 and phi_2) = & V(phi_1) and V(phi_2)
 $
 
-For $cl C cr P_(~q)[psi]$ we do the following:
+For $cl C cr P_(~q)[psi]$ we compute the following:
 $
    V(cl C cr P_(> q)[psi]) = & V(cl C cr P_(max=?) [psi]) > V_uni times Constant(q) \
   V(cl C cr P_(>= q)[psi]) = & V(cl C cr P_(max=?) [psi]) >= V_uni times Constant(q) \
-   V(cl C cr P_(< q)[psi]) = & V(cl C cr P_(min=?) [psi]) < V_uni times Constant(q) \
-  V(cl C cr P_(<= q)[psi]) = & V(cl C cr P_(min=?) [psi]) <= V_uni times Constant(q)
+   V(cl C cr P_(< q)[psi]) = & V_uni and (V(cl C cr P_(min=?) [psi]) < V_uni times Constant(q)) \
+  V(cl C cr P_(<= q)[psi]) = & V_uni and (V(cl C cr P_(min=?) [psi]) <= V_uni times Constant(q))
 $
 
 where $V(cl C cr P_(max=?) (psi)): S -> [0, 1]$ is the solution to the maximum probabilistic reachability problem for the coalition $C$ with respect to path property $psi$, as introduced in @quantitativeQueries.
@@ -1339,7 +1339,7 @@ Since $Avail_?$ does not include the states in $V_phi$, $V_n^gamma$ is guarantee
 
 We repeat until convergence, tested via the `supnorm` operation as in @symbolicMaximumProbabilisticReachability.
 
-We do the second value iteration in a similar manner but with initial values determined by the final values from the previous value iteration, $V_N^gamma$.
+We perform the second value iteration in a similar manner but with initial values determined by the final values from the previous value iteration, $V_N^gamma$.
 $
    R_(state?) = & R_state times (not V_infinity and not V_phi) \
    R_(trans?) = & Restrict(Restrict(R_trans, Avail_?), ReplaceVars(S |-> S', V_uni)) \
@@ -1384,14 +1384,14 @@ We generate the BDD $Avail_p$ that indicates which actions are available to play
 $
     Avail_A: S times Act_A -> {0, 1} = & ThereExists(Act_B, Avail) \
     Avail_B: S times Act_B -> {0, 1} = & ThereExists(Act_A, Avail) \
-  Z_Avail: S -> Act_A -> Act_B -> RR = & Restrict(Z, Avail)
+  Z_Avail: S -> Act_A times Act_B -> RR = & Restrict(Z, Avail)
 $
 
 #extra[
   In the overall model checking flow, `valRegretMatching` is called with $Z$ already somewhat minimised, but we still use $Restrict$ to further minimise $Z$ as much as possible, and to keep the algorithm as general as possible.
 ]
 
-We do the uniform initialisation of current and zero initialisation of cumulative regrets and average strategies as follows:
+We implement the uniform initialisation of current and zero initialisation of cumulative regrets and average strategies as follows:
 $
   X_p^((0)): Act_p -> S -> [0, 1] = & Avail_p div Abstract(+, Avail_p, Act_p) \
       R_p^((0)): Act_p -> S -> RR = & Constant(0) \
@@ -1650,7 +1650,7 @@ For each identified matrix-game root node, we use @buildMatrixGameAlgorithm to b
 ) <buildMatrixGameAlgorithm>
 
 #implNotes([
-  We loop over all expanded non $-infinity$ paths by using a recursive function that keeps track of the (action) variables that we have seen so far. If we have skipped one or more action variables, then we directly fork into 2 sub-calls for the two possible values of the earliest ordered skipped action variable. Otherwise, we proceed with recursing on the high and low child as normal.
+  We loop over all expanded non $-infinity$ paths by using a recursive function that keeps track of the (action) variables that we have seen so far. If we have skipped one or more action variables, then we directly fork into two sub-calls for the two possible values of the earliest ordered skipped action variable. Otherwise, we proceed with recursing on the high and low child as normal.
 
   For this to work, we need to ensure that the ordering of the action variables does not change from the fixed known ordering during the execution of `BuildMatrixGame`.
 ])
@@ -1738,7 +1738,7 @@ We evaluate the performance of different variants of our symbolic verification a
 
 All reported timings are wall-clock times measured within PRISM-games, split across model construction, pre-computation, and value iteration. Memory usage is reported as the maximum resident set size measured using the Unix `time` utility, capturing both Java heap usage and native memory consumption by the CUDD library.
 
-Each experiment is reported as the average of three runs using the default PRISM-games configuration (1 GB Java heap, 1 GB CUDD memory) with OpenJDK 25.0.2+10 on a machine with an Intel i7-11800H CPU.
+Each experiment is reported as the average of three runs using the default PRISM-games configuration (1 GB Java heap, 1 GB CUDD memory) with OpenJDK 25.0.2+10 on a machine running NixOS 26.05 with an Intel i7-11800H CPU.
 
 #set table(
   inset: 10pt,
@@ -2070,7 +2070,7 @@ While this section is presented after the methodology and experimental results, 
   #image("img/AnnotatedRobotProp3_MTBDD.png")
 ] <flame_graph_symbolic_robot3p3>
 
-Each flame graph can be divided into roughly five main parts.
+Each flame graph can be divided roughly into five main regions.
 #figure(caption: "Sections of the Flame Graph for Symbolic Model Checking Executions")[
   #set table(
     stroke: (x, y) => {
@@ -2105,7 +2105,7 @@ These results indicate that the translation between the symbolic representation 
 Improving performance further will likely require reducing the cost of ADD operations, for example through better variable orderings or a `Val` procedure that does not require action variables to appear at the bottom of the ADD.
 
 = Conclusion
-In this thesis, we have developed algorithms and an implementation of a symbolic model checking approach for CSGs. To the best of our knowledge, this is the first symbolic model checking framework for CSGs.
+In this thesis, we have developed algorithms and an implementation of a symbolic model checking approach for CSGs. To the best of our knowledge, this is the first symbolic model checking algorithm for CSGs.
 
 We have shown that the proposed hybrid model checking algorithm can outperform the existing explicit-state approach implemented in PRISM-games in terms of both memory usage and, in many cases, runtime across a range of representative case studies. These results demonstrate that symbolic techniques, which have been highly successful for other probabilistic models, can also be effectively applied to two-coalition zero-sum CSG model checking.
 
