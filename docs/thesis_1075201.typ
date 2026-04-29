@@ -283,7 +283,7 @@ Probabilistic model checking has been extensively studied for MDPs and stochasti
 
 For two-coalition zero-sum objectives, the standard approach is value iteration where each iteration requires computing the minimax value of a two-player normal-form game induced at each state @deAlfaro2007 @quantitativeSolutionOmegaRegularGames @KNPS18. In practice, explicit implementations typically solve these matrix games via linear programming @MultiAgentVerificationAndControlWithPMC. For infinite-horizon objectives, qualitative pre-computation based on (nested) fixed-point computations can accelerate convergence by identifying states with value 0 or 1 a priori @AlternatingTimeLogic @concurrentOmegaRegularGames.
 
-An alternative approach to value iteration is policy iteration (also known as strategy improvement). In this approach, one alternates between computing the values that result from a fixed strategy profile and improving the strategy profile based on the computed values @strategyImprovementForCSGs @winnicki2023PolicyIterationMarkovGames @Tripathi2011. However, this approach has less mature tool support and thus is not the focus of this thesis.
+An alternative approach to value iteration is policy iteration (also known as strategy improvement). In this approach, one alternates between computing the values that result from a fixed strategy profile and improving the strategy profile based on the computed values @strategyImprovementForCSGs @winnicki2023PolicyIterationMarkovGames @Tripathi2011. However, this approach has less mature tool support in this setting and thus is not the focus of this thesis.
 
 PRISM-games provides a widely used implementation of these techniques, supporting CSG modelling and verification for both zero-sum and more general solution concepts @prismGames. Despite these advances, explicit-state representations (bitsets for state sets; arrays/matrices for vectors and transitions) remain a limiting factor for scalability on large models.
 
@@ -316,7 +316,7 @@ where:
 - $AP$ is a set of atomic propositions
 - $L: S -> 2^AP$ is a labelling function for defining properties
 
-$G$ starts in some $s in S_initial$. At each state, each player $p in N$ will choose some action $a_p in A_p$ where $(s, a_p) in Delta$. If player $p$ has no available non-idle actions ($a != bot_p$) in state $s$, we say that $p$ is stuck and must perform the idle action $bot_p$. The idle action is available when and only when $p$ is stuck.
+$G$ starts in some $s in S_initial$. At each state, each player $p in N$ will choose some action $a_p in A_p$ where $(s, a_p) in Delta$. If player $p$ has no available non-idle actions ($a != bot_p$) in state $s$, we say that $p$ is stuck and must perform the idle action $bot_p$. The idle action is available when and only when $p$ is stuck. This guarantees that each player has at least one enabled action in every state.
 
 The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the "action tuple" chosen, which results in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
 
@@ -353,10 +353,10 @@ where:
 - $~ in {<, <=, >=, >}$
 - $k in NN, q in QQ inter [0, 1], x in QQ$
 
-For notational convenience, we define the "finally" and the "globally" operators for path formulae#footnote[
+For notational convenience, we define the _finally_ and the _globally_#footnote[
   Safety property proofs reduce to reachability property proofs, so we only focus on the latter.
   $ cl C cr P_(max=?) [mono(G) phi](s) = cl C cr P_(max=?) [not (mono(F) (not phi))](s) = 1 - cl C cr P_(min=?) [mono(F) (not phi)](s) $
-]:
+] operators for path formulae:
 $
   cl C cr P_(~q)[mono(F) phi] & := cl C cr P_(~q)["true"until() phi] \
   cl C cr P_(~q)[mono(G) phi] & := cl C cr P_(~q)[not (mono(F) (not phi))] \
@@ -515,7 +515,7 @@ While we allow negative rewards, we need the following assumption to ensure the 
 
 From any state $s$ where $r^r_state (s) < 0$ or $r^r_trans (s, overline(a)) < 0$ for some action tuple $overline(a)$, under all profiles of $G$, with probability $1$ we reach either a state satisfying $phi$ or a state where all rewards are zero and which cannot be left.
 
-We need to use value iteration twice to compute $V(cl C cr R^r_(max=?)[mono(F) phi])$. We first start by finding the set of states for which the reward is infinite $S^rho_infinity$. This contains exactly the states where $cl C cr P_(<1) [mono(F) phi]$. At these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl C cr P_(min=1) [mono(F) phi] = cl N\\C cr P_(max=1) [mono(F) phi]$ which we can use the pre-computation algorithm for the unbounded until probabilistic property to find.
+We need to use value iteration twice to compute $V(cl C cr R^r_(max=?)[mono(F) phi])$. We start by finding the set of states for which the reward is infinite $S^rho_infinity$. This contains exactly the states where $cl C cr P_(<1) [mono(F) phi]$. At these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl C cr P_(min=1) [mono(F) phi] = cl N\\C cr P_(max=1) [mono(F) phi]$ which we can use the pre-computation algorithm for the unbounded until probabilistic property to find.
 
 We then select a $gamma > 0$ and construct $r_gamma = (r_state^gamma, r_trans^gamma)$ with
 
@@ -673,7 +673,7 @@ Solving a two-player zero-sum game involves finding a Nash equilibrium, which is
 This is equivalent to solving the minimax problem:
 $ max_(x_A in Delta_n) min_(x_B in Delta_m) x_A^top M x_B $
 
-where $x_A$ and $x_B$ are probability distributions over the action sets of players A and B respectively, i.e. $Delta_k = {x in RR^k | sum_(i=1)^k x_i = 1, x_i > 0}$.
+where $x_A$ and $x_B$ are probability distributions over the action sets of players A and B respectively, i.e. $Delta_k = {x in RR^k | sum_(i=1)^k x_i = 1, x_i >= 0}$.
 
 The strategies $x_A$ and $x_B$ can be found using various algorithms, including linear programming, the Lemke-Howson algorithm @LemkeHowson1964, and iterative methods like fictitious play and regret matching @regretMatching.
 
@@ -909,7 +909,7 @@ $
 $
 where $Mu^M_id$ is the identity relation over the state variables of module $M$ and $Zeta_"active"^M$ is the BDD representing whether any command in module $M$ is active with respect to the current state and action tuple.
 
-We can then combine all the ADDs for non-player modules together by multiplying them together, adding the identity transition for modules with no active command, since they happen synchronously.
+For each non-player module, we add its identity transition for states/action tuples where no command is active, and then multiply the resulting module ADDs because modules execute synchronously.
 $ T_"non-player" = product_("non-player module" M) (Theta^M + Kappa_id^M) $
 
 For player modules, we cannot construct an idle action only based on the guards of commands within the module. The condition for the idle action being available is that every non-idle action is unavailable in at least one of the player's modules. We thus need to consider all modules of a specific player before being able to construct the idle transitions for the player's modules.
@@ -1057,7 +1057,7 @@ $
   V(cl C cr R^r_(<= x)[rho]) = & V(cl C cr R^r_(min=?) [rho]) <= V_uni times Constant(x)
 $
 
-As in @modelCheckingCSGs, to deal with $R^r_(min\/max=?)$ and $P_(min\/max=?)$ we will need to solve multiple matrix games during the model checking process.
+As in @modelCheckingCSGs, to handle $R^r_(min\/max=?)$ and $P_(min\/max=?)$ we will need to solve multiple matrix games during the model checking process.
 
 We first define the action set for the coalitions as
 $ Act_C & := product_(i in C) Act_i, space Act_(N \\ C) & := product_(i in N \\ C) Act_i $
@@ -1245,7 +1245,7 @@ $ V(cl C cr P_(max=0)(phi_1 until() phi_2)) = X_infinity or V(cl N\\C cr P_(max=
 Since this uses the Prob 1 algorithm, the total number of iterations taken is $O(|V_uni|^2)$.
 
 ==== Quantitative Value Iteration
-After doing pre-computation, we will have 3 BDDs $V_(max=0), V_(max=1), V_? = V_uni and not (V_(max=0) or V_(max=1))$ that correspond to states that have probability 0, probability 1, and unknown probability of satisfying the until property respectively.
+After doing pre-computation, we will have three BDDs $V_(max=0), V_(max=1), V_? = V_uni and not (V_(max=0) or V_(max=1))$ that correspond to states that have probability 0, probability 1, and unknown probability of satisfying the until property respectively.
 
 We can then use the bounded-until value iteration algorithm to get $V_0, V_1, V_2, ...$ until we find that the values of $V_n: S -> [0, 1]$ converge.
 
@@ -1321,7 +1321,7 @@ Analogous to maximum probabilistic reachability, we focus only on states whose e
 
 $
              V_phi = & V(phi) \
-           Avail_? = & Avail times (not V_infinity and not V_phi) \
+           Avail_? = & Avail and not V_infinity and not V_phi \
   R_(state?)^gamma = & R_state^gamma times (not V_infinity and not V_phi) \
   R_(trans?)^gamma = & Restrict(Restrict(R_trans^gamma, Avail_?), ReplaceVars(S |-> S', V_uni)) \
                T_? = & Restrict(T, Avail_?) \
@@ -2107,7 +2107,7 @@ Improving performance further will likely require reducing the cost of ADD opera
 = Conclusion
 In this thesis, we have developed algorithms and an implementation of a symbolic model checking approach for CSGs. To the best of our knowledge, this is the first symbolic model checking framework for CSGs.
 
-We have shown that the proposed hybrid model checking algorithm can outperform the existing explicit-state approach implemented in PRISM-games in terms of both memory usage and, in many cases, runtime across a range of representative case studies. These results demonstrate that symbolic techniques, which have been highly successful for other probabilistic models, can also be effectively applied to CSGs.
+We have shown that the proposed hybrid model checking algorithm can outperform the existing explicit-state approach implemented in PRISM-games in terms of both memory usage and, in many cases, runtime across a range of representative case studies. These results demonstrate that symbolic techniques, which have been highly successful for other probabilistic models, can also be effectively applied to two-coalition zero-sum CSG model checking.
 
 In addition, we have presented and evaluated a fully symbolic model checking algorithm based on symbolic discounted regret matching. While this approach is algorithmically well-founded and conceptually appealing, our experimental results indicate that it is currently less practical than the hybrid alternative. Nevertheless, it provides an important step towards fully symbolic minimax computation for CSGs and highlights several promising directions for further optimisation.
 
