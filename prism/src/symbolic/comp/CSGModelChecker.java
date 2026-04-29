@@ -1021,8 +1021,9 @@ public class CSGModelChecker extends NonProbModelChecker
         // p0 = JDD.Or(p0, JDD.And(reach.copy(), JDD.Not(target.copy()), JDD.Not(remain.copy())));
 
         if (!remain.equals(JDD.ZERO)) {
-            // <N\C> P=1 (not target U not remain)
-            JDDNode notTargetUntilNotRemains = prob1(JDD.And(reach.copy(), JDD.Not(target.copy())), JDD.And(reach.copy(), JDD.Not(remain.copy())), miniVars,
+            // <N\C> P=1 (not target U (not remain and not target))
+            JDDNode notRemainAndNotTarget = JDD.And(JDD.Not(remain.copy()), JDD.Not(target.copy()));
+            JDDNode notTargetUntilNotRemains = prob1(JDD.And(reach.copy(), JDD.Not(target.copy())), JDD.And(reach.copy(), notRemainAndNotTarget), miniVars,
                     maxiVars);
             p0 = JDD.Or(p0, notTargetUntilNotRemains);
         }
