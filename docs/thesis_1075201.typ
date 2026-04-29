@@ -511,15 +511,11 @@ $
 
 *Expected Reachability*
 
-While we allow both positive and negative rewards, these need to meet standard conditions @GabrielPhD ensuring the correctness and convergence of the following algorithm for computing $V(cl C cr R^r_(max=?)[mono(F) phi])$.
+While we allow negative rewards, we need the following assumption to ensure the correctness and convergence of the algorithm for computing $V(cl C cr R^r_(max=?)[mono(F) phi])$: 
+
+From any state $s$ where $r_state (s) < 0$ or $r_trans (s, a) < 0$ for some action $a$, under all profiles of $G$, with probability $1$ we reach either a state satisfying $phi$ or a state where all rewards are zero and which cannot be left.
 
 We need to use value iteration twice to compute $V(cl C cr R^r_(max=?)[mono(F) phi])$. We first start by finding the set of states for which the reward is infinite $S^rho_infinity$. This contains exactly the states where $cl C cr P_(<1) [mono(F) phi]$. At these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl C cr P_(min=1) [mono(F) phi] = cl C\\N cr P_(max=1) [mono(F) phi]$ which we can use the pre-computation algorithm for the unbounded until probabilistic property to find.
-
-#extra[
-  We can say that the states where $cl C cr P_(<1) [mono(F) phi]$ have infinite expected rewards only because of the assumption:
-
-  For a zero-sum formula of the form $cl C cr R^r_(~x) [ F phi ]$, from any state $s$ where $r_state (s) < 0$ or $r_trans (s, a) < 0$ for some action $a$, under all profiles of $G$ with probability $1$ we reach either a state satisfying $phi$ or a state where all rewards are zero and which cannot be left with probability $1$ under all profiles.
-]
 
 We then select a $gamma > 0$ and construct $r_gamma = (r_state^gamma, r_trans^gamma)$ with
 
