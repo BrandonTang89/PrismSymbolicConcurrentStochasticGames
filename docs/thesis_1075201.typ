@@ -608,6 +608,7 @@ We target CSG models that can be represented with the following grammar:
   guard           := boolean_expr
   update          := (update_element ("&" update_element)*)
   update_element  := var_name "'" "=" expr
+  prob            := double_expr
 
   reward_element  := state_reward | trans_reward
   state_reward    := guard ":" expr ";"
@@ -669,6 +670,10 @@ Within a single command, the probabilities of all outcomes must sum to 1. This e
 Allowing primed variables as part of the `expr` lets commands depend on the next state of other variables, which is useful for defining coordinated transitions. In the above example, it ensures both `p1` and `p2` can update their `s` variables consistently with whether `c` is updated to true or false in the `channel` module. This is a powerful feature unique to CSG models in PRISM-games, as related modelling languages such as the PRISM language for MDPs or TSGs do not allow primed variables in updates. Note that for the next state to be well-defined, there must be no cyclic dependencies between primed variables across commands in different modules.
 
 These restrictions ensure that for every state and action tuple, at most one command per module is active, and that the resulting probability distributions are well-defined.
+
+#extra[
+  A subtle point is that this language implies that the availability of actions $Delta$ is rectangular.
+]
 
 == Two-Player Zero-Sum Games in Normal Form <matrixGames>
 A two-player zero-sum game in normal form can be represented by a payoff matrix $M in RR^(n times m)$ where player A has $n$ actions and player B has $m$ actions. The entry $M(i, j)$ represents the utility that player A receives when players A and B play actions $i$ and $j$ respectively. Since this is a zero-sum game, player B receives utility $-M(i, j)$.
@@ -841,7 +846,7 @@ Before constructing the ADDs, we declare the following groups of ADD variables.
       [Next state variables], [$S'$], [Same as above],
 
       [Action variables],
-      [$Act_p$],
+      [$union.big_(p in N) Act_p$],
       [$sum_(p in N) ceil(log_2(n_p))$ variables \ where $n_p$ is the number of actions for player $p$, including $bot_p$],
     )]
 ]
@@ -865,7 +870,7 @@ $
 
 We drop the $M$ superscript when only talking about a single module.
 
-Here, $mu_(i, j)$ corresponds to an `update` in the grammar while $lambda_(i, j)$ is an update probability. We observe that $mu_(i, j)$ is a relation over the old and new state variables. We construct a BDD $Mu_(i,j)$ such that $Mu_(i,j) (s_old, s_new) = 1$ iff $mu_(i,j) (s_old, s_new)$ holds.
+Here, $mu_(i, j)$ corresponds to an `update` in the grammar while $lambda_(i, j)$ is an update probability dependent on the current state. We observe that $mu_(i, j)$ is a relation over the old and new state variables. We construct a BDD $Mu_(i,j)$ such that $Mu_(i,j) (s, s') = 1$ iff $mu_(i,j) (s, s')$ holds.
 
 Each $mu_(i, j)$ has the form:
 
@@ -901,10 +906,10 @@ We next set $Alpha_i = and.big_(j in [1..h]) Alpha_(i,j)$. The action variables 
 
 We construct BDD $Gamma_i$ to encode the guard, such that $Gamma_i (s) = 1$ iff $gamma_i (s)$ holds. This is done by recursing over the structure of the guard, and is the same as what is done in symbolic model checking of MDPs and TSGs.
 
-We combine these together for the whole command as
-$ Kappa_i = (Alpha_i and Gamma_i) times (lambda_(i, 1) times Mu_(i,1) + ... + lambda_(i,m) times Mu_(i,m)) $
+Similarly, we construct $Lambda_(i, j)$ to encode the update probability $lambda_(i, j)$ by recursing over the structure of $lambda_(i, j)$, with the base case being a constant probability.
 
-where $lambda_(i, j) times Mu_(i,j)$ refers to $Apply(times, Constant(lambda_(i, j)), Mu_(i, j))$.
+We combine these together for the whole command as
+$ Kappa_i = (Alpha_i and Gamma_i) times (Lambda_(i, 1) times Mu_(i,1) + ... + Lambda_(i,m) times Mu_(i,m)) $
 
 To translate whole modules, we combine the effects of ADDs within the same module on the module's state by adding them together, $Theta^M = Kappa^M_1 + ... + Kappa^M_c$. This is valid as all $Alpha_i and Gamma_i$ are disjoint and so only one command can be active for any state and action tuple.
 
