@@ -243,7 +243,7 @@ We implement these techniques efficiently in the PRISM-games model checker and e
 = Introduction
 Probabilistic model checking @MultiAgentVerificationAndControlWithPMC @PMCApplicationsAndTrends is a formal verification technique for analysing systems that exhibit stochastic behaviour. Concurrent stochastic games @shapelyCSGs @MarkovGamesForMARL (CSGs) provide a modelling framework for multi-agent systems in which agents make decisions simultaneously, and outcomes depend probabilistically on their joint actions. CSGs have been used to model a wide range of real-world systems, including communication protocols @prismGames, security protocols @jammingExamplePaper @automaticVerificationOfConcurrentStochasticSystems, and autonomous systems @equilibriaBasedPMCForCSGs.
 
-Verification of CSGs enables us to rigorously establish that a system satisfies specific quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with a probability of at least 0.99, regardless of the actions taken by other processes. Probabilistic model checkers can both verify such properties and synthesise the strategies required to guarantee them.
+Verification of CSGs enables us to rigorously establish that a system satisfies specific quantitative properties. For example, one may verify that a process gains access to a shared resource within 10 seconds with probability at least 0.99, regardless of the actions taken by other processes. Probabilistic model checkers can both verify such properties and synthesise the strategies required to guarantee them.
 
 Substantial theoretical work has been carried out on probabilistic model checking for CSGs, including both zero-sum @strategyImprovementForCSGs @quantitativeSolutionOmegaRegularGames and general-sum properties @equilibriaBasedPMCForCSGs @correlatedEquilibriaAndFairnessInCSGs. Tool support has also been available for several years through PRISM-games @prismGames. However, scalability remains a major challenge. Existing implementations rely primarily on explicit-state techniques, representing state sets as bitsets and matrices/vectors as arrays, which limits the size of systems that can be analysed.
 
@@ -252,7 +252,7 @@ Symbolic model checking has achieved considerable success for non-probabilistic 
 To the best of our knowledge, this thesis presents and experimentally evaluates the first symbolic model checking algorithm for CSGs.
 
 == Challenges
-The problem can be decomposed into two largely independent components: the symbolic construction of CSGs and the symbolic model checking of CSG properties.
+The problem decomposes into two largely independent components: the symbolic construction of CSGs and the symbolic model checking of CSG properties.
 
 While much of the existing theory and algorithms used in PRISM-games for other probabilistic models could, in principle, be reused, the modelling language for CSGs differs substantially from that of MDPs and TSGs. In particular, action labels define concurrent player actions rather than module synchronisation, and transitions may reference primed variables to enable coordinated updates across modules. These features necessitate the development of new algorithms for symbolic construction.
 
@@ -381,14 +381,14 @@ where:
 
 We then have
 $
-  s ent cl C cr P_(~q)[psi] <=> exists sigma_C in Sigma_C forall sigma_(N\\C) in Sigma_(N\\C) . EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^psi) ~ q \
-  s ent cl C cr R^r_(~x)[rho] <=> exists sigma_C in Sigma_C forall sigma_(N\\C) in Sigma_(N\\C) . EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^rho) ~ x
+  s ent cl C cr P_(~q)[psi] <=> exists sigma_C in Sigma_C forall sigma_(N\\C) in Sigma_(N\\C) . EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (psi(tau)) ~ q \
+  s ent cl C cr R^r_(~x)[rho] <=> exists sigma_C in Sigma_C forall sigma_(N\\C) in Sigma_(N\\C) . EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (rho(tau)) ~ x
 $
 
 where
 $
-  X^psi & = 1 "if" tau ent psi "and" 0 "otherwise" \
-  X^rho & = rew(r, tau)(rho) \
+  psi(tau) & = 1 "if" tau ent psi "and" 0 "otherwise" \
+  rho(tau) & = rew(r, tau)(rho) \
 $
 
 The satisfaction of path formulae $tau ent psi$ and the random variable $rew(r, tau)(rho)$ for a random trace $tau = s_0, arrow(a)_1, s_1, arrow(a)_2, ...$ are defined inductively on the structure of $psi$ and $rho$ respectively.
@@ -422,14 +422,14 @@ In addition to the above properties that have a Boolean satisfaction value, we a
 As shown later in @modelCheckingCSGs, this can be computed as part of the model checking procedure for the above properties.
 
 $
-  cl C cr P_(max=?) [psi](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^psi) \
-  cl C cr R^(r)_(max=?) [rho](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (X^rho) \
+  cl C cr P_(max=?) [psi](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (psi(tau)) \
+  cl C cr R^r_(max=?) [rho](s) = max_(sigma_C in Sigma_C) min_(sigma_(N\\C) in Sigma_(N\\C)) EE_(G^C, s)^(sigma_C, sigma_(N\\C)) (rho(tau)) \
 $
 
 Since we are dealing with zero-sum properties, we have the following duality:
 $
   cl C cr P_(max=?) [psi](s) = cl N \\ C cr P_(min=?) [psi](s)\
-  cl C cr R^(r)_(max=?) [rho](s) = cl N \\ C cr R^(r)_(min=?) [rho](s)
+  cl C cr R^r_(max=?) [rho](s) = cl N \\ C cr R^r_(min=?) [rho](s)
 $
 
 
@@ -491,27 +491,27 @@ $
 $
 
 === Reward Properties
-Similarly to probabilistic properties, to find states that satisfy $cl C cr R^r_(~x)[rho]$, we first find $cl C cr R^(r)_(max=?) [rho]$ or $cl C cr R^(r)_(min=?) [rho]$ for all states, then compare the resulting expected rewards with $x$ using $~$. We explain how to compute $cl C cr R^(r)_(max=?) [rho]$.
+Similarly to probabilistic properties, to find states that satisfy $cl C cr R^r_(~x)[rho]$, we first find $cl C cr R^r_(max=?) [rho]$ or $cl C cr R^r_(min=?) [rho]$ for all states, then compare the resulting expected rewards with $x$ using $~$. We explain how to compute $cl C cr R^r_(max=?) [rho]$.
 
 For reward formulae $rho$, we consider each case separately.
 
 *Instantaneous Reward*
 
-We use value iteration to recursively compute the values of $V(cl C cr R^(r)_(max=?) [mono(I)^(=n)])$ for $0 <= n <= k$
+We use value iteration to recursively compute the values of $V(cl C cr R^r_(max=?) [mono(I)^(=n)])$ for $0 <= n <= k$
 
 $
-  & V(cl C cr R^(r)_(max=?)[mono(I)^(=n)])(s) = cases(r^r_state (s) & "if" n = 0, val(Z(s)^n) & "otherwise") \
-  Z(s)^n_(i,j) = & sum_(s' in S) delta^C (s, (a_i, b_j))(s') times V(cl C cr R^(r)_(max=?)[mono(I)^(=(n-1))])(s')
+  & V(cl C cr R^r_(max=?)[mono(I)^(=n)])(s) = cases(r^r_state (s) & "if" n = 0, val(Z(s)^n) & "otherwise") \
+  Z(s)^n_(i,j) = & sum_(s' in S) delta^C (s, (a_i, b_j))(s') times V(cl C cr R^r_(max=?)[mono(I)^(=(n-1))])(s')
 $
 
 *Bounded Cumulative Rewards*
 
-We use value iteration to recursively compute the values of $V(cl C cr R^(r)_(max=?) [mono(C)^(<= n)])$ for $0 <= n <= k$
+We use value iteration to recursively compute the values of $V(cl C cr R^r_(max=?) [mono(C)^(<= n)])$ for $0 <= n <= k$
 
 $
-  & V(cl C cr R^(r)_(max=?)[mono(C)^(<= n)])(s) = cases(0 & "if" n = 0, r^r_state (s) + val(Z(s)^n) & "otherwise") \
+  & V(cl C cr R^r_(max=?)[mono(C)^(<= n)])(s) = cases(0 & "if" n = 0, r^r_state (s) + val(Z(s)^n) & "otherwise") \
   Z(s)^n_(i,j) = & r^r_trans (s, (a_i, b_j)) +
-  sum_(s' in S) (delta^C (s, (a_i, b_j))(s') times V(cl C cr R^(r)_(max=?)[mono(C)^(<= (n-1))])(s'))
+  sum_(s' in S) (delta^C (s, (a_i, b_j))(s') times V(cl C cr R^r_(max=?)[mono(C)^(<= (n-1))])(s'))
 $
 
 *Expected Reachability*
@@ -542,10 +542,10 @@ $
   Z(s)^n_(i,j) = r^(gamma)_trans (s, (a_i, b_j)) + sum_(s' in S) delta^C (s, (a_i, b_j))(s') times v^(s')_(n-1)
 $
 
-We then perform a second value iteration with the original reward structure $r$ but with initial values from the previous value iteration to get the final values of $V(cl C cr R^(r)_(max=?)[mono(F) phi])$.
+We then perform a second value iteration with the original reward structure $r$ but with initial values from the previous value iteration to get the final values of $V(cl C cr R^r_(max=?)[mono(F) phi])$.
 
 $
-  V(cl C cr R^(r)_(max=?)[mono(F) phi])(s) = lim_(n->infinity) u^s_n\
+  V(cl C cr R^r_(max=?)[mono(F) phi])(s) = lim_(n->infinity) u^s_n\
   u^s_n = cases(
     0 & "if" s in Sat(phi),
     infinity & "if" s in S^rho_infinity,
@@ -558,7 +558,7 @@ $
 == Algebraic Decision Diagrams
 Symbolic probabilistic model checking uses decision diagrams and their operations to efficiently perform formal verification. As probabilities and rewards are real-valued, we use ADDs @algebraicDecisionDiagrams instead of Binary Decision Diagrams (BDDs) @bddSurvey, with the terminals having values from $RR$ rather than ${0, 1}$, to represent functions of the form $f: {0, 1}^n -> RR$.
 
-Many standard operations on BDDs have been generalised to ADDs. We summarise the main operations that we will be using below:
+Many standard BDD operations have been generalised to ADDs. We summarise the operations used below:
 
 $Apply(op, B_1, B_2)$ returns an ADD representing the function $f(s) = B_1(s) op B_2(s)$. Here, $op$ is a binary operator over the terminal values of the ADDs. Note that $x op y$ need not lie in the same domain as $x$ or $y$. We commonly use $op in {<, <=, =, !=, >=, >}$. We often write $Apply(op, B_1, B_2)$ with infix notation: $B_1 op B_2$ or as a Boolean function $op(B_1, B_2)$. We use non-standard conventions: $0 div 0 = 0 times infinity = 0 times -infinity = 0$ for $Apply(div, B_1, B_2)$ and $Apply(times, B_1, B_2)$, which are useful for normalising and masking.
 
@@ -581,7 +581,7 @@ Here, $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with ele
 == PRISM-games
 PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We use the PRISM-games modelling language for CSGs in this thesis, with our implementations extending PRISM-games with symbolic CSG verification.
 
-It currently implements an explicit-state CSG model checker that uses arrays and bitsets to represent vectors and sets. We will later use this as an oracle to verify the correctness of our symbolic implementations and as a point of comparison for benchmarking. Since caching previously solved matrix games can improve performance, we also implement a cached version of the explicit-state model checker to provide a more competitive comparison in @evaluationChapter.
+It currently implements an explicit-state CSG model checker that uses arrays and bitsets to represent vectors and sets. We use this as an oracle for our symbolic implementations and as a comparison point for benchmarking. Since caching previously solved matrix games can improve performance, we also implement a cached version of the explicit-state model checker to provide a more competitive comparison in @evaluationChapter.
 
 Since there is existing code to lex and parse PRISM-games CSG models, when constructing symbolic models, we can directly take as input the abstract syntax tree of the models.
 
@@ -2105,7 +2105,7 @@ Each flame graph can be divided roughly into five main regions.
     [Time spent doing symbolic operations like `MVMult` and `ReplaceVars`, which are used to construct `Z` symbolically for all states.],
 
     [C],
-    [Time within hybrid `Val` not doing LP solving: pre-processing, building each matrix game for each state out of `Z` and rebuilding the ADD after solving the matrix game.],
+    [Time within hybrid `Val` not doing LP solving: pre-processing, building each distinct matrix game represented by a relevant sub-ADD of `Z` and rebuilding the ADD after solving the matrix game.],
 
     [D], [Time spent building the linear program for each matrix game and solving it with the LP solver.],
     [Unlabelled], [The rest of the time, including model construction],
