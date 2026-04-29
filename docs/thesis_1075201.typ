@@ -183,7 +183,7 @@ We implement these techniques efficiently in the PRISM-games model checker and e
 
   *Plotting and formatting*: I used GitHub Copilot while writing Python scripts to format the results of my benchmarks into tables for @evaluationChapter.
 
-  *Spelling and grammar*: I used ChatGPT to help address issues with grammar or clarity within parts of the thesis which seemed verbose or awkward.
+  *Spelling and grammar*: I used ChatGPT to help address issues with grammar or clarity within parts of the thesis that seemed verbose or awkward.
 
   #linebreak()
 
@@ -256,7 +256,7 @@ The problem can be decomposed into two largely independent components: the symbo
 
 While much of the existing theory and algorithms used in PRISM-games for other probabilistic models could, in principle, be reused, the modelling language for CSGs differs substantially from that of MDPs and TSGs. In particular, action labels define concurrent player actions rather than module synchronization, and transitions may reference primed variables to enable coordinated updates across modules. These features necessitate the development of new algorithms for symbolic construction.
 
-Standard CSG model checking algorithms rely on value iteration combined with the construction and solution of a matrix game at each state. In explicit-state implementations, these matrix games are typically solved using linear programming. However, classical linear programming methods, such as the Simplex algorithm, along with subroutines such as LU decomposition and Gaussian elimination, are known not to work well with Algebraic Decision Diagrams (ADDs) as these methods use operations that permute the structure of the matrices @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses.
+Standard CSG model checking algorithms rely on value iteration combined with the construction and solution of a matrix game at each state. In explicit-state implementations, these matrix games are typically solved using linear programming. However, classical linear programming methods, such as the simplex algorithm, along with subroutines such as LU decomposition and Gaussian elimination, are known not to work well with Algebraic Decision Diagrams (ADDs) as these methods use operations that permute the structure of the matrices @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses.
 
 This motivates the development of new symbolic minimax algorithms, or alternatively hybrid approaches that combine symbolic operations with explicit linear programming.
 
@@ -271,7 +271,7 @@ These symbolic algorithms require, as a subroutine, the computation of minimax v
 
 We develop an efficient implementation of the proposed techniques within the PRISM-games model checker using Java bindings to the University of Colorado Decision Diagram (CUDD) @CUDDLibrary library. This includes optimisations such as ADD minimisation via restriction @ADDRestrictPaper and dynamic variable reordering that have not been previously considered in PRISM-games.
 
-We perform a detailed experimental evaluation on a variety of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage across the board compared to existing explicit-state approaches, alongside highly competitive verification times that outperform explicit-state methods for checking probability-based properties.
+We perform a detailed experimental evaluation on a variety of real-world case studies, comparing the time taken for different stages of the model checking process, and use profiling to identify bottlenecks in the algorithms. Our results demonstrate significant improvements in memory usage in almost all cases compared to existing explicit-state approaches, alongside highly competitive verification times that outperform explicit-state methods for checking probability-based properties.
 
 = Related Work <relatedWorkChapter>
 This chapter situates our work relative to explicit-state model checking for CSGs and symbolic probabilistic verification for other stochastic models.
@@ -286,7 +286,7 @@ An alternative approach to value iteration is policy iteration (also known as st
 PRISM-games provides a widely used implementation of these techniques, supporting CSG modelling and verification for both zero-sum and more general solution concepts @prismGames. Despite these advances, explicit-state representations (bitsets for state sets; arrays/matrices for vectors and transitions) remain a limiting factor for scalability on large models.
 
 == Symbolic Verification for DTMCs, MDPs and TSGs
-Symbolic model checking represents large state spaces and transition relations compactly using decision diagrams @originalSymbolicModelChecking. For probabilistic systems, symbolic approaches based on ADDs have been particularly successful for Discrete Time Markov Chains (DTMCs) and MDPs, combining symbolic model construction with verification algorithms expressed as decision-diagram operations (e.g., abstraction and matrix-vector multiplication) @deAlfaro2000 @DaveThesis.
+Symbolic model checking represents large state spaces and transition relations compactly using decision diagrams @originalSymbolicModelChecking. For probabilistic systems, symbolic approaches based on ADDs have been particularly successful for discrete-time Markov Chains (DTMCs) and MDPs, combining symbolic model construction with verification algorithms expressed as decision-diagram operations (e.g., abstraction and matrix-vector multiplication) @deAlfaro2000 @DaveThesis.
 
 This framework has also been extended to TSGs by incorporating state ownership into the symbolic transition representation and applying min/max operations according to the controlling player @symbolicVerificationTurnBasedStochasticGames. These results demonstrate that symbolic representations can substantially reduce memory consumption and enable verification of models beyond the reach of explicit-state engines.
 
@@ -404,11 +404,11 @@ A reward formula $rho$ can include the instantaneous reward operator $mono(I)^(=
 
 $
   rew(r, tau)(mono(I)^(=k)) & := r^r_state (s_k) \
-  rew(r, tau) (mono(C)^(<=k)) & := r(tau(. .k)) = sum_(i=1)^k (r^r_state (s_i) + r^r_trans (s_(i-1), arrow(a)_i))\
+  rew(r, tau) (mono(C)^(<=k)) & := r(tau(. .k)) = sum_(i=0)^(k-1) (r^r_state (s_i) + r^r_trans (s_(i), arrow(a)_(i+1)))\
   rew(r, tau) (mono(F) phi) & := cases(r(tau(. .k)) "where" s_k ent phi "and" forall i < k space (s_i nent phi) &"if" exists k "s.t." s_k ent phi, infinity &"otherwise") \
 $
 
-We note that $rew(r, tau) (mono(C)^(<=k))$ and $rew(r, tau) (mono(F) phi)$ intentionally do not include $r^r_state (s_0)$.
+We note that $rew(r, tau) (mono(C)^(<=k))$ and $rew(r, tau) (mono(F) phi)$ intentionally do not include $r^r_state (s_k)$.
 
 === Quantitative Queries <quantitativeQueries>
 In addition to the above properties that have a boolean satisfaction value, we also have quantitative queries that ask for the maximum/minimum probability or expected reward a coalition can achieve.
@@ -448,7 +448,7 @@ For path formulae $psi$, we consider each case separately.
 
 *Next*
 
-This reduces to solving a single matrix game:
+This reduces to solving a single matrix game for each state:
 
 $ V(cl C cr P_(max=?)[mono(X) phi])(s) = val(Z(s)) $
 
@@ -505,9 +505,16 @@ $
 
 *Expected Reachability*
 
-While we allow both positive and negative rewards, these need to meet standard conditions @automaticVerificationOfConcurrentStochasticSystems ensuring the convergence of the following value iteration algorithm for computing $V(cl C cr R^(r)_(max=?)[mono(F) phi])$.
+While we allow both positive and negative rewards, these need to meet standard conditions @automaticVerificationOfConcurrentStochasticSystems ensuring the correctness and convergence of the following algorithm for computing $V(cl C cr R^(r)_(max=?)[mono(F) phi])$.
 
 We need to use value iteration twice to compute $V(cl C cr R^(r)_(max=?)[mono(F) phi])$. We first start by finding the set of states for which the reward is infinite $S^rho_infinity$. This contains exactly the states where $cl C cr P_(max=?) [mono(F) phi] < 1$. At these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl C cr P_(max=1) [mono(F) phi]$ which we can use the pre-computation algorithm for the unbounded until probabilistic property to find.
+
+#extra[
+  We can say that the states where $cl C cr P_(max=?) [mono(F) phi] < 1$ have infinite expected rewards only because of the assumption:
+  ```
+  For reachability rewards (ρ = Fc φ) we require all negative rewards are associated with state-action pairs that reach a target or absorbing state with probability 1.
+  ```
+]
 
 We then select a $gamma > 0$ and construct $r_gamma = (r_state^gamma, r_trans^gamma)$ with
 
@@ -601,7 +608,7 @@ We target CSG models that can be represented with the following grammar:
   trans_reward    := "[" action_list "]" guard ":" expr ";"
   ```] <prismCSGGrammar>
 
-The PRISM-games CSG model also allows additional syntactic sugar for renaming of variables to easily generate similar modules, type inference of constants, etc. We will not discuss these here as such programs can be rewritten in the above grammar in a straightforward manner. We also do not deal with global variables since it is possible to rewrite CSG models with global variables to put the global variables them into a non-player controlled module.
+The PRISM-games CSG model also allows additional syntactic sugar for renaming of variables to easily generate similar modules, type inference of constants, etc. We will not discuss these here as such programs can be rewritten in the above grammar in a straightforward manner. We also do not deal with global variables since it is possible to rewrite CSG models with global variables to put the global variables into a non-player-controlled module.
 
 For example, @macExamplePrismCode is a CSG model of 2 processes trying to transmit over a shared channel, adapted from @mediaAccessControlExamplePaper.
 
@@ -643,13 +650,13 @@ rewards "r2"
 endrewards
 ```] <macExamplePrismCode>
 
-In CSG models, modules are either player controlled or non-player controlled. At each time-step, each player chooses an action that is executable in all of their controlled modules. Non-player controlled modules serve to react to player actions, with their command selected based on the action tuple selected. All modules then execute simultaneously, resulting in a probabilistic transition to the next state. Variables are either primed or non-primed, where primed variables represent the next state of the variable after a command is executed.
+In CSG models, modules are either player controlled or non-player-controlled. At each time-step, each player chooses an action that is executable in all of their controlled modules. non-player-controlled modules serve to react to player actions, with their command selected based on the action tuple selected. All modules then execute simultaneously, resulting in a probabilistic transition to the next state. Variables are either primed or non-primed, where primed variables represent the next state of the variable after a command is executed.
 
 We say a command is valid with respect to a state if its guard is satisfied by that state. We say a command is active with respect to a state and action tuple if it is valid with respect to that state and its action(s) are a subset of the action tuple.
 
 For player controlled modules, each command's `action_list` must contain at least one action, and the first action must be controlled by that player. All other actions are from different players. For any state, consider all valid commands. If any commands have action $a$ as the first action in the action list, then these commands must form a complete partition over the other actions that can be taken by the other players. This ensures that whenever action $a$ is available to the player, the resulting behaviour is defined regardless of the actions taken by the other players.
 
-For non-player controlled modules, each command's action list similarly can contain multiple actions, all from different players, but is also allowed to be empty. For the model to be well-defined, there can be at most 1 active command for any given state and action tuple combination. If there are 0 active commands, the module simply remains in the same state.
+For non-player-controlled modules, each command's action list similarly can contain multiple actions, all from different players, but is also allowed to be empty. For the model to be well-defined, there can be at most 1 active command for any given state and action tuple combination. If there are 0 active commands, the module simply remains in the same state.
 
 Within a single command, the probabilities of all outcomes must sum to 1. This ensures that the probability distribution over next states is well-defined. The `guard` must only consist of non-primed variables and can be over any variables, including those from other modules. The `expr` can consist of both non-primed and primed variables and can be over variables from any modules. `update_element`s within an `update` must update distinct primed variables belonging to the module in which the command is defined.
 
@@ -798,7 +805,7 @@ $
   Avail: & S times product_(p in N) Act_p -> {0, 1}
 $
 
-Where $Act_i$ is the set of ADD variables that encode actions for player $i$, with the addition of the idle action $bot_p$. If $Avail(s, arrow(a)) = 0$, then we require $T(s, arrow(a), s') = 0$ for all $s'$.
+Where $Act_p$ denotes the ADD variables used to encode the action chosen by player $p$, including the encoding of $bot_p$. If $Avail(s, arrow(a)) = 0$, then we require $T(s, arrow(a), s') = 0$ for all $s'$.
 
 For each reward structure, we want to construct ADDs that represent the 2 reward functions:
 $
@@ -834,7 +841,7 @@ Before constructing the ADDs, we declare the following groups of ADD variables.
 
 Variable ordering is important for keeping ADDs compact and efficient.
 
-We use the typical interleaved ordering for current-states and next-state variables that is used in PRISM-games for symbolic representation of MDPs and TSGs @DaveThesis.
+We use the typical interleaved ordering for current-state and next-state variables that is used in PRISM-games for symbolic representation of MDPs and TSGs @DaveThesis.
 
 For action variables, we can decide to order them before, interleaved with, or after the state variables. However, to make the hybrid solver in @hybridVal work, we will need to order all action variables after all state variables.
 
@@ -872,13 +879,13 @@ $ Mu_(i, j) = Xi_(i, j, 1) and ... and Xi_(i, j, q) $
 We also potentially need to modify $mu_(i,j)$ from what is seen in the CSG model's description to include constant update elements of the form $v' = v$ for all variables $v$ that are owned by the module but not changed by the command. Otherwise, there will be additional degrees of freedom that allow unintended transitions in the overall transition ADD. We can handle these unchanged variables while only considering each command separately, since in each module only 1 command will be the active command for any state and action tuple, and furthermore, variables can only be modified by the module that owns them.
 
 We then construct a BDD $Alpha$ to encode the action list, such that
-$ Alpha_i (a_1, ..., a_h) = cases(1 "if" a_alpha_j = alpha_j forall j " " in [1..n], 0 " otherwise") $
+$ Alpha_i (a_1, ..., a_h) = cases(1 "if" a_alpha_j = alpha_j forall j " " in [1..h], 0 " otherwise") $
 
 where $a_alpha_j$ is the action selected by its player $p_(alpha_j)$.
 
-We do so by creating BDDs $Alpha_(i,j) : Act_j -> BB$ that represent whether action $alpha_j$ is selected by $p_(alpha_j)$. In our implementation actions of player $p$ are binary encoded by $Act_p$, thus we order all the actions of each player and $Alpha_(i, j)$ is constructed based on the binary representation of $alpha_j$'s index amongst the actions of $p_(alpha_j)$.
+We do so by creating BDDs $Alpha_(i,j) : Act_p_(alpha_j) -> BB$ that represent whether action $alpha_j$ is selected by $p_(alpha_j)$. In our implementation actions of player $p$ are binary encoded by $Act_p$, thus we order all the actions of each player and $Alpha_(i, j)$ is constructed based on the binary representation of $alpha_j$'s index amongst the actions of $p_(alpha_j)$.
 
-We next set $Alpha_i = and.big_(j in [1..n]) Alpha_(i,j)$. The action variables for players with none of their actions mentioned in the action list don't affect the validity of the command, which is the intended semantics.
+We next set $Alpha_i = and.big_(j in [1..h]) Alpha_(i,j)$. The action variables for players with none of their actions mentioned in the action list don't affect the validity of the command, which is the intended semantics.
 
 We construct BDD $Gamma_i$ to encode the guard, such that $Gamma_i (s) = 1$ iff $gamma_i (s)$ holds. This is done by recursing over the structure of the guard, and is the same as what is done in symbolic model checking of MDPs and TSGs.
 
@@ -896,7 +903,7 @@ $
 where $Mu^M_id$ is the identity relation over the state variables of module $M$ and $Zeta_"active"^M$ is the BDD representing whether any command in module $M$ is active with respect to the current state and action tuple.
 
 We can then combine all the ADDs for non-player modules together by multiplying them together, adding the idle transition, since they happen synchronously.
-$ T_"non-player" = product_(forall P, M in.not Modules_p) (Theta^M + Kappa_id^M) $
+$ T_"non-player" = product_("non-player module" M) (Theta^M + Kappa_id^M) $
 
 For player modules, we cannot construct an idle action only based on the guards of commands within the module. The condition for the idle action being available is the disjunction of each module having no available actions. We thus need to consider all modules of a specific player before being able to construct the idle transitions for the player's modules.
 
@@ -910,7 +917,7 @@ This means that for each player $p$ and action $a$ of $p$, we should export from
 
 We can then join these separately to form the identity update for all the player's modules:  $product_(M in Modules_p) Mu^M_id$, as well as the condition for the idle action being available:
 $
-  Stuck_p & = product_(a in Act_p) Stuck_(p, a) = product_(a in Act_p) not product_(M in Modules_p) "Available"_(p, a)^(M)
+  Stuck_p & = product_(a in A_p \\ {a_bot_p}) Stuck_(p, a) = product_(a in A_p \\ {a_bot_p}) not product_(M in Modules_p) "Available"_(p, a)^(M)
 $
 
 We then combine this together with the rest of the module transitions for player $p$ via
@@ -946,13 +953,13 @@ A state reward item has the form:
 $ upsilon_i = gamma_i : rho_i $
 
 A transition reward item has the form:
-$ iota_i = [alpha_(i,1), alpha_(i,2), ..., alpha_(i,n)] space gamma_i : rho_i $
+$ iota_i = [alpha_(i,1), alpha_(i,2), ..., alpha_(i,h)] space gamma_i : rho_i $
 
 where $alpha_(i, j)$ are actions, all from different players, $gamma_i$ is a guard, and $rho_i$ is a reward expression.
 
 Similar to the translation of each command, we translate each reward item separately and merge them together.
 
-Suppose there are $n$ state reward items and $m$ transition reward items. For each state reward item $upsilon_i$, we construct an ADD to represent the reward for being in specific states as
+Suppose there are $q$ state reward items and $m$ transition reward items. For each state reward item $upsilon_i$, we construct an ADD to represent the reward for being in specific states as
 $ Upsilon_i & = Gamma_i times Rho_i $
 
 #extra[
@@ -968,7 +975,7 @@ where $Alpha_i$ and $Gamma_i$ are constructed similarly as in the command transl
 
 Since all reward elements independently contribute to the overall reward as part of a sum, we can combine them via:
 $
-  R_state & = sum_(i=1)^n Upsilon_i \
+  R_state & = sum_(i=1)^q Upsilon_i \
   R_trans & = sum_(i=1)^m Iota_i
 $
 
@@ -1142,18 +1149,22 @@ $
                                    Avail_(N\\C), \
                                    & ForAll(
                                      S', \
-                                     & Implies(T_det, ReplaceVars(S |-> S', Y))
+                                     & Implies(T_+, ReplaceVars(S |-> S', Y))
                                    )
                                  )
                                ) \
   B_X (A) = Avail_(N\\C) and & ThereExists(
                                  Act_C, Avail_C and A and \
-                                 & ThereExists(S', T_det and ReplaceVars(S |-> S', X))
+                                 & ThereExists(S', T_+ and ReplaceVars(S |-> S', X))
                                ) \
              Apre_C (Y, X) = & ForAll(Act_(N\\C), Implies(Avail_(N\\C), B_X (A_Y))) \
 $
 
-Where $ Avail_D : S times Act_D -> {0, 1} = ThereExists(Act_(N\\D), Avail) $
+Where
+$
+                        Avail_D : S times Act_D -> {0, 1} = & ThereExists(Act_(N\\D), Avail) \
+  T_+ : S times Act_C times Act_(N\\C) times S' -> {0, 1} = & T > Constant(0)
+$
 
 #extra[
   The $Avail_C$ in $Avail_C and A and ...$ is theoretically not required if we always call $B_X$ on $A_Y$ since we already apply conjugation with $Avail_C$ at the top most level of computing $A_Y$, but for generality, we leave it.
@@ -1196,30 +1207,30 @@ $
 
 And then finally
 
-$ v(cl C cr P_(max=0)(phi_1 until() phi_2)) = x_N union v(cl N\\C cr P_(max=1) (not phi_2 until() not phi_1)) $
+$ v(cl C cr P_(max=0)(phi_1 until() phi_2)) = x_infinity union v(cl N\\C cr P_(max=1) (not phi_2 until() not phi_1)) $
 
 The fixed point computation can be done symbolically via:
 $
-  X_0 = & V_uni - V(phi_2)       && \
-  X_n = & (V_uni - V(phi_2)) and && ThereExists(
-                                      Act_(N\\C), Avail_(N\\C) and \
-                                      & && ForAll(
-                                        Act_C, Implies(
-                                          Avail_C, \
-                                          & && ForAll(
-                                            S', \
-                                            & && Implies(T_det, ReplaceVars(S |-> S', X_(n-1)))
-                                          )
-                                        )
-                                      )
-                                    ) \
+  X_0 = & V_uni and not V(phi_2)       && \
+  X_n = & (V_uni and not V(phi_2)) and && ThereExists(
+                                            Act_(N\\C), Avail_(N\\C) and \
+                                            & && ForAll(
+                                              Act_C, Implies(
+                                                Avail_C, \
+                                                & && ForAll(
+                                                  S', \
+                                                  & && Implies(T_+, ReplaceVars(S |-> S', X_(n-1)))
+                                                )
+                                              )
+                                            )
+                                          ) \
 $
 
 Since $X$ has states removed from it monotonically, this will finish in at most $|V_uni|$ iterations.
 
 Finally, we combine both parts to get
 
-$ V(cl C cr P_(max=0)(phi_1 until() phi_2)) = X_N or V(cl N\\C cr P_(max=1) (not phi_2 until() not phi_1)) $
+$ V(cl C cr P_(max=0)(phi_1 until() phi_2)) = X_infinity or V(cl N\\C cr P_(max=1) (not phi_2 until() not phi_1)) $
 
 Since this uses the Prob 1 algorithm, the total number of iterations taken is $O(|V_uni|^2)$.
 
@@ -1283,7 +1294,7 @@ $
 and return $V(cl C cr R_(max=?) [mono(C)^(<=n)]) = V_n$.
 
 === Expected Reachability
-To compute $V(cl C cr R_(max=?) [mono(F) phi])$, we first use $V_(max=infinity) = V_uni - V(cl C cr P_(max=1)(mono(F) phi))$ via the pre-computation algorithm in @prob1Algorithm.
+To compute $V(cl C cr R_(max=?) [mono(F) phi])$, we first use $V_(max=infinity) = V_uni and not V(cl C cr P_(max=1)(mono(F) phi))$ via the pre-computation algorithm in @prob1Algorithm.
 
 We next construct $R_gamma = (R_state^gamma, R_trans^gamma)$ via
 
@@ -1299,6 +1310,7 @@ $
 Analogous to maximum probabilistic reachability, we focus only on states whose expected rewards are not known to be infinite or zero and use `Restrict` to minimise the size of the ADDs.
 
 $
+             V_phi = & V(phi) \
            Avail_? = & Avail times (not V_(max=infinity) and not V_phi) \
   R_(state?)^gamma = & R_state^gamma times (not V_(max=infinity) and not V_phi) \
   R_(trans?)^gamma = & Restrict(Restrict(R_trans^gamma, Avail_?), ReplaceVars(S |-> S', V_uni)) \
@@ -1334,7 +1346,7 @@ In this section, we describe a novel fully symbolic implementation of $Val(Z, Av
 
 Rather than adapting from linear programming, we focus on regret matching, which has control flow independent of the payoff matrix entries, naturally allowing for a symbolic adaptation.
 
-We first ignore coalitions and consider two-player zero-sum games with action sets $Act_A$ and $Act_B$ for players A (maximiser) and B (minimiser) respectively.
+We first ignore coalitions and consider two-player zero-sum games with action sets $A_A$ and $A_B$ for players A (maximiser) and B (minimiser) respectively.
 
 The payoff matrices for all states are represented as a single ADD
 
@@ -1357,7 +1369,8 @@ $ X_A: Act_A -> S -> [0, 1]\ X_B: Act_B -> S -> [0, 1] $
 
 We generate the BDD $Avail_p$ that indicates which actions are available to player $p$ at state $s$ and use it to minimise the size of $Z$ via `Restrict`.
 $
-    Avail_p: S times Act_p -> {0, 1} = & ThereExists(Act_(not p), Avail) \
+    Avail_A: S times Act_A -> {0, 1} = & ThereExists(Act_B, Avail) \
+    Avail_B: S times Act_B -> {0, 1} = & ThereExists(Act_A, Avail) \
   Z_Avail: S -> Act_A -> Act_B -> RR = & Restrict(Z, Avail)
 $
 
@@ -1382,7 +1395,7 @@ $
 $
 
 #extra([
-  At this stage $U_p^((t))$ is $0$ for all irrelevant states since in the $MVMult$, we multiply $Z_Avail$ with $X_(not p)^((t-1))$. $X_(not p)^((t-1))$ is zero for irrelevant states so the multiplication zeros out the irrelevant states in the result.
+  At this stage $U_p^((t))$ is $0$ for all irrelevant states since in the $MVMult$, we multiply $Z_Avail$ with $X_(not p)^((t-1))$. $X_(not p)^((t-1))$ is zero for irrelevant states so the multiplication zeros out the irrelevant states in the result.#footnote[Where $not p$ refers to the opposing player]
 
   However, for relevant states $U_p^((t))(s, a)$ can be non-zero for unavailable $act_p$ in $s$.
 ])
@@ -1539,12 +1552,12 @@ A benefit of this fully symbolic implementation is that it is independent of var
 
 In this section, we describe an efficient hybrid implementation of $Val(Z, Avail, Act_C, Act_(N\\C))$ for the model checking algorithms in @symbolicModelCheckingCSGs.
 
-This algorithm relies on action ADD variables being ordered after current-state variables. The core idea is that sub-ADDs rooted at action variables represent single matrix games, and the relevant roots are those that are also cofactors of current/next-state nodes (the coloured nodes in @hybridValImg). For each such sub-ADD, we extract the matrix game explicitly, solve it via linear programming, and substitute the subtree with a constant representing the matrix-game value (the square coloured nodes in @hybridValImg).
+This algorithm relies on action ADD variables being ordered after current-state variables. The core idea is that sub-ADDs rooted at action variables represent single matrix games, and the relevant roots are those that are also cofactors of current-state nodes (the coloured nodes in @hybridValImg). For each such sub-ADD, we extract the matrix game explicitly, solve it via linear programming, and substitute the subtree with a constant representing the matrix-game value (the square coloured nodes in @hybridValImg).
 
 #figure(
   caption: "Illustration of Relevant Sub-ADDs and Substitution",
 )[
-  #image("img/hybridVal.png")
+  #image("img/HybridVal.png")
 ] <hybridValImg>
 
 As a pre-processing step, we integrate the action availability information from $Avail$ into $Z$ by replacing invalid action tuples with the sentinel value $-infinity$.
@@ -1598,7 +1611,7 @@ For each identified matrix-game root node, we use @buildMatrixGameAlgorithm to b
           + entryMaxi $<-$ List[]
           + entryMini $<-$ List[]
           + entryPayoff $<-$ List[]
-          + *for each* non $- infinity$ path $p$ $in$ $u$:
+          + *for each* non $- infinity$ (expanded) path $p$ $in$ $u$:
             + entryMaxi.add($p$.restrictTo(maxiVars))
             + entryMini.add($p$.restrictTo(miniVars))
             + entryPayoff.add($p$.terminalValue())
@@ -1619,6 +1632,12 @@ For each identified matrix-game root node, we use @buildMatrixGameAlgorithm to b
     ]
   },
 ) <buildMatrixGameAlgorithm>
+
+#implNotes([
+  We loop over all expanded non $-infinity$ paths by using a recursive function that keeps track of the (action) variables that we have seen so far. If we have skipped one or more action variables, then we directly fork into 2 sub-calls for the two possible values of the earliest ordered skipped action variable. Otherwise, we proceed with recursing on the high and low child as normal.
+
+  For this to work, we need to ensure that the ordering of the action variables don't change from the fixed known ordering during the execution of `BuildMatrixGame`.
+])
 
 For each matrix game, we use the same linear-programming formulation as the explicit-state implementation @GabrielPhD to find its minimax value. Finally, we use @substituteTreesAlgorithm to generate a new ADD that represents the substitution of matrix subtrees with their minimax values. We take note to replace any $-infinity$ sentinel values back with 0.
 
@@ -1779,9 +1798,8 @@ For larger instances, either implementation may run out of memory (denoted as me
       table.cell(rowspan: 2)[*States*],
       table.cell(colspan: 3)[*Symbolic*],
       table.cell(colspan: 2)[*Explicit*],
-      table.cell(rowspan: 1)[*ADD \ Nodes*],
-      [*Cons. \ Time(s)*], [*Mem (Mb)*],
-      [*Cons. \ Time(s)*], [*Mem (Mb)*],
+      [*ADD \ Nodes*], [*Cons. \ Time(s)*], [*Mem (MB)*],
+      [*Cons. \ Time(s)*], [*Mem (MB)*],
     ),
 
     table.cell(rowspan: 3)[Jam4],
@@ -1837,7 +1855,7 @@ For larger instances, either implementation may run out of memory (denoted as me
   )
 ] <model_creation_results>
 
-@model_creation_results shows that symbolic model construction is almost always faster than the explicit-state approach and, in almost all cases, significantly more memory efficient. This behaviour is consistent with prior results for symbolic model checking of MDPs @DaveThesis and TSGs @symbolicVerificationTurnBasedStochasticGames. The one case where the symbolic implementation does not have a memory advantage is the User-Centric case study. We believe this model is ill-suited to ADD representation because it produces a wide variety of probability values as complex functions of the state, resulting in sparse ADDs with little sharing.
+@model_creation_results shows that symbolic model construction is almost always faster than the explicit-state approach and, in almost all cases, significantly more memory efficient. This behaviour is consistent with prior results for symbolic model checking of MDPs @DaveThesis and TSGs @symbolicVerificationTurnBasedStochasticGames. The main exception is the User-Centric case study, where the symbolic implementation runs out of memory on the tested instances. We believe this model is ill-suited to ADD representation because it produces a wide variety of probability values as complex functions of the state, resulting in sparse ADDs with little sharing.
 
 The primary reason for the improved speed is that symbolic construction builds the transition system in a compositional manner using ADD operations, avoiding explicit enumeration of the state space. In addition, symbolic reachability extends the set of reachable states simultaneously across all states, whereas the explicit-state approach must iterate over states individually. The memory efficiency can be explained by the more compact representation of the transition system and sets used during reachability.
 
@@ -2059,7 +2077,7 @@ Each flame graph can be divided into roughly five main parts.
     [C],
     [Time within hybrid `Val` not doing LP solving: pre-processing, building each matrix game for each state out of `Z` and rebuilding the ADD after solving the matrix game.],
 
-    [D], [Time spent to build the linear program for each matrix game and to solve it with the LP solver.],
+    [D], [Time spent building the linear program for each matrix game and to solve it with the LP solver.],
     [Unlabelled], [The rest of the time, including model construction],
   )
 ]
@@ -2068,7 +2086,7 @@ We can observe that in these cases, the ADD operations in region B, together wit
 
 These results indicate that the translation between the symbolic representation and the explicit matrix games in @hybridAlgorithm is not a major bottleneck for these test cases, as the time taken to build the matrix games and to rebuild the ADDs after solving the matrix games is relatively small in both cases.
 
-Improving performance further will likely require reducing the cost of ADD operations, for example through better variable orderings or a Val procedure that does not require action variables to appear at the bottom of the ADD.
+Improving performance further will likely require reducing the cost of ADD operations, for example through better variable orderings or a `Val` procedure that does not require action variables to appear at the bottom of the ADD.
 
 = Conclusion
 In this project, we have developed both the theory and an implementation of a symbolic model checking approach for CSGs. To the best of our knowledge, this is the first symbolic model checking framework for CSGs.
@@ -2082,17 +2100,17 @@ Finally, through detailed profiling of our implementation, we have identified th
 == Further Work
 In this work, we have focused on a restricted subset of the full rPATL logic for CSGs. In particular, we have not considered properties involving more than two coalitions, general-sum objectives or multi-objective properties. While existing explicit-state techniques for some of these extensions have been explored in the literature @correlatedEquilibriaAndFairnessInCSGs, it remains an open question how effectively they can be adapted to a symbolic setting.
 
-#extra[
-  Additionally, our stopping criterion for value iteration uses a fixed threshold and provides no guarantees on computed error bounds. Future work could incorporate existing techniques @grobelna2025stoppingcriteriavalueiteration for determining more principled stopping criteria.
-]
-
-Next, our implementation explicitly avoids multi-threading to provide a fair comparison to the single-threaded implementation of the explicit-state approach. However, there are many opportunities to parallelise both algorithm type. It is particularly interesting to consider multi-threaded decision diagram libraries like Sylvan @SylvanDD and OxiDD @oxidd24. Thus, future work could involve optimising both approaches for multi-threading and comparing their performance in a parallel setting.
+Next, our implementation explicitly avoids multi-threading to provide a fair comparison to the single-threaded implementation of the explicit-state approach. However, there are many opportunities to parallelise both algorithmic approaches. It is particularly interesting to consider multi-threaded decision diagram libraries like Sylvan @SylvanDD and OxiDD @oxidd24. Thus, future work could involve optimising both approaches for multi-threading and comparing their performance in a parallel setting.
 
 Another important direction for future work is strategy synthesis. Although the algorithms developed in this project perform the computation of optimal strategies, additional work is required to extract and present these strategies in a form suitable for practical use.
 
-There is also considerable scope for improving the regret matching based symbolic approach. The area of regret minimisation is rapidly evolving, with several recent algorithmic variants proposed in the literature @scalaInvariantRM. Investigating how these approaches can be translated into a symbolic form, and how they compare empirically to discounted regret matching, is a promising avenue for future research.
+There is also considerable scope for improving the regret-matching-based symbolic approach. The area of regret minimisation is rapidly evolving, with several recent algorithmic variants proposed in the literature @scalaInvariantRM. Investigating how these approaches can be translated into a symbolic form, and how they compare empirically to discounted regret matching, is a promising avenue for future research.
 
 Finally, symbolic model checking could be extended to richer variants of CSGs, such as robust CSGs @robustCSGs, which explicitly model uncertainty in transition probabilities. Extending symbolic techniques to these models would further broaden the applicability of formal verification for complex multi-agent systems.
+
+#extra[
+  For both the explicit and symbolic approaches, our stopping criterion for value iteration uses a fixed threshold and provides no guarantees on computed error bounds. Future work could incorporate existing techniques @grobelna2025stoppingcriteriavalueiteration for determining more principled stopping criteria.
+]
 
 #pagebreak()
 #bibliography("works.bib", style: "springer-lecture-notes-in-computer-science")
