@@ -258,7 +258,7 @@ While much of the existing theory and algorithms used in PRISM-games for other p
 
 Standard CSG model checking algorithms rely on value iteration combined with the construction and solution of a matrix game at each state. In explicit-state implementations, these matrix games are typically solved using linear programming.
 
-However, classical linear programming methods, such as the simplex algorithm, along with subroutines such as pivoting and matrix factorisation, are known not to work well with Algebraic Decision Diagrams (ADDs) as they are data-dependent transformations that permute the structure of the matrices @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses.
+However, classical linear programming methods, such as the simplex algorithm, along with subroutines such as pivoting and matrix factorisation, are known not to work well with Algebraic Decision Diagrams (ADDs) as they are data-dependent transformations that alter the structure of the matrices @algebraicDecisionDiagrams @symbolicModelCheckingofProbabilisticProcesses.
 
 This motivates the development of new symbolic minimax algorithms, or alternatively hybrid approaches that combine symbolic operations with explicit linear programming.
 
@@ -283,7 +283,7 @@ Probabilistic model checking has been extensively studied for MDPs and stochasti
 
 For two-coalition zero-sum objectives, the standard approach is value iteration where each iteration requires computing the minimax value of a two-player normal-form game induced at each state @deAlfaro2007 @quantitativeSolutionOmegaRegularGames @KNPS18. In practice, explicit implementations typically solve these matrix games via linear programming @MultiAgentVerificationAndControlWithPMC. For infinite-horizon objectives, qualitative pre-computation based on (nested) fixed-point computations can accelerate convergence by identifying states with value 0 or 1 a priori @AlternatingTimeLogic @concurrentOmegaRegularGames.
 
-An alternative approach to value iteration is policy iteration (also known as strategy improvement). In this approach, one alternates between computing the values that result from a fixed strategy profile and improving the strategy profile based on the computed values @strategyImprovementForCSGs @winnicki2023PolicyIterationMarkovGames @Tripathi2011. However, this approach is less well-supported by existing tools and thus is not the focus of this thesis.
+An alternative approach to value iteration is policy iteration (also known as strategy improvement). In this approach, one alternates between computing the values that result from a fixed strategy profile and improving the strategy profile based on the computed values @strategyImprovementForCSGs @winnicki2023PolicyIterationMarkovGames @Tripathi2011. However, this approach has less mature tool support and thus is not the focus of this thesis.
 
 PRISM-games provides a widely used implementation of these techniques, supporting CSG modelling and verification for both zero-sum and more general solution concepts @prismGames. Despite these advances, explicit-state representations (bitsets for state sets; arrays/matrices for vectors and transitions) remain a limiting factor for scalability on large models.
 
@@ -307,7 +307,7 @@ $ G = (N, S, S_initial, A, Delta, delta, AP, L) $
 where:
 - $N = {1,...,n}$ is a finite set of players
 - $S$ is a finite set of states that the game can be in
-- $S_initial subset.eq S$ is the set of initial states
+- $S_initial subset.eq S$ is the non-empty set of initial states
 - $A = A_1 times ... times A_n$ where
   - $A_p$ is a finite set of actions of player $p in N$ with $A_i inter A_j = emptyset$ for all $i != j$
   - and $bot_p$ is the idle action for player $p$, with $bot_p in A_p$ for every $p in N$
@@ -320,7 +320,7 @@ $G$ starts in some $s in S_initial$. At each state, each player $p in N$ will ch
 
 The selection of actions $arrow(a) = (a_1, ..., a_n) in A$ is the "action tuple" chosen, which results in a probabilistic transition to another state $s'$ according to the distribution $delta(s, arrow(a))$.
 
-A strategy of player $p$ is a function $sigma_p: "FPaths"_G -> Dist(A_p)$ assigning a probability distribution over $p$'s actions based on the observed finite history of states and other players' actions. A strategy profile is a tuple of strategies, one for each player, i.e. $sigma = (sigma_1, ..., sigma_n)$.
+A strategy of player $p$ is a function $sigma_p: "FPaths"_G -> Dist(A_p)$ assigning a probability distribution over $p$'s enabled actions based on the observed finite history of states and other players' actions. A strategy profile is a tuple of strategies, one for each player, i.e. $sigma = (sigma_1, ..., sigma_n)$.
 
 The set of possible strategies for player $p$ is denoted as $Sigma_p$, and the set of possible strategy profiles is $Sigma = Sigma_1 times ... times Sigma_n$.
 
@@ -353,10 +353,10 @@ where:
 - $~ in {<, <=, >=, >}$
 - $k in NN, q in QQ inter [0, 1], x in QQ$
 
-For notational convenience, we define the "finally" and the "globally" operators for path formulae:#footnote[
+For notational convenience, we define the "finally" and the "globally" operators for path formulae#footnote[
   Safety property proofs reduce to reachability property proofs, so we only focus on the latter.
   $ cl C cr P_(max=?) [mono(G) phi](s) = cl C cr P_(max=?) [not (mono(F) (not phi))](s) = 1 - cl C cr P_(min=?) [mono(F) (not phi)](s) $
-]
+]:
 $
   cl C cr P_(~q)[mono(F) phi] & := cl C cr P_(~q)["true"until() phi] \
   cl C cr P_(~q)[mono(G) phi] & := cl C cr P_(~q)[not (mono(F) (not phi))] \
@@ -513,7 +513,7 @@ $
 
 While we allow negative rewards, we need the following assumption to ensure the correctness and convergence of the algorithm for computing $V(cl C cr R^r_(max=?)[mono(F) phi])$:
 
-From any state $s$ where $r_state (s) < 0$ or $r_trans (s, a) < 0$ for some action $a$, under all profiles of $G$, with probability $1$ we reach either a state satisfying $phi$ or a state where all rewards are zero and which cannot be left.
+From any state $s$ where $r^r_state (s) < 0$ or $r^r_trans (s, overline(a)) < 0$ for some action tuple $overline(a)$, under all profiles of $G$, with probability $1$ we reach either a state satisfying $phi$ or a state where all rewards are zero and which cannot be left.
 
 We need to use value iteration twice to compute $V(cl C cr R^r_(max=?)[mono(F) phi])$. We first start by finding the set of states for which the reward is infinite $S^rho_infinity$. This contains exactly the states where $cl C cr P_(<1) [mono(F) phi]$. At these states, $C$ can try to avoid reaching $phi$ forever, and since the probability of reaching $phi$ is less than 1, there is a non-zero probability of never reaching $phi$, resulting in an infinite expected reward. This can be found as the complement of states with $cl C cr P_(min=1) [mono(F) phi] = cl N\\C cr P_(max=1) [mono(F) phi]$ which we can use the pre-computation algorithm for the unbounded until probabilistic property to find.
 
@@ -555,7 +555,7 @@ Symbolic probabilistic model checking uses decision diagrams and their operation
 
 Many standard operations on BDDs have been generalised to ADDs. We summarise the main operations that we will be using below:
 
-$Apply(op, B_1, B_2)$ returns an ADD representing the function $f(s) = B_1(s) op B_2(s)$. Here, $op$ is a binary operator over the terminal values of the ADDs. Note that $x op y$ need not lie in the same domain as $x$ or $y$. We commonly use $op in {<, <=, =, !=, >=, >}$. We often write $Apply(op, B_1, B_2)$ with infix notation: $B_1 op B_2$ or as a boolean function $op(B_1, B_2)$. We define special cases $0 div 0 = 0 times infinity = 0 times -infinity = 0$ when using $Apply(div, B_1, B_2)$ and $Apply(times, B_1, B_2)$, which are useful for normalising and masking.
+$Apply(op, B_1, B_2)$ returns an ADD representing the function $f(s) = B_1(s) op B_2(s)$. Here, $op$ is a binary operator over the terminal values of the ADDs. Note that $x op y$ need not lie in the same domain as $x$ or $y$. We commonly use $op in {<, <=, =, !=, >=, >}$. We often write $Apply(op, B_1, B_2)$ with infix notation: $B_1 op B_2$ or as a boolean function $op(B_1, B_2)$. We use non-standard conventions: $0 div 0 = 0 times infinity = 0 times -infinity = 0$ for $Apply(div, B_1, B_2)$ and $Apply(times, B_1, B_2)$, which are useful for normalising and masking.
 
 $Abstract(op, B, overline(x))$ returns an ADD that represents the function $f(s) = bigOP_overline(x) B(chevron.l s, overline(x) chevron.r)$. E.g. if $op$ is $max$, then $f(s) = max_(overline(x)) B(chevron.l s, overline(x) chevron.r)$. Here, $overline(x) subset.eq vars(B)$ and $op$ is a commutative and associative binary operator over the terminal values of the ADD. For notational convenience, we define $ThereExists(overline(x), B) := Abstract(or, B, overline(x))$ and $ForAll(overline(x), B) := Abstract(and, B, overline(x))$.
 
@@ -659,7 +659,7 @@ For player modules, each command's `action_list` must contain at least one actio
 
 For non-player modules, each command's action list similarly can contain multiple actions, all from different players, but is also allowed to be empty. For the model to be well-defined, there can be at most one active command for any given state and action tuple combination. If there are zero active commands, the module simply remains in the same state.
 
-Within a single command, the probabilities of all outcomes must sum to 1. This ensures that the probability distribution over next states is well-defined. The `guard` must only consist of non-primed variables and can be over any variables, including those from other modules. The `expr` can consist of both non-primed and primed variables and can be over variables from any modules. `update_element`s within an `update` must update distinct primed variables belonging to the module in which the command is defined.
+Within a single command, the probabilities of all outcomes must sum to 1. This ensures that the probability distribution over next states is well-defined. The `guard` must only consist of non-primed variables and can be over any variables, including those from other modules. The `expr` may contain both non-primed and primed variables, including variables from other modules. `update_element`s within an `update` must update distinct primed variables belonging to the module in which the command is defined.
 
 Allowing primed variables as part of the `expr` lets commands depend on the next state of other variables, which is useful for defining coordinated transitions. In the above example, it ensures both `p1` and `p2` can update their `s` variables consistently with whether `c` is updated to true or false in the `channel` module. This is a powerful feature unique to CSG models in PRISM-games, as related modelling languages such as the PRISM language for MDPs or TSGs do not allow primed variables in updates. Note that for the next state to be well defined, there must be no cyclic dependencies between primed variables across commands in different modules.
 
@@ -671,9 +671,9 @@ A two-player zero-sum game in normal form can be represented by a payoff matrix 
 Solving a two-player zero-sum game involves finding a Nash equilibrium, which is a pair of mixed strategies $(x_A in RR^n, x_B in RR^m)$ for players A and B such that neither player can improve their expected utility by unilaterally changing their strategy.
 
 This is equivalent to solving the minimax problem:
-$ max_(x_A) min_(x_B) x_A^top M x_B $
+$ max_(x_A in Delta_n) min_(x_B in Delta_m) x_A^top M x_B $
 
-where $x_A$ and $x_B$ are probability distributions over the action sets of players A and B respectively.
+where $x_A$ and $x_B$ are probability distributions over the action sets of players A and B respectively, i.e. $Delta_k = {x in RR^k | sum_(i=1)^k x_i = 1, x_i > 0}$.
 
 The strategies $x_A$ and $x_B$ can be found using various algorithms, including linear programming, the Lemke-Howson algorithm @LemkeHowson1964, and iterative methods like fictitious play and regret matching @regretMatching.
 
@@ -688,7 +688,7 @@ Regret matching algorithms work iteratively to produce a series of strategies fo
 
 Here, we describe the discounted regret matching algorithm in a detailed form that is suitable for use on two-player matrix games and can be translated into a symbolic version (see @symbolicRegretMatching).
 
-Suppose we are solving a single two-player zero-sum game $ max_(x_A) min_(x_B) x_A^top M x_B $ with $M in RR^(n times m)$, $x_A in RR^n$, and $x_B in RR^m$. The algorithm works as follows:
+Suppose we are solving a single two-player zero-sum game $ max_(x_A in Delta_n) min_(x_B in Delta_m) x_A^top M x_B $ with $M in RR^(n times m)$, $x_A in RR^n$, and $x_B in RR^m$. The algorithm works as follows:
 
 *Initialisation*:
 // We start from 0 to ensure that the later steps match up with that for the symbolic version
@@ -881,13 +881,18 @@ $ Mu_(i, j) = Xi_(i, j, 1) and ... and Xi_(i, j, q) $
 We may also need to modify $mu_(i,j)$ from what is seen in the CSG model's description to include constant update elements of the form $v' = v$ for all variables $v$ that are owned by the module but not changed by the command. Otherwise, there will be additional degrees of freedom that allow unintended transitions in the overall transition ADD. We can handle these unchanged variables while only considering each command separately, since in each module only one command will be the active command for any state and action tuple, and furthermore, variables can only be modified by the module that owns them.
 
 We then construct a BDD $Alpha$ to encode the action list, such that
-$ Alpha_i (a_1, ..., a_h) = cases(1 "if" a_alpha_j = alpha_j forall j " " in [1..h], 0 " otherwise") $
+$
+  Alpha_i (a_1, ..., a_h) = cases(
+    1 & "if" a_alpha_j = alpha_j forall j " " in [1..h],
+    0 & "otherwise"
+  )
+$
 
 where $a_alpha_j$ is the action selected by its player $p_(alpha_j)$.
 
 We do so by creating BDDs $Alpha_(i,j) : Act_p_(alpha_j) -> BB$ that represent whether action $alpha_j$ is selected by $p_(alpha_j)$. In our implementation actions of player $p$ are binary encoded by $Act_p$, thus we order all the actions of each player and $Alpha_(i, j)$ is constructed based on the binary representation of $alpha_j$'s index amongst the actions of $p_(alpha_j)$.
 
-We next set $Alpha_i = and.big_(j in [1..h]) Alpha_(i,j)$. The action variables for players with none of their actions mentioned in the action list don't affect the validity of the command, which is the intended semantics.
+We next set $Alpha_i = and.big_(j in [1..h]) Alpha_(i,j)$. The action variables for players with none of their actions mentioned in the action list do not affect the validity of the command, which is the intended semantics.
 
 We construct BDD $Gamma_i$ to encode the guard, such that $Gamma_i (s) = 1$ iff $gamma_i (s)$ holds. This is done by recursing over the structure of the guard, and is the same as what is done in symbolic model checking of MDPs and TSGs.
 
@@ -907,7 +912,7 @@ where $Mu^M_id$ is the identity relation over the state variables of module $M$ 
 We can then combine all the ADDs for non-player modules together by multiplying them together, adding the identity transition for modules with no active command, since they happen synchronously.
 $ T_"non-player" = product_("non-player module" M) (Theta^M + Kappa_id^M) $
 
-For player modules, we cannot construct an idle action only based on the guards of commands within the module. The condition for the idle action being available is that all non-idle actions are unavailable in at least one of the player's modules. We thus need to consider all modules of a specific player before being able to construct the idle transitions for the player's modules.
+For player modules, we cannot construct an idle action only based on the guards of commands within the module. The condition for the idle action being available is that every non-idle action is unavailable in at least one of the player's modules. We thus need to consider all modules of a specific player before being able to construct the idle transitions for the player's modules.
 
 #extra([
   Since we will be multiplying the modules' ADDs together, we have no means of constructing this idle transition indirectly from the combination of the ADDs.
@@ -933,7 +938,7 @@ We now sketch why the construction is correct.
 
 $Alpha_i^M$ is a BDD that returns true if and only if the action tuple $overline(a)$ is compatible with the action list of command $kappa_i^M$. $Gamma_i^M$ is a BDD that returns true if and only if the guard of command $kappa_i^M$ is satisfied by state $s$. $Mu_(i, j)^M$ is a BDD that returns true if and only if the update $mu_(i, j)^M$ holds between states $s$ and $s'$.
 
-Thus, $Kappa_i^M$ is an ADD such that $Kappa_i^M (s, overline(a), s')$ gives the probability that we transition from $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that $M$ only contains the single command $kappa_i^M$ and that all variables from other modules can take arbitrary values. If $s$ doesn't satisfy the guard, or $overline(a)$ doesn't satisfy the action list, then this probability will correctly be 0 for every $s'$. On the other hand, if $s$ satisfies the guard and $overline(a)$ satisfies the action list, then for every $s'$ that respects some update(s) of $kappa_i^M$, the probability will be the sum of the relevant $lambda_(i, j)^M$ of the update(s) that result in $s'$ for the variables of module $M$.
+Thus, $Kappa_i^M$ is an ADD such that $Kappa_i^M (s, overline(a), s')$ gives the probability that we transition from $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that $M$ only contains the single command $kappa_i^M$ and that all variables from other modules can take arbitrary values. If $s$ does not satisfy the guard, or $overline(a)$ does not satisfy the action list, then this probability will correctly be 0 for every $s'$. On the other hand, if $s$ satisfies the guard and $overline(a)$ satisfies the action list, then for every $s'$ that respects some update(s) of $kappa_i^M$, the probability will be the sum of the relevant $lambda_(i, j)^M$ of the update(s) that result in $s'$ for the variables of module $M$.
 
 $Theta^M$ is then an ADD such that $Theta^M (s, overline(a), s')$ gives the probability that we transition from $s$ to $s'$ when action tuple $overline(a)$ is taken, assuming that $M$ contains all its commands, all variables from other modules can take arbitrary values and there are no idle transitions for module $M$. This comes from the fact that for every $(s, overline(a), s')$, $Theta^M (s, overline(a), s') = Kappa_i^M (s, overline(a), s')$ for the unique command $kappa_i^M$ that is active for $(s, overline(a))$, and 0 if no command is active.
 
@@ -946,7 +951,7 @@ $T_p$ then includes the idle transition for player $p$. $T_p (s, overline(a), s'
 Finally, since all modules execute synchronously and the relevant updates are selected independently of each other, the overall transition ADD $T$ correctly gives the probability of transitioning from $s$ to $s'$ when action tuple $overline(a)$ is taken, accounting for idle actions from all players and identity transitions of non-player modules.
 
 #extra([
-  For CSGs, there is no notion of process algebra to change how the modules are composed, so we don't need to worry about that.
+  For CSGs, there is no notion of process algebra to change how the modules are composed, so we do not need to worry about that.
 
   Sometimes, it is provable that $Stuck_p$ is false, in which case an optimisation could be to allocate less variables, but by the time this is detected in the code, it is too late to change things. It is possible to optimise this in the future.])
 
@@ -1254,7 +1259,7 @@ $
               Z_n = & MVMult(T_?, ReplaceVars(S |-> S', V_(n-1)), S')
 $
 
-Since $Avail_?$ doesn't include the states in $V_(max=0)$, $V_n$ is guaranteed to be 0 for states in $V_(max=0)$, thus we don't need to explicitly set it to 0.
+Since $Avail_?$ does not include the states in $V_(max=0)$, $V_n$ is guaranteed to be 0 for states in $V_(max=0)$, thus we do not need to explicitly set it to 0.
 
 We test for convergence via
 
@@ -1330,7 +1335,7 @@ $
   "where" Z_n = & R_(trans?)^gamma + MVMult(T_?, ReplaceVars(S |-> S', V^(gamma)_(n-1)), S') \
 $
 
-Since $Avail_?$ doesn't include the states in $V_phi$, $V_n^gamma$ is guaranteed to be 0 for states in $V_phi$ and thus we don't need to explicitly set it to 0.
+Since $Avail_?$ does not include the states in $V_phi$, $V_n^gamma$ is guaranteed to be 0 for states in $V_phi$ and thus we do not need to explicitly set it to 0.
 
 We repeat until convergence, tested via the `supnorm` operation as in @symbolicMaximumProbabilisticReachability.
 
@@ -1462,13 +1467,16 @@ $
   "Finished"^((t)) : S -> {0, 1} = "UpperBound" - "LowerBound" < epsilon
 $
 
-We can then accumulate the finished results in an ADD $ "Result"^((t)) : S -> RR = & MVMult(overline(X)_A^((t)), MVMult(Z_Avail, overline(X)_B^((t)), Act_B), Act_A) \
-   Val(Z)^((0)): S -> RR = & Constant(0) \
-   Val(Z)^((t)): S -> RR = & Val(Z)^((t-1)) + "Result"^((t)) times "Finished"^((t)) \ $
+We can then accumulate the finished results in an ADD
+$
+  "Result"^((t)) : S -> RR = & MVMult(overline(X)_A^((t)), MVMult(Z_Avail, overline(X)_B^((t)), Act_B), Act_A) \
+     Val(Z)^((0)): S -> RR = & Constant(0) \
+     Val(Z)^((t)): S -> RR = & Val(Z)^((t-1)) + "Result"^((t)) times "Finished"^((t)) \
+$
 
 A subtle point is that the computation of $"Result"^((t))$ zeros out the result for irrelevant states since $Z_Avail$ is multiplied with $overline(X)_B^((t))$ within $MVMult(Z_Avail, overline(X)_B^((t)), Act_B)$ and $overline(X)_B^((t))(s, arrow(a)_B)$ is always 0 for irrelevant states $s$. Thus, even though `Finished` will contain irrelevant states, this does not affect $Val(Z)^((t))$.
 
-We need to also remove these states from all the relevant BDDs/ADDs to ensure that we do not add them back in future iterations and to reduce the computational load for future iterations.
+We also remove these states from all the relevant BDDs/ADDs to ensure that we do not add them back in future iterations and to reduce the computational load for future iterations.
 $
       X_p^((0)) = & not "Finished"^((t)) times X_p^((0)) \
       X_p^((t)) = & not "Finished"^((t)) times X_p^((t)) \
@@ -1644,7 +1652,7 @@ For each identified matrix-game root node, we use @buildMatrixGameAlgorithm to b
 #implNotes([
   We loop over all expanded non $-infinity$ paths by using a recursive function that keeps track of the (action) variables that we have seen so far. If we have skipped one or more action variables, then we directly fork into 2 sub-calls for the two possible values of the earliest ordered skipped action variable. Otherwise, we proceed with recursing on the high and low child as normal.
 
-  For this to work, we need to ensure that the ordering of the action variables don't change from the fixed known ordering during the execution of `BuildMatrixGame`.
+  For this to work, we need to ensure that the ordering of the action variables does not change from the fixed known ordering during the execution of `BuildMatrixGame`.
 ])
 
 For each matrix game, we use the same linear-programming formulation as the explicit-state implementation @GabrielPhD to find its minimax value. Finally, we use @substituteTreesAlgorithm to generate a new ADD that represents the substitution of matrix subtrees with their minimax values. We ensure that any $-infinity$ sentinel values are replaced with $0$.
@@ -1920,7 +1928,7 @@ We now compare the performance of different complete implementations of the mode
     [Quantitative Time], [The time taken for quantitative checks, i.e. the value iteration time],
     [Model Checking Time], [The total time taken for model checking, i.e. Qualitative Time + Quantitative Time],
 
-    [Construction Time], [The time taken for model construction like in @model_creation_results],
+    [Construction Time], [The time taken for model construction, as reported in @model_creation_results],
 
     [Total Time],
     [The total time taken for model construction and model checking, i.e. Construction Time + Model Checking Time],
@@ -1992,7 +2000,7 @@ Thus, the symbolic algorithm is typically limited by its performance in the quan
 
 There are two main sources of these time savings. First, in the symbolic implementation, the entries of matrix $Z$ are computed for all states at once using `MVMult`, whereas the explicit implementations compute them state by state. Second, repeated matrix games are represented by the same ADD subtree, so their minimax values do not need to be recomputed. Comparison with the explicit-state cached implementation suggests that both effects contribute to the symbolic speed-ups: in some cases the symbolic implementation outperforms both explicit-state variants in the quantitative phase, while in others it outperforms only the uncached explicit-state implementation.
 
-Overall, while there are cases solved faster by the explicit-state implementations, the symbolic implementation is faster and uses less memory in many cases, particularly on structure-heavy models with many repeated matrix games. Symbolic model checking is therefore a strong option for many structured CSGs, particularly where memory usage is the limiting factor and where the model contains regular structure.
+Overall, although explicit-state implementations are faster in some cases, the symbolic implementation often reduces memory usage and can also improve runtime, especially on structure-heavy models with many repeated matrix games.
 
 We now look at the regret matching variants.
 #figure(
@@ -2048,7 +2056,7 @@ Although a purely symbolic approach via regret matching is conceptually appealin
 == Profiling <profiling>
 Profiling of the hybrid symbolic model checking algorithm across multiple case studies reveals that when the symbolic implementation runs significantly slower, ADD operations appear to be the main bottleneck.
 
-We use "async-profiler" @asyncProfiler, a sampling profiler that tracks both Java and native stack frames, accurately capturing time spent in both Java and native CUDD code. We analyse the flame graph output of async-profiler, which gives a visual representation of the call stacks and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
+We use `async-profiler` @asyncProfiler, a sampling profiler that tracks both Java and native stack frames, accurately capturing time spent in both Java and native CUDD code. We analyse the flame graph output of async-profiler, which gives a visual representation of the call stacks and the time spent in each method. We only track CPU time rather than wall time to prevent interference by other processes running on the machine.
 
 While this section is presented after the methodology and experimental results, profiling was used to guide optimisation of the implementation. For example, it identified the need to reserve sufficient space for the hashmaps used in @hybridAlgorithm to avoid costly resizing operations, which was a major bottleneck in early versions of the implementation. The flame graphs presented here reflect the final implementation.
 
@@ -2103,7 +2111,7 @@ We have shown that the proposed hybrid model checking algorithm can outperform t
 
 In addition, we have presented and evaluated a fully symbolic model checking algorithm based on symbolic discounted regret matching. While this approach is algorithmically well-founded and conceptually appealing, our experimental results indicate that it is currently less practical than the hybrid alternative. Nevertheless, it provides an important step towards fully symbolic minimax computation for CSGs and highlights several promising directions for further optimisation.
 
-Finally, through detailed profiling of our implementation, we have identified that in poorly performing benchmarks, the primary performance bottleneck is the ADD operations rather than the translation between symbolic and explicit representations. This insight provides clear guidance for future work aimed at improving the scalability and performance of symbolic verification for CSGs.
+Finally, through detailed profiling of our implementation, we have identified that in poorly performing benchmarks, the primary performance bottleneck is ADD operations rather than the translation between symbolic and explicit representations. This insight provides clear guidance for future work aimed at improving the scalability and performance of symbolic verification for CSGs.
 
 == Further Work
 First, we have restricted our focus to a subset of the full rPATL logic for CSGs. In particular, we have not considered properties involving more than two coalitions, general-sum objectives or multi-objective properties. While existing explicit-state techniques for some of these extensions have been explored in the literature @correlatedEquilibriaAndFairnessInCSGs, it remains an open question how effectively they can be adapted to a symbolic setting.
