@@ -559,7 +559,7 @@ $
 $
 
 == Algebraic Decision Diagrams
-Symbolic probabilistic model checking uses decision diagrams and their operations to efficiently perform formal verification. As probabilities and rewards are real-valued, we use ADDs @algebraicDecisionDiagrams instead of Binary Decision Diagrams (BDDs) @bddSurvey, with the terminals having values from $RR$ rather than ${0, 1}$, to represent functions of the form $f: {0, 1}^n -> RR$.
+Symbolic probabilistic model checking uses decision diagrams and their operations to efficiently perform formal verification. As probabilities and rewards are real-valued, we use ADDs @algebraicDecisionDiagrams instead of Binary Decision Diagrams (BDDs) @bddSurvey, with the terminals having values from $RR$ rather than $BB equiv {0, 1}$, to represent functions of the form $f: BB^n -> RR$.
 
 Many standard BDD operations have been generalised to ADDs. We summarise the operations used below:
 
@@ -815,7 +815,7 @@ $ val(M) = (overline(x)^t_A)^top M (overline(x)^t_B) $
 We aim to construct an ADD $T$ and a BDD $Avail$ that represent the transition function $delta$ and the availability set $Delta$ from @csgDefinitionSection:
 $
       T: & S times product_(p in N) Act_p times S' -> [0, 1] \
-  Avail: & S times product_(p in N) Act_p -> {0, 1}
+  Avail: & S times product_(p in N) Act_p -> BB
 $
 
 where $Act_p$ denotes the ADD variables used to encode the action chosen by player $p$, including the encoding of $bot_p$. If $Avail(s, arrow(a)) = 0$, then we require $T(s, arrow(a), s') = 0$ for all $s'$.
@@ -1001,7 +1001,7 @@ $
 Reachability restricts the set of states considered when the model checking algorithm is run from a set of initial states $S_initial$. This prunes illegitimate and unreachable states from the ADDs.
 
 The set of reachable states can be computed symbolically using a fixed point computation. We first define the deterministic transition relation $T_det$ to be:
-$ T_det: S times S' -> {0, 1} = ThereExists(product_(p in N) Act_p, T > Constant(0)) $
+$ T_det: S times S' -> BB = ThereExists(product_(p in N) Act_p, T > Constant(0)) $
 
 This gives us $T_det (s, s') = 1$ iff there is some action tuple $overline(a)$ such that $T(s, overline(a), s')$ is positive, i.e. it is possible to directly transition from $s$ to $s'$.
 
@@ -1039,7 +1039,7 @@ We will represent the solution to a property check $V_(G, C)(phi) : S -> BB$ fro
 
 To compute $V(phi)$, we build up the solution recursively over the structure of $phi$.
 
-We let $V_uni: S -> {0, 1}$ be the BDD representing the set of all reachable states from $S_initial$, computed in @reachability.
+We let $V_uni: S -> BB$ be the BDD representing the set of all reachable states from $S_initial$, computed in @reachability.
 
 The simple cases are:
 $
@@ -1076,7 +1076,7 @@ We can then define the operation
 
 $
   Val: & (S -> Act_C times Act_(N\\C) -> RR) \
-       & times (S -> Act_C times Act_(N\\C) -> {0, 1}) \
+       & times (S -> Act_C times Act_(N\\C) -> BB) \
        & times ADDVars times ADDVars -> (S -> RR)
 $
 
@@ -1179,8 +1179,8 @@ $
 
 where:
 $
-                        Avail_D : S times Act_D -> {0, 1} = & ThereExists(Act_(N\\D), Avail) \
-  T_+ : S times Act_C times Act_(N\\C) times S' -> {0, 1} = & T > Constant(0)
+                        Avail_D : S times Act_D -> BB = & ThereExists(Act_(N\\D), Avail) \
+  T_+ : S times Act_C times Act_(N\\C) times S' -> BB = & T > Constant(0)
 $
 
 #extra[
@@ -1397,8 +1397,8 @@ $
 
 We generate the BDD $Avail_p$ that indicates which actions are available to player $p$ at state $s$ and use it to minimise the size of $Z$ via `Restrict`.
 $
-       Avail_A: S times Act_A -> {0, 1} = & ThereExists(Act_B, Avail) \
-       Avail_B: S times Act_B -> {0, 1} = & ThereExists(Act_A, Avail) \
+       Avail_A: S times Act_A -> BB = & ThereExists(Act_B, Avail) \
+       Avail_B: S times Act_B -> BB = & ThereExists(Act_A, Avail) \
   Z_Avail: S -> Act_A times Act_B -> RR = & Restrict(Z, Avail)
 $
 
@@ -1479,7 +1479,7 @@ $
 
 From here, we can compute the difference as $"UpperBound" - "LowerBound"$. We can then determine the states that have converged, which can be represented by the ADD
 $
-  "Finished"^((t)) : S -> {0, 1} = "UpperBound" - "LowerBound" < epsilon
+  "Finished"^((t)) : S -> BB = "UpperBound" - "LowerBound" < epsilon
 $
 
 We can then accumulate the finished results in an ADD
