@@ -364,7 +364,7 @@ $
 
 === Semantics
 ==== State Formulae
-The syntax of rPATL distinguishes between state formulae ($phi$), path formulae ($psi$) and reward formulae ($rho$). State formulae are evaluated over states $S$ of the game, while path and reward formulae are evaluated over infinite traces of the game. An infinite trace $tau$ is an infinite alternating sequence of states and action tuples, i.e. $tau := s_0, arrow(a)_1, s_1, arrow(a)_2, ...$. This corresponds to the game starting in state $s_0$, then action tuple $arrow(a)_1$ being taken, resulting in a transition to state $s_1$, and so on.
+The syntax of rPATL distinguishes between state formulae ($phi$), path formulae ($psi$) and reward formulae ($rho$). State formulae are evaluated over states $S$ of the game, while path and reward formulae are evaluated over infinite traces of the game. An infinite trace $tau$ is an alternating sequence of states and action tuples, i.e. $tau := s_0, arrow(a)_1, s_1, arrow(a)_2, ...$. This corresponds to the game starting in state $s_0$, then action tuple $arrow(a)_1$ being taken, resulting in a transition to state $s_1$, and so on.
 
 The satisfaction relation $ent$ for state formulae $phi$ is defined inductively over the structure of $phi$. The propositional logic fragments $(tru, a, not, and)$ are defined in their usual way.
 
@@ -393,7 +393,7 @@ $
 
 The satisfaction of path formulae $tau ent psi$ and the random variable $rew(r, tau)(rho)$ for a random trace $tau = s_0, arrow(a)_1, s_1, arrow(a)_2, ...$ are defined inductively on the structure of $psi$ and $rho$ respectively.
 
-A path formula $psi$ may take one of three forms: $next phi$, $phi_1 until(k) phi_2$, or $phi_1 until() phi_2$. These use the standard PCTL semantics @PCTL:
+A path formula $psi$ may take one of three forms: $next phi$, $phi_1 until(k) phi_2$, or $phi_1 until() phi_2$. These use the PCTL semantics @PCTL:
 
 $
                 tau ent next phi & <=> s_1 ent phi \
@@ -584,7 +584,7 @@ Here, $T : overline(x) times overline(y) -> cal(D)$ represents a matrix with ele
 == PRISM-games
 PRISM-games @prismGames is an extension of the PRISM model checker @prism4 that supports modelling and verification of several game models, including CSGs. We use the PRISM-games modelling language for CSGs in this thesis, with our implementations extending PRISM-games with symbolic CSG verification.
 
-It currently implements an explicit-state CSG model checker that uses arrays and bitsets to represent vectors and sets. We use this as an oracle for our symbolic implementations and as a comparison point for benchmarking. Since caching previously solved matrix games can improve performance, we also implement a cached version of the explicit-state model checker to provide a more competitive comparison in @evaluationChapter.
+It currently implements an explicit-state CSG model checker that uses arrays and bitsets to represent vectors and sets. We use this as an oracle to test our symbolic implementations and as a comparison point for benchmarking. Since caching previously solved matrix games can improve performance, we also implement a cached version of the explicit-state model checker to provide a more competitive comparison in @evaluationChapter.
 
 Since there is existing code to lex and parse PRISM-games CSG models, when constructing symbolic models, we can directly take as input the abstract syntax tree of the models.
 
@@ -901,7 +901,7 @@ $
 
 where $a_alpha_j$ is the action selected by its player $p_(alpha_j)$.
 
-We do so by creating BDDs $Alpha_(i,j) : Act_p_(alpha_j) -> BB$ that represent whether action $alpha_j$ is selected by $p_(alpha_j)$. In our implementation actions of player $p$ are binary encoded by $Act_p$, thus we order all the actions of each player and $Alpha_(i, j)$ is constructed based on the binary representation of $alpha_j$'s index amongst the actions of $p_(alpha_j)$.
+We do so by creating BDDs $Alpha_(i,j) : Act_p_(alpha_j) -> BB$ that represent whether action $alpha_j$ is selected by $p_(alpha_j)$. In our implementation, actions of player $p$ are binary encoded by $Act_p$, thus we order all the actions of each player and $Alpha_(i, j)$ is constructed based on the binary representation of $alpha_j$'s index amongst the actions of $p_(alpha_j)$.
 
 We next set $Alpha_i = and.big_(j in [1..h]) Alpha_(i,j)$. The action variables for players with none of their actions mentioned in the action list do not affect the validity of the command, which is the intended semantics. For an empty action list, $Alpha_i$ is the constant true BDD.
 
@@ -1379,7 +1379,7 @@ $ Z : S -> Act_A times Act_B -> RR $
 
 Here, $Z(s) : Act_A times Act_B -> RR$ represents the payoff matrix for the two-player zero-sum game at state $s$. Specifically, $Z(s)(a_A, a_B)$ gives the utility that player A receives when player A plays action $a_A$ and player B plays action $a_B$ at state $s$.
 
-Our aim is then to find a state-indexed ADD of minimax values: $Val(Z, Avail, Act_A, Act_B): S -> RR$ where
+Our aim is to find a state-indexed ADD of minimax values: $Val(Z, Avail, Act_A, Act_B): S -> RR$ where
 - $Val(Z, Avail, Act_A, Act_B)(s)$ is the minimax value of solving the matrix game $Z(s)$ for each relevant state $s$. A relevant state is one with at least one valid action tuple, i.e. there exists $a_A in Act_A$ and $a_B in Act_B$ such that $Avail(s, a_A, a_B) = 1$.
 - $Val(Z, Avail, Act_A, Act_B)(s) = 0$ for irrelevant states.
 
