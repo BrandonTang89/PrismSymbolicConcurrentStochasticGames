@@ -1397,8 +1397,8 @@ $
 
 We generate the BDD $Avail_p$ that indicates which actions are available to player $p$ at state $s$ and use it to minimise the size of $Z$ via `Restrict`.
 $
-       Avail_A: S times Act_A -> BB = & ThereExists(Act_B, Avail) \
-       Avail_B: S times Act_B -> BB = & ThereExists(Act_A, Avail) \
+           Avail_A: S times Act_A -> BB = & ThereExists(Act_B, Avail) \
+           Avail_B: S times Act_B -> BB = & ThereExists(Act_A, Avail) \
   Z_Avail: S -> Act_A times Act_B -> RR = & Restrict(Z, Avail)
 $
 
@@ -1468,7 +1468,7 @@ $
 
 $ overline(X)_p^((t)): Act_p -> S -> [0, 1] = sigma_p^((t)) div Abstract(+, sigma_p^((t)), Act_p) $
 
-8. We can check for convergence every $N = 1000$ iterations via:
+8. We can check for convergence every $k = 1000$ iterations via:
 
 $
   "UpperBound"^((t)) & : S -> RR = \
